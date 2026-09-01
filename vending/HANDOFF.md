@@ -27,8 +27,23 @@ schoolkantine.
 - SPEC-INKHW-0901.md: kantine als omgeving toegevoegd onder "Compositie-iteratie" (t10 blijft
   de STIJL-plate; de definitieve room-plate wordt in de 6A-compositie gegenereerd na Tims go).
 
+### UPDATE (zelfde avond): TIM GAF GO OP 6A + vroeg een OPENING
+Tim: "laten we met 6A verder gaan, laten we een soort opening maken want op de foto ziet het er
+best ver uit — als je de game inlaadt zie je de full picture, het licht flikkert aan de bovenkant,
+en dan zoom je in op de game en gaat daar verder." Ook: voor de product-reactive skill zijn
+ronde-1 opties 1 en 4 de beste "samenkomers" → als kalibratie-voorbeeld in de skill gezet
+(stormforge 522e49a).
+- Plates gegenereerd (4 cr, LEGE nis — de echte canvas-machine komt erin):
+  `used-assets/room-templates/t12-ink-canteen-wide.png` (2752×1536) + `t12-ink-canteen-portrait.png`
+  (1536×2752), gekopieerd naar `vending-run/public/room-templates/`. Beide VIEWED: nis leeg, TL in
+  het nis-plafond (wide) / boven de nis (portrait), luik links, klok+MENU rechts, stoelen/tafel.
+- `SPEC-OPENING-0901.md` = de opening (beats-tabel, flikkercurve ≤3Hz, FLIP/dolly zonder pop,
+  skip, reduced-motion, geen nieuwe audio-cue).
+- BOUWRONDE 1 (codotty, opus) gedispatcht: room t12 + opening. Bouwronde 2 = Ink-Hardware
+  dashboard-tokens + mobiele tier-rij weg (SPEC-INKHW B/C). Daarna blinde QA-vloot.
+
 ### Volgende stappen
-1. Tims go op 6A (of 6B / mix: 6A + raamlicht van 6B links).
+1. ~~Tims go op 6A~~ GEGEVEN. Bouwronde 1 verifiëren (hashes, tests 2×, frames VIEWEN) → commit.
 2. Definitieve room-plate genereren in die compositie, desktop-breed, center-kalm, machine-zone
    leeg → `used-assets/room-templates/t12-ink-canteen.png`; spec bevriezen.
 3. Daarna de codotty-bouwloop + blinde QA-vloot zoals in het 🟨-blok stap 3-4.

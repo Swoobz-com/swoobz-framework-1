@@ -120,35 +120,217 @@ const selectOptionStyle: React.CSSProperties = {
 const ROOM_SIZE = 'cover'
 const ROOM_ANCHOR = 'center bottom'
 
+/** SPEC-OPENING-0901 / SPEC-INKHW-0901 A — THE CANTEEN. One room skeleton for
+ *  all three tiers (t12 replaces t7/t8/t9, which stay on disk unwired); the
+ *  per-tier channel is only glow / LED / spill, so the space never changes when
+ *  the turntable turns. Wide plate on desktop + landscape, portrait plate on
+ *  the portrait query — the SAME query the layout uses, so plate and layout can
+ *  never disagree.
+ *
+ *  `alcove` is the niche rect as a FRACTION of the plate, MEASURED by
+ *  pixel-sampling the ink lines on the real PNGs (`_orch-alcove-measure.mjs`:
+ *  darkest vertical lines on a mid-height scanline = the inner back-wall edges,
+ *  darkest horizontal lines on a mid-width column = the frame top and the
+ *  floor/baseboard line). The spec's own estimate is NOT used.
+ *  `fill` = the share of the niche height the cabinet BODY takes: below 1 the
+ *  lit soffit stays visible above the machine, which is what makes the cabinet
+ *  read as STANDING IN the niche instead of pasted over it. */
+const ROOM_PLATE = {
+  wide: {
+    src: '/room-templates/t12-ink-canteen-wide.png',
+    aspect: 2752 / 1536,
+    alcove: { left: 0.3201, right: 0.5999, top: 0.2572, floor: 0.7214 },
+    fill: 0.94,
+  },
+  portrait: {
+    src: '/room-templates/t12-ink-canteen-portrait.png',
+    aspect: 1536 / 2752,
+    alcove: { left: 0.2441, right: 0.7969, top: 0.2769, floor: 0.6973 },
+    fill: 0.95,
+  },
+} as const
+
+/** The cabinet BODY inside the logical 520x760 machine canvas, as fractions of
+ *  it — mirrored from VendingMachineCanvas' `BODY = {x:42,y:18,w:436,h:700}`.
+ *  That file OWNS the geometry; this only reads it, because the room has to be
+ *  framed against the painted cabinet, not against the canvas box (whose
+ *  margins are empty). Machine geometry is never touched to fit the room. */
+const MACHINE_BODY = { left: 42 / 520, top: 18 / 760, width: 436 / 520, height: 700 / 760 } as const
+
+// ── The opening (SPEC-OPENING-0901) ─────────────────────────────────────────
+// Every timing here is a MODULE CONST (RG-C5): pure ambient, never keyed to
+// tier, outcome, balance, streak or session. The whole sequence runs on ONE
+// camera over ONE canvas source, so the machine cannot pop: at the last frame
+// the camera is the identity transform, which IS the normal game layout.
+const OPEN_FADE_MS = 500
+const OPEN_LIGHT_END_MS = 1700
+const OPEN_DOLLY_MS = 1200
+const OPEN_TOTAL_MS = OPEN_LIGHT_END_MS + OPEN_DOLLY_MS
+/** The dashboard + money strip fade in over the LAST slice of the dolly. */
+const OPEN_UI_FADE_MS = 400
+/** Darkness of the room while the light is still off. */
+const OPEN_SCRIM_MAX = 0.62
+/** The TL striking. Retimed from the spec's table to hold the a11y flicker law
+ *  that the same spec makes binding: brightness REVERSALS sit >=300ms apart, so
+ *  no one-second window ever contains more than three, and no single step
+ *  exceeds .45 amplitude (largest here: .62 -> .18). Soft ramps between the
+ *  stops, never a hard on/off. */
+const OPEN_TL_CURVE: readonly { t: number; v: number }[] = [
+  { t: 0, v: 0 },
+  { t: OPEN_FADE_MS, v: 0 },
+  { t: 700, v: 0.71 },
+  { t: 1050, v: 0.27 },
+  { t: 1400, v: 0.84 },
+  { t: OPEN_LIGHT_END_MS, v: 1 },
+]
+/** The cabinet's own neon: dim while the room is dark, cyan marquee alive from
+ *  1450ms, LEDs full at 1700ms (the spec's two beats, as a saturation ramp on
+ *  the stage — the canvas keeps drawing exactly what it always draws). */
+const OPEN_MARQUEE_MS = 1450
+/** Dolly easing (the spec's cubic-bezier(.2,.7,.2,1)). */
+const OPEN_DOLLY_EASE = [0.2, 0.7, 0.2, 1] as const
+/** Warm amber pool the TL throws into the niche. */
+const TL_POOL = 'rgba(255, 190, 110, 0.35)'
+/** The occasional TL flicker AFTER the opening (SPEC-INKHW build item): a
+ *  single soft dip, far apart, dip <= .15, two reversals per event (never
+ *  three in a second), and not scheduled at all under reduced motion. */
+const FLICKER_INTERVAL_MS = 8200
+const FLICKER_DOWN_MS = 140
+const FLICKER_UP_MS = 260
+const FLICKER_DIP = 0.13
+
+type Rect = { x: number; y: number; w: number; h: number }
+type RoomFrame = { bg: Rect; niche: Rect; body: Rect }
+
+/** Where the plate has to be drawn so the ALCOVE lands exactly around the
+ *  cabinet: size the niche off the machine body, then pin its floor line to the
+ *  cabinet's feet and its centre to the cabinet's centre. Everything is in the
+ *  root's padding-box coordinate space (the room layer's own box). */
+function computeRoomFrame(plate: (typeof ROOM_PLATE)['wide' | 'portrait'], body: Rect): RoomFrame {
+  const a = plate.alcove
+  const nicheH = body.h / plate.fill
+  const bgH = nicheH / (a.floor - a.top)
+  const bgW = bgH * plate.aspect
+  const bgX = body.x + body.w / 2 - bgW * ((a.left + a.right) / 2)
+  const bgY = body.y + body.h - bgH * a.floor
+  return {
+    bg: { x: bgX, y: bgY, w: bgW, h: bgH },
+    niche: { x: bgX + bgW * a.left, y: bgY + bgH * a.top, w: bgW * (a.right - a.left), h: nicheH },
+    body,
+  }
+}
+
+/** Linear sample of a keyframe curve (the TL is a soft ramp between stops). */
+function sampleCurve(curve: readonly { t: number; v: number }[], t: number): number {
+  const first = curve[0]!
+  const last = curve[curve.length - 1]!
+  if (t <= first.t) return first.v
+  if (t >= last.t) return last.v
+  for (let i = 1; i < curve.length; i++) {
+    const b = curve[i]!
+    if (t <= b.t) {
+      const a = curve[i - 1]!
+      const u = (t - a.t) / (b.t - a.t)
+      return a.v + (b.v - a.v) * u
+    }
+  }
+  return last.v
+}
+
+/** CSS cubic-bezier(x1,y1,x2,y2) evaluated by bisection — the dolly must use
+ *  the SAME easing the spec names, not a hand-rolled approximation. */
+function bezierEase(p: readonly number[], x: number): number {
+  const [x1, y1, x2, y2] = [p[0]!, p[1]!, p[2]!, p[3]!]
+  if (x <= 0) return 0
+  if (x >= 1) return 1
+  const bx = (t: number): number => 3 * (1 - t) * (1 - t) * t * x1 + 3 * (1 - t) * t * t * x2 + t * t * t
+  let lo = 0
+  let hi = 1
+  let t = x
+  for (let i = 0; i < 24; i++) {
+    const v = bx(t)
+    if (v < x) lo = t
+    else hi = t
+    t = (lo + hi) / 2
+  }
+  return 3 * (1 - t) * (1 - t) * t * y1 + 3 * (1 - t) * t * t * y2 + t * t * t
+}
+
+/** Layout-space rect of `el` inside `root`'s padding box. offsetLeft/offsetTop
+ *  are LAYOUT values, so this stays correct while the opening camera has the
+ *  element under a transform — the inverse of learning 13: never read a
+ *  transformed getBoundingClientRect and call it layout. */
+function layoutRect(el: HTMLElement, root: HTMLElement): Rect {
+  let x = 0
+  let y = 0
+  let node: HTMLElement | null = el
+  while (node && node !== root) {
+    x += node.offsetLeft
+    y += node.offsetTop
+    node = node.offsetParent as HTMLElement | null
+  }
+  return { x, y, w: el.offsetWidth, h: el.offsetHeight }
+}
+
+/** The root's padding box in viewport coordinates (the root is never
+ *  transformed, so this rect is safe to read directly). */
+function rootPadBox(root: HTMLElement): Rect {
+  const r = root.getBoundingClientRect()
+  const cs = getComputedStyle(root)
+  const l = parseFloat(cs.paddingLeft) || 0
+  const t = parseFloat(cs.paddingTop) || 0
+  const rr = parseFloat(cs.paddingRight) || 0
+  const b = parseFloat(cs.paddingBottom) || 0
+  return { x: r.left + l, y: r.top + t, w: root.clientWidth - l - rr, h: root.clientHeight - t - b }
+}
+
+/** The camera at progress u (0 = the whole plate framed, 1 = the game framing).
+ *  p' = s*p + T in padding-box space; u = 1 gives s = 1 and T = 0, i.e. exactly
+ *  the untransformed layout. */
+function cameraAt(frame: RoomFrame, pad: { w: number; h: number }, u: number): { s: number; tx: number; ty: number } {
+  const s0 = Math.min(pad.w / frame.bg.w, pad.h / frame.bg.h)
+  const cx = frame.bg.x + frame.bg.w / 2
+  const cy = frame.bg.y + frame.bg.h / 2
+  const t0x = pad.w / 2 - s0 * cx
+  const t0y = pad.h / 2 - s0 * cy
+  const s = s0 + (1 - s0) * u
+  return { s, tx: t0x * (1 - u), ty: t0y * (1 - u) }
+}
+
+/** The camera as a transform for one element, given its LAYOUT origin. */
+function cameraTransform(cam: { s: number; tx: number; ty: number }, ox: number, oy: number): string {
+  const dx = (cam.s - 1) * ox + cam.tx
+  const dy = (cam.s - 1) * oy + cam.ty
+  return `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${cam.s.toFixed(4)})`
+}
+
 /** The three money machines on the turntable. */
 const MACHINE_ORDER: readonly VendingTierId[] = TIER_ORDER
 const MACHINE_STEP_DEG = 360 / MACHINE_ORDER.length
 
+/** The per-tier REACTIVE channel. The room skeleton is now fixed (one canteen
+ *  plate); only these accents move with the armed machine — scrim depth, the
+ *  difficulty glow, the LED colour and the neon spill. `src` is gone on
+ *  purpose: a future tier cannot bring its own space. */
 const TIER_ROOMS: Readonly<
-  Record<
-    VendingTierId,
-    { src: string; scrim: number; glow: string; led: string; spillTop: string; spillBottom: string }
-  >
+  Record<VendingTierId, { scrim: number; glow: string; led: string; spillTop: string; spillBottom: string }>
 > = {
   easy: {
-    src: '/room-templates/t7-room-easy.png',
-    scrim: 0.52,
+    scrim: 0.6,
     glow: 'rgba(61, 220, 151, 0.16)',
     led: '#3ddc97',
     spillTop: 'rgba(61, 220, 151, 0.05)',
     spillBottom: 'rgba(61, 220, 151, 0.08)',
   },
   medium: {
-    src: '/room-templates/t8-room-medium.png',
-    scrim: 0.4,
+    scrim: 0.53,
     glow: 'rgba(180, 200, 235, 0.14)',
     led: '#9fb6e8',
     spillTop: 'rgba(159, 182, 232, 0.05)',
     spillBottom: 'rgba(159, 182, 232, 0.07)',
   },
   hard: {
-    src: '/room-templates/t9-room-hard.png',
-    scrim: 0.34,
+    scrim: 0.47,
     glow: 'rgba(229, 72, 77, 0.16)',
     led: '#e5484d',
     spillTop: 'rgba(229, 72, 77, 0.05)',
@@ -1922,13 +2104,23 @@ export function VendingExperience(): React.ReactElement {
         // own padding (including the safe-area inset) from the reserve.
         const h = e.target.getBoundingClientRect()
         if (e.target === turntableRef.current) {
-          setStageCanvasW(Math.round(h.width))
-          // Re-clamp the arrow gutter off the same live geometry (item 10).
+          // LAYOUT width, not the live rect: while the opening camera holds the
+          // stage under a scale the rect reads shrunken, which would drop the
+          // canvas under the 337px slot-pick floor, unmount the code panel and
+          // change the stage height MID-DOLLY — i.e. the machine would pop at
+          // the exact moment the spec forbids it.
+          setStageCanvasW((e.target as HTMLElement).offsetWidth)
+          // Re-clamp the arrow gutter off the same live geometry (item 10),
+          // again from layout so the camera cannot move the arrows.
           const stage = stageRef.current
-          if (stage) {
-            const sr = stage.getBoundingClientRect()
-            const needLeft = ARROW_MIN_EDGE - sr.left
-            const needRight = ARROW_MIN_EDGE - (window.innerWidth - sr.right)
+          const root = rootRef.current
+          if (stage && root) {
+            const pb = rootPadBox(root)
+            const lr = layoutRect(stage, root)
+            const left = pb.x + lr.x
+            const right = left + lr.w
+            const needLeft = ARROW_MIN_EDGE - left
+            const needRight = ARROW_MIN_EDGE - (window.innerWidth - right)
             setArrowInset(
               Math.max(ARROW_REST_INSET, Math.round(Math.max(needLeft, needRight))),
             )
@@ -1946,6 +2138,195 @@ export function VendingExperience(): React.ReactElement {
     // measure -> setState -> measure loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPortrait, slotPickOffered])
+
+  // ── THE ROOM FRAME + THE OPENING (SPEC-OPENING-0901) ──────────────────────
+  // The plate is not "cover, center bottom" any more: it is SIZED AND PLACED so
+  // the painted alcove lands exactly around the cabinet, at whatever size the
+  // layout gave the cabinet on this viewport. Everything is derived from the
+  // LIVE machine box, so the machine geometry consts in VendingMachineCanvas
+  // are never touched to make the room fit.
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const roomCamRef = useRef<HTMLDivElement | null>(null)
+  const plate = isPortrait ? ROOM_PLATE.portrait : ROOM_PLATE.wide
+  const [roomGeom, setRoomGeom] = useState<{
+    frame: RoomFrame
+    pad: { w: number; h: number }
+    stage: { x: number; y: number }
+  } | null>(null)
+  const roomGeomRef = useRef(roomGeom)
+  roomGeomRef.current = roomGeom
+  useEffect(() => {
+    const root = rootRef.current
+    const tt = turntableRef.current
+    if (!root || !tt) return
+    const measure = (): void => {
+      const ttr = layoutRect(tt, root)
+      if (ttr.w < 2 || ttr.h < 2) return
+      const body: Rect = {
+        x: ttr.x + ttr.w * MACHINE_BODY.left,
+        y: ttr.y + ttr.h * MACHINE_BODY.top,
+        w: ttr.w * MACHINE_BODY.width,
+        h: ttr.h * MACHINE_BODY.height,
+      }
+      const pb = rootPadBox(root)
+      const st = stageRef.current ? layoutRect(stageRef.current, root) : { x: 0, y: 0, w: 0, h: 0 }
+      const next = {
+        frame: computeRoomFrame(plate, body),
+        pad: { w: pb.w, h: pb.h },
+        stage: { x: st.x, y: st.y },
+      }
+      const prev = roomGeomRef.current
+      const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.5
+      if (
+        prev &&
+        near(prev.frame.bg.x, next.frame.bg.x) &&
+        near(prev.frame.bg.y, next.frame.bg.y) &&
+        near(prev.frame.bg.w, next.frame.bg.w) &&
+        near(prev.pad.w, next.pad.w) &&
+        near(prev.pad.h, next.pad.h) &&
+        near(prev.stage.x, next.stage.x) &&
+        near(prev.stage.y, next.stage.y)
+      ) {
+        return
+      }
+      roomGeomRef.current = next
+      setRoomGeom(next)
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure)
+      ro.observe(root)
+      ro.observe(tt)
+    }
+    return () => {
+      window.removeEventListener('resize', measure)
+      ro?.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPortrait, slotPickOffered, moneyStripH, codePanelH, arrowInset, plate])
+
+  // The opening itself. Decided EAGERLY from matchMedia (not from the `reduced`
+  // state, which is false for one frame after mount) so a reduced-motion player
+  // never sees a single dark frame. It runs on ONE rAF that writes styles
+  // straight to the DOM: putting a 60fps clock through React state would
+  // re-render the whole turntable every frame.
+  const [openingOn, setOpeningOn] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
+  const fadeRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!openingOn) return
+    const root = rootRef.current
+    const fade = fadeRef.current
+    if (!root) return
+    const stage = stageRef.current
+    const cam = roomCamRef.current
+    let raf = 0
+    let done = false
+    const write = (t: number): void => {
+      // Beat 0: black -> the full picture.
+      if (fade) fade.style.opacity = String(Math.max(0, 1 - t / OPEN_FADE_MS))
+      // Beat 1: the TL strikes. ONE variable drives the room's darkness, the
+      // niche pool and the cabinet's lighting, so they can never disagree.
+      const lit = sampleCurve(OPEN_TL_CURVE, t)
+      root.style.setProperty('--vend-tl', lit.toFixed(4))
+      root.style.setProperty(
+        '--vend-neon',
+        t < OPEN_MARQUEE_MS
+          ? '0'
+          : String(Math.min(1, (t - OPEN_MARQUEE_MS) / (OPEN_LIGHT_END_MS - OPEN_MARQUEE_MS))),
+      )
+      // Beat 2: the dolly. u = 1 is the identity camera, i.e. the real layout.
+      const u =
+        t <= OPEN_LIGHT_END_MS
+          ? 0
+          : bezierEase(OPEN_DOLLY_EASE, Math.min(1, (t - OPEN_LIGHT_END_MS) / OPEN_DOLLY_MS))
+      const g = roomGeomRef.current
+      if (g) {
+        const c2 = cameraAt(g.frame, g.pad, u)
+        if (cam) cam.style.transform = cameraTransform(c2, 0, 0)
+        if (stage) stage.style.transform = cameraTransform(c2, g.stage.x, g.stage.y)
+      }
+      // Last slice of the dolly: the console and the money strip arrive.
+      const uiT = t - (OPEN_TOTAL_MS - OPEN_UI_FADE_MS)
+      root.style.setProperty('--vend-open-ui', String(Math.max(0, Math.min(1, uiT / OPEN_UI_FADE_MS))))
+    }
+    const finish = (): void => {
+      if (done) return
+      done = true
+      cancelAnimationFrame(raf)
+      window.removeEventListener('pointerdown', finish, true)
+      window.removeEventListener('keydown', finish, true)
+      // Hand back a clean, untransformed layout: beat 3 IS the normal game.
+      if (fade) fade.style.opacity = '0'
+      if (cam) cam.style.transform = ''
+      if (stage) stage.style.transform = ''
+      root.style.removeProperty('--vend-neon')
+      root.style.setProperty('--vend-tl', '1')
+      root.style.setProperty('--vend-open-ui', '1')
+      setOpeningOn(false)
+    }
+    const tick = (now: number): void => {
+      const t = now - start
+      write(t)
+      if (t >= OPEN_TOTAL_MS) {
+        finish()
+        return
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    const start = performance.now()
+    write(0)
+    // Skip: any press or key jumps straight to beat 3, no in-between states.
+    window.addEventListener('pointerdown', finish, true)
+    window.addEventListener('keydown', finish, true)
+    raf = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('pointerdown', finish, true)
+      window.removeEventListener('keydown', finish, true)
+    }
+  }, [openingOn])
+
+  // The occasional TL flicker once the game is running (SPEC-INKHW build item).
+  // Ambient decor on module-const timings: one soft dip, two reversals, far
+  // apart, and never scheduled under reduced motion.
+  useEffect(() => {
+    if (openingOn || reduced) return
+    const root = rootRef.current
+    if (!root) return
+    let raf = 0
+    let timer = 0
+    const run = (): void => {
+      const t0 = performance.now()
+      const step = (now: number): void => {
+        const dt = now - t0
+        let dip = 0
+        if (dt < FLICKER_DOWN_MS) dip = FLICKER_DIP * (dt / FLICKER_DOWN_MS)
+        else if (dt < FLICKER_DOWN_MS + FLICKER_UP_MS)
+          dip = FLICKER_DIP * (1 - (dt - FLICKER_DOWN_MS) / FLICKER_UP_MS)
+        root.style.setProperty('--vend-tl', (1 - dip).toFixed(4))
+        if (dt < FLICKER_DOWN_MS + FLICKER_UP_MS) raf = requestAnimationFrame(step)
+        else {
+          root.style.setProperty('--vend-tl', '1')
+          timer = window.setTimeout(run, FLICKER_INTERVAL_MS)
+        }
+      }
+      raf = requestAnimationFrame(step)
+    }
+    root.style.setProperty('--vend-tl', '1')
+    timer = window.setTimeout(run, FLICKER_INTERVAL_MS)
+    return () => {
+      window.clearTimeout(timer)
+      cancelAnimationFrame(raf)
+      root.style.setProperty('--vend-tl', '1')
+    }
+  }, [openingOn, reduced])
+
   useEffect(() => {
     if (!slotPickOffered) {
       setSelectedSlots([])
@@ -2346,7 +2727,8 @@ export function VendingExperience(): React.ReactElement {
 
   return (
     <div
-      className="vend-root"
+      ref={rootRef}
+      className={`vend-root${openingOn ? ' vend-opening' : ''}`}
       style={{
         ['--tier-led' as string]: TIER_ROOMS[tier].led,
         ['--tier-panel' as string]: `url("/skin/panel-${tier}.png")`,
@@ -2387,45 +2769,152 @@ export function VendingExperience(): React.ReactElement {
         padding: '28px 16px 40px',
       }}
     >
-      {/* Per-machine rooms (full-bleed, behind everything): all three mounted,
-          crossfading with the turntable rotation. */}
-      {MACHINE_ORDER.map((t) => (
-        <div
-          key={t}
-          aria-hidden
-          style={{
-            position: 'absolute',
-            inset: 0,
-            backgroundImage: `url(${TIER_ROOMS[t].src})`,
-            backgroundSize: ROOM_SIZE,
-            backgroundPosition: ROOM_ANCHOR,
-            backgroundRepeat: 'no-repeat',
-            opacity: t === tier ? 1 : 0,
-            transition: reduced ? 'none' : 'opacity 700ms ease',
-          }}
-        />
-      ))}
+      {/* ── THE CANTEEN (SPEC-OPENING-0901 A). ONE plate behind everything,
+          drawn at its own size and placed so the painted alcove lands around
+          the cabinet. The plate box is deliberately BIGGER than the viewport:
+          the opening camera scales this wrapper and the stage by the SAME map,
+          so zooming out reveals more room (a viewport-sized box would just
+          shrink the same crop) and the machine stays in the niche at every
+          frame of the dolly. */}
       <div
+        ref={roomCamRef}
         aria-hidden
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: `rgba(4,6,9,${TIER_ROOMS[tier].scrim})`,
-          transition: reduced ? 'none' : 'background 700ms ease',
-        }}
-      />
-      {/* Difficulty glow — the instant marker: green EASY, silver-blue MEDIUM,
-          ember-red HARD. Static ambient wash (never pulsing). */}
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: `radial-gradient(56% 48% at 38% 58%, ${TIER_ROOMS[tier].glow} 0%, rgba(0,0,0,0) 70%)`,
-          transition: reduced ? 'none' : 'background 700ms ease',
-        }}
-      />
+        className="vend-roomcam"
+        style={{ position: 'absolute', inset: 0, transformOrigin: '0 0', pointerEvents: 'none' }}
+      >
+        {roomGeom ? (
+          <div
+            style={{
+              position: 'absolute',
+              left: roomGeom.frame.bg.x,
+              top: roomGeom.frame.bg.y,
+              width: roomGeom.frame.bg.w,
+              height: roomGeom.frame.bg.h,
+              backgroundImage: `url(${plate.src})`,
+              backgroundSize: '100% 100%',
+              backgroundRepeat: 'no-repeat',
+            }}
+          >
+            {/* Per-tier scrim: the room recedes so the cabinet is the only
+                saturated, sharp thing in the frame (Tim's law 2). */}
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: `rgba(4,6,9,${TIER_ROOMS[tier].scrim})`,
+                transition: reduced ? 'none' : 'background 700ms ease',
+              }}
+            />
+            {/* Difficulty glow — the instant marker: green EASY, silver-blue
+                MEDIUM, ember-red HARD. Anchored on the NICHE (it belongs to the
+                armed machine), static ambient wash, never pulsing. */}
+            <div
+              style={{
+                position: 'absolute',
+                left: roomGeom.frame.niche.x - roomGeom.frame.bg.x - roomGeom.frame.niche.w * 0.4,
+                top: roomGeom.frame.niche.y - roomGeom.frame.bg.y - roomGeom.frame.niche.h * 0.3,
+                width: roomGeom.frame.niche.w * 1.8,
+                height: roomGeom.frame.niche.h * 1.8,
+                background: `radial-gradient(50% 46% at 50% 50%, ${TIER_ROOMS[tier].glow} 0%, rgba(0,0,0,0) 70%)`,
+                transition: reduced ? 'none' : 'background 700ms ease',
+              }}
+            />
+            {/* Beat 0/1 darkness. Its opacity is 1 - the TL variable, so the
+                room lifts out of the dark exactly as the tube strikes; at rest
+                the variable is 1 and this layer is fully transparent. */}
+            <div
+              className="vend-tl-dark"
+              style={{ position: 'absolute', inset: 0, background: `rgba(8,10,14,${OPEN_SCRIM_MAX})` }}
+            />
+            {/* Machine grounding: a soft warm pool on the floor under the
+                cabinet. STATIC by law (RG-C5) — it never pulses and never
+                reacts to a value; it is there so the machine touches the
+                tiles. */}
+            <div
+              style={{
+                position: 'absolute',
+                left: roomGeom.frame.body.x - roomGeom.frame.bg.x - roomGeom.frame.body.w * 0.45,
+                top:
+                  roomGeom.frame.body.y -
+                  roomGeom.frame.bg.y +
+                  roomGeom.frame.body.h -
+                  roomGeom.frame.body.h * 0.1,
+                width: roomGeom.frame.body.w * 1.9,
+                height: roomGeom.frame.body.h * 0.3,
+                background:
+                  'radial-gradient(50% 50% at 50% 42%, rgba(255,196,124,0.20) 0%, rgba(255,180,110,0.09) 46%, rgba(0,0,0,0) 72%)',
+              }}
+            />
+            {/* The TL's own pool in the niche. Follows the same variable as the
+                darkness layer, so the light and the dark are one event. */}
+            <div
+              className="vend-tl-pool"
+              style={{
+                position: 'absolute',
+                left: roomGeom.frame.niche.x - roomGeom.frame.bg.x,
+                top: roomGeom.frame.niche.y - roomGeom.frame.bg.y - roomGeom.frame.niche.h * 0.14,
+                width: roomGeom.frame.niche.w,
+                height: roomGeom.frame.niche.h * 1.14,
+                background: `radial-gradient(58% 62% at 50% 8%, ${TL_POOL} 0%, rgba(255,190,110,0.12) 44%, rgba(0,0,0,0) 74%)`,
+              }}
+            />
+          </div>
+        ) : (
+          /* Pre-measurement frame only (one paint): the old cover framing, so
+             nothing flashes empty before the geometry lands. */
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              backgroundImage: `url(${plate.src})`,
+              backgroundSize: ROOM_SIZE,
+              backgroundPosition: ROOM_ANCHOR,
+              backgroundRepeat: 'no-repeat',
+            }}
+          />
+        )}
+      </div>
+      {/* Beat 0's black. Also the opening's pointer shield: any press lands
+          here and the window-level skip handler jumps to beat 3, so a player
+          can never half-press a control that is still fading in. */}
+      {openingOn && <div aria-hidden className="vend-openfade" ref={fadeRef} />}
       <style>{`
+        /* ── THE OPENING (SPEC-OPENING-0901) ──────────────────────────────
+           --vend-tl  = how far the fluorescent tube is ON (0 dark, 1 lit)
+           --vend-neon = the cabinet's own marquee/LED lighting during beat 1
+           --vend-open-ui = the console + money strip fade of beat 2
+           All three default to the LIT, FINISHED state, so a load with no
+           opening (reduced motion) and the frame after the opening unmounts
+           are literally the same styles. */
+        .vend-tl-dark { opacity: calc(1 - var(--vend-tl, 1)); }
+        .vend-tl-pool { opacity: var(--vend-tl, 1); }
+        .vend-opening .vend-stage {
+          /* The camera writes the SAME affine map onto the room wrapper and
+             onto this element, which only holds if both measure from the same
+             corner: origin 0 0, never the 50% 50% default. */
+          transform-origin: 0 0;
+          filter: brightness(calc(0.62 + 0.38 * var(--vend-tl, 1)))
+                  saturate(calc(0.45 + 0.55 * var(--vend-neon, 1)));
+        }
+        .vend-opening .vend-controls,
+        .vend-opening .vend-rail,
+        .vend-opening .vend-topstrip,
+        .vend-opening .vend-moneystrip,
+        .vend-opening .vend-codepanel,
+        .vend-opening .vend-arrow { opacity: var(--vend-open-ui, 1); }
+        .vend-openfade {
+          position: fixed;
+          inset: 0;
+          z-index: 40;
+          background: #05070a;
+          pointer-events: auto;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          /* Belt and braces: even if the layer were ever mounted, it can never
+             darken or hide anything for a reduced-motion player. */
+          .vend-openfade { display: none; }
+          .vend-tl-dark { opacity: 0; }
+        }
         @keyframes vendChipPop {
           0% { opacity: 0; transform: translateY(10px) scale(0.85); }
           70% { opacity: 1; transform: translateY(-2px) scale(1.04); }
@@ -3244,7 +3733,11 @@ export function VendingExperience(): React.ReactElement {
               fontSize: 18,
               color: T.dim,
               background: 'rgba(4,6,9,0.72)',
-              opacity: phaseKind === 'vending' ? 0.35 : 1,
+              // The opening fades the whole console in through --vend-open-ui;
+              // an INLINE opacity would beat that class rule, so the two are
+              // multiplied here instead (the var is 1 whenever no opening is
+              // running, so this is the old value byte for byte).
+              opacity: `calc(var(--vend-open-ui, 1) * ${phaseKind === 'vending' ? 0.35 : 1})`,
             }}
           >
             ◀
@@ -3265,7 +3758,11 @@ export function VendingExperience(): React.ReactElement {
               fontSize: 18,
               color: T.dim,
               background: 'rgba(4,6,9,0.72)',
-              opacity: phaseKind === 'vending' ? 0.35 : 1,
+              // The opening fades the whole console in through --vend-open-ui;
+              // an INLINE opacity would beat that class rule, so the two are
+              // multiplied here instead (the var is 1 whenever no opening is
+              // running, so this is the old value byte for byte).
+              opacity: `calc(var(--vend-open-ui, 1) * ${phaseKind === 'vending' ? 0.35 : 1})`,
             }}
           >
             ▶

@@ -34,3 +34,11 @@ hard ember-red rgba(229,72,77,.18); matching LED dots on the difficulty buttons.
 | t9-room-hard.png | HARD — obsidian wall, molten gold veins, ember-red furnace glow | ccbd1a9b-0b50-43d5-bd30-9f9ce1423f8f |
 
 Earlier candidates t1/t5/t6 (WALL/ARCADE/STREET) stay on disk as alternates.
+
+## t12 — ink canteen (2026-09-01, Tim's go on design 6A; ACTIVE room for all tiers after build round 1)
+- t12-ink-canteen-wide.png (2752×1536, job 483256b1) + t12-ink-canteen-portrait.png (1536×2752, job
+  5f194c6d). nano_banana_pro, refs = r6-canteen-alcove board + t10 style plate. Abandoned school
+  canteen in the mural's ink language, alcove in the back wall left EMPTY on purpose (the live
+  VendingMachineCanvas renders inside it; the opening dollies into it). Wide: alcove ≈ x27-62% y25-73%,
+  TL in the alcove ceiling + a second tube on the hall ceiling (the one that flickers). Portrait:
+  alcove ≈ x25-80% y28-70%, tube above it. t10 = style plate of record, now an alternate.
