@@ -1,9 +1,90 @@
 # HANDOFF — AUTOMAT (originals/vending) · for the next Fable 5 session
 
-**⚡ START HERE: the standing assignment is the ➡️ BETTING-DASHBOARD UI
-REFERENCE block below (Tim names a folder + pictures at session start; you
-analyse → spec → implement → make a SKILL of the method). Everything else in
-this file is context and law around that work.**
+**⚡ START HERE: the 🟨 SESSION 2026-09-01 (DESIGN ROUNDS) block directly below —
+it is the governing brief. The dashboard DESIGN is at candidate 5B awaiting
+Tim's approval; NOTHING is built yet. Do not start implementing until Tim
+approves a composition board.**
+
+## 🟨 SESSION 2026-09-01 (middag) — PRODUCT-REACTIVE SKILL + 5 DESIGN-RONDES · zero-context brief
+
+### Wat er is gedaan (in volgorde)
+1. **Skill `product-reactive-ui` gebouwd en global** — uit Tims twee referentie-decks in
+   `automat/referencebetting dashboard coming together/` (ref 1 Frosti Pops · ref 2 Gaudí
+   Living; de xlsx in ref 1 is LEEG, Tim leverde de echte video-prompt later in chat en die
+   grammatica staat als "generation recipe" ín de skill). Bron
+   `stormforge/.claude/skills/product-reactive-ui/` (commits ab1e3b7 · 413f651 · c46a80f),
+   junctioned naar `~/.claude/skills/`. Kern: fixed skeleton / living skin · product =
+   palettebron · ÉÉN chrome-materiaal · sacred money strip · 10-punts binaire QA-checklist.
+   **NOT-A-RULEBOOK-blok** (Tims correctie): referentiestijl nooit kopiëren; enige verdict =
+   "komt het hele plaatje + background samen tot één geheel dat bij DÍT spel past".
+2. **Hardcoded in QA**: `swoobz-brand-cohesion-qa` (mandatory gate), art/
+   `end-to-end-cohesion-reviewer` (Axis 7), `swoobz-game-qa-orchestrator` (routing),
+   stormforge `cohesion-review` skill (checklist-rij). Allemaal met dezelfde scope-waarschuwing.
+3. **Vijf ontwerp-rondes** voor het betting dashboard + achtergrond (alles in
+   `vending-run/shots-dashboard-options/` + MANIFEST.md per ronde, en gepubliceerd op de
+   artifact-pagina "AUTOMAT Dashboardronde"
+   https://claude.ai/code/artifact/48cc8d22-5129-4540-843c-c69a912cd7f0 — zelfde link
+   her-publiceren = updaten, `ctrl+]` heropent):
+   - R1 (5 boards, 10cr): vijf richtingen → **Tim koos OPTIE 02 INK HARDWARE** (dashboard als
+     fysiek machinepaneel: crème emaille, schroeven, mechanische toetsen, amber LED dot-matrix).
+   - R2 (3 boards, 6cr): fotoreal verlaten-school kamers → **afgekeurd: stijlbreuk** (zie
+     learnings). Tims wetten hier geformuleerd (staan ook in het ➡️-blok hieronder).
+   - R3 (2 plates + 2 boards, 8cr): room OPNIEUW getekend in de mural-inktstijl →
+     `used-assets/room-templates/t10-ink-school-hall.png` (goedgekeurde stijl; t11 reserve) —
+     dit LOSTE de stijlbreuk op; Tim: "de stijl komt al in de buurt".
+   - R4 (2 boards, 4cr): Tims compositie (hoek + kluisjes + open deur links) → hoek-naad stond
+     áchter de machine = "onnatuurlijk"; 4B brak uit het board-formaat maar is de beste
+     SFEER-referentie (gloeiende machine in perspectief).
+   - R5 (2 boards, 4cr): fix → 5A hoek zichtbaar NAAST de machine + contactschaduw ·
+     **5B DE ALKOOF (kandidaat-ontwerp)**: machine in een eigen nis in de wand, werkende
+     TL-bak erboven (= het latere flikker-licht), deur links, kluisjes rechts.
+4. **Codotty-implementatie was gestart en is GESTOPT + TERUGGEDRAAID** (Tim: "eerst het
+   ontwerp, niet gelijk inbouwen"). `git checkout -- vending/VendingExperience.tsx` in de
+   originals-repo (nested repo top = `swoobz-games-export/originals/`, HEAD e59a977;
+   `originals/` is ge-gitignored in de export-root-repo). **Er is NIETS ingebouwd.**
+5. `SPEC-INKHW-0901.md` (naast deze file) = de complete build-spec, al bijgewerkt met de
+   hoek/alkoof-iteratie + het flikker-licht build-item. Wordt build-klaar zodra Tim een
+   compositie approvet.
+
+### Tims rulings van vandaag (wet, samengevat)
+Ink Hardware wint · duidelijkheid waar je op drukt boven decor · machine = main focus,
+achtergrond leidt NOOIT af · vibe = verlaten oude school · mobiel GEEN machine/difficulty-rij
+onderaan (selector wordt later ANDERS verwerkt; wisselen kan via de ◀▶-pijlen; desktop houdt de
+drie keys) · machine moet NATUURLIJK in de hoek staan (→ alkoof) · later in de build: het licht
+flikkert soms (subtiel, <3Hz, puur ambient, module-const, uit bij reduced-motion — staat in de
+spec) · geen tier-legend-chips op mobile boards.
+
+### Learnings (nieuw, banked)
+- **Fotoreal kamer × inkt-machine = stijlbreuk die nooit samenkomt.** De omgeving moet in de
+  ILLUSTRATIETAAL van het product getekend zijn (zelfde lijnvoering, gedesatureerd zodat het
+  product de enige verzadigde laag is). Dit is de praktische kern van `product-reactive-ui`
+  wet 3 toegepast op de KAMER i.p.v. de chrome.
+- **Wand-naad achter het product = zwevend gevoel.** Hoek-composities: naad zichtbaar NAAST
+  het object + contactschaduw, of geef het object een eigen nis (alkoof) — de alkoof is het
+  sterkste "het hoort hier"-antwoord.
+- **Concept-boards met veel UI-tekst garblen** (TASY/USBC/VENOS) — dat zijn artefacten;
+  beoordeel de RICHTING, zet echte tekst pas in de build. Eén board per ronde kan uit het
+  gevraagde formaat breken; dan is het geen UI-board meer maar mogelijk wél sfeer-materiaal.
+- **Presigned upload-URLs NOOIT overtikken** — één verwisselde letter = HTTP 400; vraag een
+  verse URL en kopieer exact (of schrijf hem programmatisch weg).
+- **Een gestopte maker-agent laat halve edits achter**: check na elke TaskStop de working tree
+  (hier: nested repo `originals/` — 415 regels teruggedraaid) vóór je verder gaat.
+- Higgsfield-ledger vandaag: 486.63 → ~454.63 (10+6+8+4+4 = 32 cr aan boards/plates).
+
+### Volgende stappen (in volgorde)
+1. **Tims go op de compositie** (kandidaat: 5B alkoof; alternatief 5A). Toon hem de artifact-
+   pagina; eventueel 1 verfijningsronde (bv. alkoof + nachtgloed-variant van 4B).
+2. Na akkoord: **de definitieve room-plate genereren in de 5B-compositie** (desktop-breed;
+   check center-kalm + machine-zone leeg) en de spec bevriezen.
+3. **Codotty-bouwloop starten** per SPEC-INKHW-0901.md (presentation-only; geldbestanden
+   byte-identiek c5fe160b/79a41988/84e26afb; typecheck+tests 2×; portrait-gates; shots naar
+   vending-run/shots-inkhw/). De oude gestopte run is waardeloos — vers briefen.
+4. **Blinde QA-vloot**: autisk (pixel) + swoobz-mobile-touch-qa + swoobz-brand-cohesion-qa
+   (draait nu automatisch de product-reactive gate) + jesse comprehension; daarna
+   snapshot + commit in de originals-repo.
+5. Nog open uit eerdere sessies: keypad-onder-de-fold call · tier-art floor-line regen ·
+   ROOT-repo 3.45GiB push (Swoobah-sessie) · mobiele machine-selector HERONTWERP (Tims
+   "anders verwerken" — nog geen design).
 
 **State at handoff (2026-09-01, HEAD 75e0fe6 pushed, all gates green):** one
 day shipped three rounds — single-screen portrait (95d2198), player-feedback
@@ -70,9 +151,36 @@ Backlog uit deze sweep: 6px card type op 852×393 (cutscene-kolom structureel
 smal — layout-item, laag) · torn-lip asset heeft een rechte snijrand (art) ·
 zij-machine tekstflarden op 412 (smaak, artotty).
 
-## ➡️ NEXT SESSION — BETTING-DASHBOARD UI REFERENCE (Tim, 2026-09-01)
+## ➡️ BETTING-DASHBOARD UI REFERENCE (Tim, 2026-09-01) — REFERENCE LANDED, SKILL SHIPPED 2026-09-01 (later)
 
-**THE STANDING ASSIGNMENT.** Tim's correction after the 5 concept-boards:
+**STATUS UPDATE (2026-09-01, orchestrator session):** Tim delivered the references in
+`automat/referencebetting dashboard coming together/` (`ref 1` = Frosti Pops product-UI
+frames, `ref 2` = Gaudí Living frames; the xlsx in ref 1 is EMPTY — the usable text
+"prompt" is `automat/New Games feedback.docx`, the F-round notes). Per his instruction the
+STYLE was not copied; the *grammar of coming-together* was extracted into a new global
+skill **`product-reactive-ui`** (source `stormforge/.claude/skills/product-reactive-ui/`,
+junctioned into `~/.claude/skills/`, stormforge commit ab1e3b7): fixed skeleton / living
+skin, product-as-palette-source, ONE chrome material incl. type-fill, constant stage +
+reactive backdrop, selection wears the theme, neutral base majority, sacred brand/money
+anchors + a 10-point binary QA checklist. HARDCODED into QA: `swoobz-brand-cohesion-qa`
+(mandatory Product-Reactive Cohesion gate), `end-to-end-cohesion-reviewer` (new Axis 7),
+`swoobz-game-qa-orchestrator` (routing gate), and slot-side `cohesion-review` skill
+(checklist row). **STILL OPEN → step 3 below: IMPLEMENT on AUTOMAT** (codotty,
+presentation-only, hash-proof + portrait gates), guided by the skill's AUTOMAT section:
+skeleton in machine-material, money strip never re-themes, per-pack reactive accents.
+
+**TIM'S RULING (2026-09-01, na de 5-opties-ronde in `vending-run/shots-dashboard-options/`
++ artifact 48cc8d22):** winnaar = **OPTIE 02 INK HARDWARE** (dashboard als fysiek
+machinepaneel: emaille staal, mechanische toetsen, amber LED dot-matrix cijfers). Zijn
+wetten voor ALLE volgende generaties/implementatie: (1) **duidelijkheid waar je op drukt**
+— pressable affordance gaat boven decor; (2) **main focus = het product** (de machine),
+de achtergrond mag NOOIT afleiden; (3) achtergrond-vibe = **de vending machine staat in
+een oude school / verlaten gebouw**, gedimd/gedesatureerd, machine spotlit als helderste
+object; (4) **mobiel: GEEN machine/tier-knoppenrij (TIDE/STORM/OBSIDIAN · EASY/MEDIUM/
+HARD) onderaan** — die selector wordt later ANDERS verwerkt, laat hem weg tot dat ontwerp
+er is.
+
+**THE STANDING ASSIGNMENT (original brief).** Tim's correction after the 5 concept-boards:
 those went too broad ("i was just talking about the ui not the vending
 machine ui — as in betting dashboard font etc"). The target is the BETTING
 DASHBOARD layer specifically: the bet/controls surface, its typography,

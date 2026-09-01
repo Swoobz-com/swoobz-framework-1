@@ -1,0 +1,65 @@
+# SPEC-INKHW-0901 — INK HARDWARE dashboard + ink school-hall room (Tim's ruling 2026-09-01)
+
+Winner of the 5-option round: **OPTIE 02 INK HARDWARE** (`vending-run/shots-dashboard-options/option-2.png`
+— LOOK AT IT before building). Round-2 environment boards rejected as photoreal-vs-ink style clash; the
+approved fix: an ink-drawn room in the mural's own language:
+**`used-assets/room-templates/t10-ink-school-hall.png`** (abandoned school hallway, desaturated
+grey-sepia, center third calm — LOOK AT IT too; `t11-ink-derelict-hall.png` is the spare, do not wire).
+
+## Tim's laws (bindend, gelden ook voor elke volgende ronde)
+1. **Duidelijkheid waar je op drukt** — elke pressable leest direct als indrukbaar (diepe bevel,
+   duidelijke pressed-state); affordance gaat boven decor.
+2. **Machine = main focus.** De achtergrond mag nooit afleiden: gedesatureerd, laag contrast,
+   machine + console het enige verzadigde/scherpe. Geen felle vormen naast de machine.
+3. Achtergrond-vibe: verlaten oude school — t10 levert dit; niet opnieuw interpreteren.
+4. **Mobiel: GEEN machine/difficulty-rij (EASY/MEDIUM/HARD) onderaan.** Weglaten; machine wisselen
+   kan via de bestaande ◀▶ turntable-pijlen. Desktop HOUDT de drie keys (als hardware-toetsen met
+   LED-dot). De selector krijgt later een eigen herontwerp — nu niets nieuws verzinnen.
+
+## Compositie-iteratie (Tim, 2026-09-01 later)
+- De machine staat **in een HOEK** van de gang (twee muren), met **kluisjes direct ernaast** en een
+  **open deur aan de linkerkant** van het beeld. Ronde-4 boards tonen dit; de goedgekeurde room-plate
+  wordt na akkoord opnieuw gegenereerd/aangepast op deze compositie.
+- **BUILD-ITEM (later, bij de game-bouw): het licht flikkert soms** — de gang-TL of het lichtpoel-
+  element kort en subtiel laten dippen. Wetten: puur ambient decor, module-const timing, NOOIT
+  gekoppeld aan uitkomst/waarde (RG-C5), flikkerfrequentie < 3Hz en zacht (epilepsie-wet uit de
+  a11y-gate), uit onder prefers-reduced-motion.
+
+## Build (presentation-only)
+A. **Room**: vervang de actieve room-laag door t10 (cover, center-bottom anchor zoals de F9-regel).
+   Houd de per-tier GLOW overlay + button-LED-dots (product-reactive: skeleton vast, accent
+   reageert). De oude t7/t8/t9 blijven op disk als alternates. Machine-grounding: bestaande
+   plateau/schaduw + een zachte warme lichtpoel onder de machine (statisch, RG-C5: nooit pulserend).
+   Op t10's eigen vignet vertrouwen; geen extra donkere slab-veils (Tim's oude "zwart blok"-klacht).
+B. **Dashboard-tokens (Card/Label/btnBase/select/CTA in VendingExperience)** — van donkere plaque
+   naar CREAM ENAMEL HARDWARE, alsof het paneel uit dezelfde fabriek komt als de kast:
+   - Card = crème emaille plaat (richting #EAE3D0, mag uit de kast-crème gesampled), 2px inkt-rand
+     (#17191c), subtiele inzet-bevel, 2 hoek-schroeven (bestaand rivet-idioom), spaarzame inkt-
+     doodle accenten (tally/hex) MAX 1 per paneel.
+   - Labels = inkt op crème (donkere tekst, WCAG ≥4.5); sectiekopjes mogen op een klein donker
+     naamplaatje (bestaand plaque-idioom).
+   - Keys/steppers = mechanische crème toetsen: diepe bevel, duidelijke :active indruk-state,
+     44px targets blijven wet.
+   - **Alle geldcijfers = amber LED-look**: Geist Mono (GEEN nieuw font — brand law; LED-gevoel via
+     amber #FFB63A + letter-spacing + zachte glow) op donkere inzet-wells. BALANCE-well krijgt het
+     muntgleuf-detail uit het board. ≥12px (F7).
+   - CTA VEND = grote industriële toets: crème kop, teal LED-ring (de marquee-neon is al cyaan —
+     zelfde familie), amber LED-bedrag erin.
+   - TIER_UI blijft het reactieve kanaal maar her-mapped: crème constant; per tier veranderen
+     LED-seam/ring-accent + room-glow (TIDE zeegroen · STORM zilverblauw · OBSIDIAN ember-goud).
+C. **Mobiel (portrait band-layout)**: zelfde hardware-tokens; EASY/MEDIUM/HARD-rij VERWIJDEREN uit
+   de controls-band; vrijgekomen ruimte → grotere VEND + steppers. Geldstrip onderaan blijft exact
+   (sacred anchor), nu in LED-amber op donkere well. Zero-scroll 100dvh blijft wet.
+
+## Contracten
+- Geldbestanden BYTE-IDENTIEK: vendingMath c5fe160b · vendingProvider 79a41988 · vendingAudio
+  84e26afb (pins in AGENTVENDING.md) — hash vóór en na, quote beide.
+- typecheck + alle vitest groen; RG-C2 net-win-goud regel onaangeraakt; RG-C5 (geen waarde-gedreven
+  styling, module-const timings); slop-gate: alleen Geist/Geist Mono, geen em-dash in UI-strings.
+- Paint-order les: z-index de vlakken zelf, niet alleen pointer-events. Contrast-probes:
+  element-screenshot, niet viewport-clip.
+- Verify op ECHTE renders (qa-real-render): eigen dev-server (hygiene-law, strictPort, NIET 5283
+  als die van een ander is), shots desktop 1440×900 + 1280×800 en portrait 393×852 + 360×740 +
+  412×915 + landscape 852×393, states ready/vending/settled/cutscene, in `vending-run/shots-inkhw/`.
+- Product-reactive checklist (skill `product-reactive-ui`, 10 punten) als zelf-check: overlay-diff
+  twee tiers → skeleton pixel-vast, alleen accenten/glow verschillen.
