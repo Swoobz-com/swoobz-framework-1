@@ -42,3 +42,6 @@ Earlier candidates t1/t5/t6 (WALL/ARCADE/STREET) stay on disk as alternates.
   VendingMachineCanvas renders inside it; the opening dollies into it). Wide: alcove ≈ x27-62% y25-73%,
   TL in the alcove ceiling + a second tube on the hall ceiling (the one that flickers). Portrait:
   alcove ≈ x25-80% y28-70%, tube above it. t10 = style plate of record, now an alternate.
+- 2026-09-02: t12-ink-canteen-wide.png REPLACED by v2 (job 291af691, 2 cr): wall clock removed, MENU board smaller and
+  faded (autisk M1: the clock competed with the console during settled/cutscene). v1 kept as
+  t12-ink-canteen-wide-v1-clock.png (alternate, not wired). Composition/alcove unchanged; codotty re-measures anyway.

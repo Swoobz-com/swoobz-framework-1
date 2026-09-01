@@ -794,3 +794,58 @@ better rarity odds (the odds ARE the disclosure, rendered verbatim).
   0 console errors. NOT yet run: the QA agent fleet on the new machine (taste/
   autisk/rg-c5/mobile), landscape check, and Tim may want bespoke red PACK
   sprites in the ronin glass (currently the shared wave/gold products).
+
+### QA-VLOOT 2026-09-02 (blind, na 2f912be) — resultaten worden hier per agent aangevuld
+- **swoobz-brand-cohesion-qa: ATTESTED.** Fontcensus 100% Geist/Geist Mono, 0 em-dash, 0 slop, product-reactive 9/10
+  (skeleton byte-identiek over tiers, geldanker identiek). Verdict: crème console + ink-machine + ink-kantine = één product;
+  donkere ENTER CODE-well + donkere settled-bon = bewuste Glass-Box register-split, NIET re-skinnen. MEDIUM → codotty:
+  portrait `.vend-topstrip` heeft geen crème-kaart (leest als losse tekst op de kamer). MEDIUM → Tim-ruling: "MAX WIN"
+  staat 6× als label (pre-existing sinds 65e1f24; alternatief "PAYOUT CAP"). LOW: help-modal kopjes laag contrast op crème.
+  Bewijs: `vending-run/shots-brandqa-0902/`.
+- **swoobz-mobile-touch-qa: 360/393/412 PASS, 852×393 CONDITIONAL → NOT ATTESTED (pending Tim-call).** Alle targets ≥44px,
+  VEND in duimzone (76-83% hoogte), volledige loop op echte CDP-touch, 100dvh + safe-area, geen hover-gating, code-panel
+  ontbreekt op 360×740 BY DESIGN (SLOT_PICK_MIN_CANVAS_PX 337, learning 18). MEDIUM: landscape 852×393 scrolt (684 vs 393)
+  — de PACKS-stepper valt onder de vouw (pre-existing scope-grens van de compact-landscape query). LOW: dev-server laadt
+  plates traag (3.4-9.9s) → productie-build perf-check nodig; opening-timing op wall-clock leek sneller dan spec (confounded
+  door asset-load; RG-C5-agent meet met in-page klok). Bewijs: `vending-run/_qa-mtqa-shots/`.
+- **autisk: FAIL (3 blockers, gereproduceerd op `vite preview`-build).** B1 desktop keypad onder de vouw op 1366×768 /
+  1280×800 / 1440×900 (`.vend-stage` is vast 938px hoog → overflowY 74-110px; keypad 0-2px zichtbaar) — pre-existing, maar
+  nu als BLOCKER gemeten. B2 landscape 852×393: beide steppers volledig off-screen (overflow 291/385px). B3 portrait
+  `vending`: `.vend-rail` × SKIP-CTA overlap 375×25px (regel 2 van de status onleesbaar) — vermoedelijk NIEUW door de
+  band-herbudgettering van ronde 2. HIGH: H1 drie machines in één nis in rust (flankers steken ~140px buiten de posten —
+  TIM-CALL: flankers buiten de nis op de vloer in perspectief, óf cullen en alleen ◀▶); H2 portrait-rust toont geen
+  kantine meer (alleen nis + geblurde flankers); H3 opening-stalls op portrait (rAF 458ms in de flikkerbeat, 296ms bij
+  de hand-over → curve-sampler op wall-clock kan een grotere stap renderen dan de wet toestaat → sampler clampen +
+  profileren); H4 settled-paneel + cutscene-SKIP in het oude donkere idioom (autisk: breekt wet 1; brand-QA: bewuste
+  Glass-Box-split → TIM-CALL). MEDIUM: klok wint tijdens settled/cutscene (plate-fix: klok verzachten/verplaatsen);
+  20 `.vend-slot-cell` in Arial; geen schroeven op portrait-kaarten; portrait steppers geen kaart; marquee-wordmark
+  meestal half uit beeld (LOGO_GAP 300 vs band 372); widows in beide crème-kaarten; harde letterbox-banden in beat 0-1
+  op 16:10. Goed bevonden: skip <120ms beide inputs, reduced-motion, geen pop, kaart-uitlijning exact, portrait
+  zero-scroll. Bewijs: `vending-run/shots-autisk-0902/`, probes `_autisk-0902-*.mjs`.
+- **jesse: FAIL (comprehension).** Core-loop/geld/multiplier/bonus allemaal ✅ (TOTAL+MAX WIN-paar = "beste price-to-value
+  framing"; vend-fase leert zichzelf zonder copy). RODE NO's: (1) opening zegt nooit dat je kunt skippen (klik skipt wél,
+  A/B bewezen) → `TAP TO SKIP` vanaf ~400ms; (2) **op de telefoon weet je niet op welke machine je staat of dat er drie
+  zijn** — ▶ wisselt art + MAX WIN 300→750 zonder melding → persistent tier-badge in de portrait topstrip + toast bij
+  rotate (Tims "selector later anders verwerken" — dit IS het ontwerp-item); (3) help-modal kopjes onleesbaar
+  (luminantie-range 3.5-26 vs body 75) → kopjes in body-inkt; (4) slotcodes nergens uitgelegd — nieuwe speler denkt dat
+  kiezen skill is → één regel "pick where your packs come from · your odds are the same either way" + help-sectie.
+  GEEL: flikker heeft geen zichtbare bron (de TL-glas piekt ~50 terwijl de marquee 255 doet → TL-glas oplichten per
+  beat); COLLECT collect niets (saldo al bijgewerkt) → CONTINUE/VEND AGAIN; CUTSCENE-pill leest als tweede actieknop;
+  selects vs readouts zelfde zwarte well; reveal-spread 5+1 orphan + twee continue-affordances; settled-bon = ander
+  register; keypad onder de vouw op 1440×900. Bewijs: `vending-run/shots-jesse/`.
+- **swoobz-rg-c5-qa: structureel PASS, a11y-amplitude FAIL.** Timings module-const, geen streak/session-keying, skip raakt
+  geen derivatie, reduced-motion mount de opening niet, audio 10 zero-param cues ongewijzigd, hashes identiek, safety-copy
+  in elke state. FAIL: `OPEN_TL_CURVE` segmenten +.71 / −.44 / +.57 overschrijden de eigen spec-grens ≤.45 én het
+  code-commentaar (".62→.18") citeert getallen die niet in de curve staan (documentatie-drift). MEDIUM: safety-copy is
+  tijdens de eerste ~2.5s van een cold load meegefade met het dashboard (1 tap skip = zichtbaar).
+
+### BUNDEL → BOUWRONDE 3 (codotty) + TIM-CALLS
+Codotty: B1 desktop stage height-driven (keypad binnen vouw 1280×800/1366×768/1440×900) · B2 landscape controls-band
+twee kolommen, overflow 0 · B3 portrait rail-hoogte reserveren vóór SKIP · TL-curve ≤.45/segment + commentaar fixen +
+sampler clampen op per-frame delta + plates pre-decoden (portrait stalls 458ms) · TAP TO SKIP-hint vanaf 400ms ·
+portrait tier-BADGE in topstrip (readout, geen selector) · help-kopjes in body-inkt · slotcode-uitleg-regel + help-sectie ·
+slot-cells Geist Mono · portrait kaarten: schroeven, steppers-in-kaart, topstrip-kaart · letterbox-randen featheren ·
+widows (text-wrap balance / tracking; gate-literals ongemoeid) · selects onderscheiden van readouts.
+TIM-CALLS: (a) flankerende machines in rust in de nis — cullen (alleen ◀▶) of buiten de nis op de vloer? (b) settled-bon +
+cutscene-SKIP donker houden (Glass-Box register, brand-QA) of crème hardware (autisk/jesse)? (c) "MAX WIN" → "PAYOUT CAP"?
+(d) COLLECT → CONTINUE? (e) TL-buzz audio-ronde? Plate-fix klok: orchestrator hergenereert t12-wide zonder klok (job 291af691).
