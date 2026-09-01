@@ -1,9 +1,38 @@
 # HANDOFF — AUTOMAT (originals/vending) · for the next Fable 5 session
 
-**⚡ START HERE: the 🟨 SESSION 2026-09-01 (DESIGN ROUNDS) block directly below —
-it is the governing brief. The dashboard DESIGN is at candidate 5B awaiting
-Tim's approval; NOTHING is built yet. Do not start implementing until Tim
-approves a composition board.**
+**⚡ START HERE: the 🟧 SESSION 2026-09-01 (AVOND, RONDE 6 KANTINE) block directly below,
+then the 🟨 DESIGN ROUNDS block — together they are the governing brief. The dashboard
+DESIGN is at candidate **6A (kantine-alkoof)** awaiting Tim's approval; NOTHING is built
+yet. Do not start implementing until Tim approves a composition board.**
+
+## 🟧 SESSION 2026-09-01 (avond) — RONDE 6: DE SCHOOLKANTINE · zero-context brief
+
+Tim vroeg: "vending machine kunnen we het in een kantine doen ipv een school hal?" → ja, en
+het is sterker (in een kantine HOORT een automaat; product-reactive "het hoort hier" zonder
+uitleg). Ronde 6 gedraaid: zelfde stijl-ankers (r5-alcove + option-2 + t10 als
+`image_references`), alkoof-compositie van 5B behouden, alleen de ruimte = verlaten
+schoolkantine.
+- `vending-run/shots-dashboard-options/r6-canteen-alcove.png` — **KANDIDAAT 6A**: nis in de
+  achterwand + TL erboven, uitgifte-luik met dienbladrail links, klok + MENU-krijtbord rechts,
+  gestapelde stoelen + lange tafel met banken; center rustig; mobiel correct (geen tier-rij).
+- `r6-canteen-dusk.png` — 6B: brede kantine bij schemer (ramen links, uitgiftebalie met
+  vitrine rechts, tafels voor); sfeer-rijker maar drukker; mobiel week af (board-fout).
+- Artifact-pagina bijgewerkt (ronde 6 bovenaan, advies → 6A):
+  https://claude.ai/code/artifact/48cc8d22-5129-4540-843c-c69a912cd7f0
+- Higgsfield: 454.63 → ~446.63 (8 cr: 4 nuttig + 4 verspild — eerste batch ging ZONDER
+  `medias` weg; 1 job failed, 1 generiek board weggegooid). **Learning: check het medias-blok
+  vóór submit; nano_banana_pro accepteert alleen rol `image_references`.** Fresh uploads
+  gedaan (media-ids 8a8da12a r5-alcove · e4107d52 option-2 · 326cce46 t10) — herbruikbaar
+  voor de definitieve plate.
+- SPEC-INKHW-0901.md: kantine als omgeving toegevoegd onder "Compositie-iteratie" (t10 blijft
+  de STIJL-plate; de definitieve room-plate wordt in de 6A-compositie gegenereerd na Tims go).
+
+### Volgende stappen
+1. Tims go op 6A (of 6B / mix: 6A + raamlicht van 6B links).
+2. Definitieve room-plate genereren in die compositie, desktop-breed, center-kalm, machine-zone
+   leeg → `used-assets/room-templates/t12-ink-canteen.png`; spec bevriezen.
+3. Daarna de codotty-bouwloop + blinde QA-vloot zoals in het 🟨-blok stap 3-4.
+
 
 ## 🟨 SESSION 2026-09-01 (middag) — PRODUCT-REACTIVE SKILL + 5 DESIGN-RONDES · zero-context brief
 

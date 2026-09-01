@@ -20,6 +20,10 @@ grey-sepia, center third calm — LOOK AT IT too; `t11-ink-derelict-hall.png` is
 - De machine staat **in een HOEK** van de gang (twee muren), met **kluisjes direct ernaast** en een
   **open deur aan de linkerkant** van het beeld. Ronde-4 boards tonen dit; de goedgekeurde room-plate
   wordt na akkoord opnieuw gegenereerd/aangepast op deze compositie.
+- **Ronde 6 (Tim, 2026-09-01 avond): de ruimte wordt een verlaten SCHOOLKANTINE i.p.v. de gang.**
+  Kandidaat 6A (`vending-run/shots-dashboard-options/r6-canteen-alcove.png`): zelfde alkoof + TL,
+  uitgifte-luik links, klok + krijtbord rechts, tafel/banken. t10 blijft de STIJL-referentie; de
+  definitieve room-plate (t12-ink-canteen) wordt na Tims go in de 6A-compositie gegenereerd.
 - **BUILD-ITEM (later, bij de game-bouw): het licht flikkert soms** — de gang-TL of het lichtpoel-
   element kort en subtiel laten dippen. Wetten: puur ambient decor, module-const timing, NOOIT
   gekoppeld aan uitkomst/waarde (RG-C5), flikkerfrequentie < 3Hz en zacht (epilepsie-wet uit de
