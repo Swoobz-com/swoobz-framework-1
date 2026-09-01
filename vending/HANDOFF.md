@@ -849,3 +849,22 @@ widows (text-wrap balance / tracking; gate-literals ongemoeid) · selects onders
 TIM-CALLS: (a) flankerende machines in rust in de nis — cullen (alleen ◀▶) of buiten de nis op de vloer? (b) settled-bon +
 cutscene-SKIP donker houden (Glass-Box register, brand-QA) of crème hardware (autisk/jesse)? (c) "MAX WIN" → "PAYOUT CAP"?
 (d) COLLECT → CONTINUE? (e) TL-buzz audio-ronde? Plate-fix klok: orchestrator hergenereert t12-wide zonder klok (job 291af691).
+
+### BOUWRONDE 3 = GECOMMIT — QA-fixes (alleen VendingExperience.tsx), orchestrator-geverifieerd
+Hashes identiek, tsc 0, vitest 37/37 (eigen run). Gefixt + gemeten: B1 stage height-driven (`min(520px,
+calc((100dvh-236px)*.6842))` + `.vend-root` border-box — de 36px overflow was padding in de content-box) →
+overflowY 0 op 1366×768/1280×800/1440×900/1920×1080, keypad binnen vouw · B2 landscape `column-count:2`
+(grid faalde: gedeelde rijhoogte) → overflow 0 ready+settled · B3 rail vast 95px border-box in elke fase
+(--vend-chrome 267→317) → rail×CTA gap 20-26px · TL-curve 0→.40→.15→.55→.85→1 (max stap .40, 2 wissels
+300ms uit elkaar) + `stepToward` clamp .45/frame + eigen klok max 50ms/frame + LOAD-TIME ASSERT die gooit
+bij een slechte curve · plates `img.decode()` vóór de klok · TAP TO SKIP-hint vanaf 400ms · portrait
+tier-badge `EASY · TIDE · UP TO 100x` (readout, aria-live, wisselt bij rotate) · help-kopjes 13.2:1 ·
+slotcode-regel "pick where your packs come from · your odds are the same either way" in de rail + help-
+sectie · fontcensus 0 non-Geist (slot-cells + `<html>`) · topstrip/steppers in crème kaarten met
+schroeven · plate 4% feather · text-wrap balance (gate-literals byte-identiek) · selects met chevron-tab +
+pressed state. No-pop 0.00 op 3 viewports. Slop 132 strings clean.
+Residuen: cold-load hand-over frame ~80ms (1 run 383ms; warm + desktop <50ms) · compact landscape: plate
+dekt viewport niet meer (rechtsonder onverlicht — hoort bij Tims kamer-calls H1/H2) · portrait kabinet 9%
+smaller (hit-cells 44.5px, 0.5px marge — geen portrait-band mag nog hoogte van het kabinet nemen) ·
+jesse-geel (CUTSCENE-chip, flikker zonder zichtbare bron, COLLECT, spread) onaangeraakt.
+Shots `vending-run/shots-r3/`, probes `_orch-r3-*`.

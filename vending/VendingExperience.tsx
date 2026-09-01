@@ -100,7 +100,10 @@ const selectStyle: React.CSSProperties = {
   fontSize: 15,
   letterSpacing: '0.06em',
   textAlign: 'center',
-  background: `linear-gradient(180deg, #090b0e 0%, ${T.well} 100%)`,
+  // NB the well material is NOT set here: it lives in the .vend-select rule
+  // together with the chevron and the pressed state. An inline `background`
+  // shorthand outranks any class rule, so declaring it here silently erased
+  // the drawn chevron (R3 — caught on the render, not in review).
   color: T.amber,
   textShadow: `0 0 7px ${T.amberGlow}`,
   border: `1.5px solid ${T.inkLine}`,
@@ -173,7 +176,20 @@ const ROOM_PLATE = {
   wide: {
     src: '/room-templates/t12-ink-canteen-wide.png',
     aspect: 2752 / 1536,
-    alcove: { left: 0.3201, right: 0.5999, top: 0.2572, floor: 0.7214 },
+    // R3 RE-MEASURE (2026-09-02): the wide plate was regenerated CLOCK-FREE
+    // (same composition) that morning, so the four ink lines were sampled
+    // again on the new PNG with `_orch-r3-alcove.mjs` (a per-pixel luminance
+    // profile, not the top-8 minima list — the alcove's frame draws TWO
+    // horizontal lines near the top and the coarse probe can return either).
+    // Line centres on t12-ink-canteen-wide.png 2752x1536:
+    //   left  x=885  -> .3216 (lum 36)   was .3201
+    //   right x=1657 -> .6021 (lum 36)   was .5999
+    //   top   y=391  -> .2546 (lum 77, the OUTER frame line; the inner soffit
+    //                  line sits at y=418 / .2721 and is NOT the alcove mouth)
+    //   floor y=1112 -> .7240 (lum 41)   was .7214
+    // All four moved by <=.0026 of the plate (4-7px) — regeneration noise, not
+    // a new composition, which is why the framing is visually unchanged.
+    alcove: { left: 0.3216, right: 0.6021, top: 0.2546, floor: 0.724 },
     fill: 0.94,
   },
   portrait: {
@@ -204,19 +220,90 @@ const OPEN_TOTAL_MS = OPEN_LIGHT_END_MS + OPEN_DOLLY_MS
 const OPEN_UI_FADE_MS = 400
 /** Darkness of the room while the light is still off. */
 const OPEN_SCRIM_MAX = 0.62
-/** The TL striking. Retimed from the spec's table to hold the a11y flicker law
- *  that the same spec makes binding: brightness REVERSALS sit >=300ms apart, so
- *  no one-second window ever contains more than three, and no single step
- *  exceeds .45 amplitude (largest here: .62 -> .18). Soft ramps between the
- *  stops, never a hard on/off. */
+/** The TL striking. Every number below is the number the code actually runs —
+ *  the previous comment quoted a ".62 -> .18" pair that was not in the array
+ *  (documentation drift, caught by the RG-C5/a11y audit 2026-09-02).
+ *
+ *  The a11y flicker law this curve has to hold, restated as arithmetic:
+ *    · no SEGMENT delta above OPEN_TL_MAX_STEP (.45) — the previous curve ran
+ *      +.71 / -.44 / +.57 and broke its own spec on the first segment;
+ *    · brightness REVERSALS at least OPEN_TL_MIN_REVERSAL_MS (300ms) apart, so
+ *      no one-second window can hold more than two;
+ *    · only two reversals in the whole strike (peak at 800, trough at 1100).
+ *
+ *  Stops (t ms -> value) and the deltas they produce:
+ *      0    0.00
+ *    500    0.00   (hold: beat 0 is the black fade)
+ *    800    0.40   +.40   <- reversal 1 (up -> down) at t=800
+ *   1100    0.15   -.25   <- reversal 2 (down -> up) at t=1100, 300ms later
+ *   1400    0.55   +.40
+ *   1550    0.85   +.30
+ *   1700    1.00   +.15
+ *  Largest segment delta .40, largest slope .40/300ms = .00133 per ms, so a
+ *  50ms frame can only move .067. Soft ramps between the stops, never a hard
+ *  on/off. */
 const OPEN_TL_CURVE: readonly { t: number; v: number }[] = [
   { t: 0, v: 0 },
   { t: OPEN_FADE_MS, v: 0 },
-  { t: 700, v: 0.71 },
-  { t: 1050, v: 0.27 },
-  { t: 1400, v: 0.84 },
+  { t: 800, v: 0.4 },
+  { t: 1100, v: 0.15 },
+  { t: 1400, v: 0.55 },
+  { t: 1550, v: 0.85 },
   { t: OPEN_LIGHT_END_MS, v: 1 },
 ]
+/** The authored per-segment amplitude ceiling (a11y flicker law). Also the
+ *  RUNTIME clamp: `sampleCurve` is a wall-clock sampler, so on a stalled frame
+ *  it would happily hand the compositor a step far larger than any segment the
+ *  curve authorises. Measured on portrait during the audit: a 458ms rAF gap in
+ *  the flicker beat, which under the old curve rendered as one .71 jump — a
+ *  hard on/off, exactly what the law forbids. */
+const OPEN_TL_MAX_STEP = 0.45
+/** Reversal spacing the curve is authored against (see the table above). */
+const OPEN_TL_MIN_REVERSAL_MS = 300
+/** LOAD-TIME CHECK, the same idiom vendingMath uses on the tier tables: the
+ *  flicker law is arithmetic, so it is asserted rather than commented. The
+ *  previous curve shipped violating the very limit its own comment claimed,
+ *  and no gate could see it because nothing compared the two. Now the curve
+ *  cannot be edited into an epilepsy hazard without failing at import. */
+;((): void => {
+  let lastDir = 0
+  let lastReversalAt = -Infinity
+  for (let i = 1; i < OPEN_TL_CURVE.length; i++) {
+    const a = OPEN_TL_CURVE[i - 1]!
+    const b = OPEN_TL_CURVE[i]!
+    const d = b.v - a.v
+    if (Math.abs(d) > OPEN_TL_MAX_STEP + 1e-9) {
+      throw new Error(
+        `OPEN_TL_CURVE: segment ${a.t}->${b.t}ms moves ${d.toFixed(2)}, over the ${OPEN_TL_MAX_STEP} flicker ceiling`,
+      )
+    }
+    const dir = Math.sign(d)
+    if (dir !== 0 && lastDir !== 0 && dir !== lastDir) {
+      if (a.t - lastReversalAt < OPEN_TL_MIN_REVERSAL_MS) {
+        throw new Error(
+          `OPEN_TL_CURVE: brightness reversals at ${lastReversalAt}ms and ${a.t}ms are under ${OPEN_TL_MIN_REVERSAL_MS}ms apart`,
+        )
+      }
+      lastReversalAt = a.t
+    }
+    if (dir !== 0) lastDir = dir
+  }
+})()
+/** The virtual-clock cap. A frame longer than this advances the opening's own
+ *  clock by only this much, so a stall STRETCHES the sequence instead of
+ *  skipping through it: the player sees every beat, just slightly later, and
+ *  no single painted frame can exceed the authored step. 50ms is the same
+ *  budget the perf gate holds the opening to. */
+const OPEN_MAX_FRAME_MS = 50
+/** Both room plates are decoded BEFORE the clock starts (the beat-0 black is
+ *  already covering the screen), so the first dolly frame is never the frame
+ *  that also has to rasterise a 5MB PNG. Bounded: if decoding is slow or the
+ *  browser has no `decode()`, the opening starts anyway after this long. */
+const OPEN_PLATE_DECODE_MAX_MS = 1200
+/** The skip affordance fades in here and stays for the rest of the opening
+ *  (jesse: "the opening never says you can skip it" — clicking always did). */
+const OPEN_HINT_IN_MS = 400
+const OPEN_HINT_FADE_MS = 300
 /** The cabinet's own neon: dim while the room is dark, cyan marquee alive from
  *  1450ms, LEDs full at 1700ms (the spec's two beats, as a saturation ramp on
  *  the stage — the canvas keeps drawing exactly what it always draws). */
@@ -271,7 +358,10 @@ function scrimBackground(frame: RoomFrame, scrim: number): string {
   )}%, ${far} 100%)`
 }
 
-/** Linear sample of a keyframe curve (the TL is a soft ramp between stops). */
+/** Linear sample of a keyframe curve (the TL is a soft ramp between stops).
+ *  Sampling is PURE — the per-frame amplitude clamp lives in `stepToward`
+ *  below, because a clamp needs to know what was last PAINTED and a sampler
+ *  does not. */
 function sampleCurve(curve: readonly { t: number; v: number }[], t: number): number {
   const first = curve[0]!
   const last = curve[curve.length - 1]!
@@ -286,6 +376,19 @@ function sampleCurve(curve: readonly { t: number; v: number }[], t: number): num
     }
   }
   return last.v
+}
+
+/** The a11y clamp, applied to every value the opening PAINTS: a frame may move
+ *  the brightness by at most `max`, whatever the clock says. Two independent
+ *  guards run in the opening (this one on amplitude, OPEN_MAX_FRAME_MS on the
+ *  clock) because they fail differently — the clock cap keeps the sequence
+ *  intact through a stall, and this one is the hard ceiling that holds even if
+ *  a frame is somehow longer still (tab restore, a 2s GC pause). */
+function stepToward(from: number, to: number, max: number): number {
+  const d = to - from
+  if (d > max) return from + max
+  if (d < -max) return from - max
+  return to
 }
 
 /** CSS cubic-bezier(x1,y1,x2,y2) evaluated by bisection — the dolly must use
@@ -2379,13 +2482,27 @@ export function VendingExperience(): React.ReactElement {
     const cam = roomCamRef.current
     let raf = 0
     let done = false
+    let cancelled = false
+    // The last value actually PAINTED, which is what the amplitude clamp has
+    // to measure against (the curve's own value at t is irrelevant if the
+    // frame before it never landed on screen).
+    let paintedLit = sampleCurve(OPEN_TL_CURVE, 0)
     const write = (t: number): void => {
       // Beat 0: black -> the full picture.
       if (fade) fade.style.opacity = String(Math.max(0, 1 - t / OPEN_FADE_MS))
       // Beat 1: the TL strikes. ONE variable drives the room's darkness, the
       // niche pool and the cabinet's lighting, so they can never disagree.
-      const lit = sampleCurve(OPEN_TL_CURVE, t)
+      // Clamped: a long frame may not paint a bigger brightness step than the
+      // curve authorises, whatever the clock says (a11y flicker law).
+      const lit = stepToward(paintedLit, sampleCurve(OPEN_TL_CURVE, t), OPEN_TL_MAX_STEP)
+      paintedLit = lit
       root.style.setProperty('--vend-tl', lit.toFixed(4))
+      // The skip affordance: in at OPEN_HINT_IN_MS, then held. It unmounts
+      // with the opening, so it can never linger into the game.
+      root.style.setProperty(
+        '--vend-open-hint',
+        String(Math.max(0, Math.min(1, (t - OPEN_HINT_IN_MS) / OPEN_HINT_FADE_MS))),
+      )
       root.style.setProperty(
         '--vend-neon',
         t < OPEN_MARQUEE_MS
@@ -2415,29 +2532,62 @@ export function VendingExperience(): React.ReactElement {
       window.removeEventListener('keydown', finish, true)
       // Hand back a clean, untransformed layout: beat 3 IS the normal game.
       if (fade) fade.style.opacity = '0'
-      if (cam) cam.style.transform = ''
+      // NOT cleared to '': the room layer is a multi-megapixel plate, and
+      // dropping its transform drops its composited layer, which makes the
+      // hand-over frame re-rasterise the whole room. Measured on a cold
+      // preview load, that frame was 346-387ms. The identity transform is
+      // visually the same map the dolly ends on (u = 1) and keeps the layer.
+      if (cam) cam.style.transform = 'translateZ(0)'
       if (stage) stage.style.transform = ''
       root.style.removeProperty('--vend-neon')
+      root.style.removeProperty('--vend-open-hint')
       root.style.setProperty('--vend-tl', '1')
       root.style.setProperty('--vend-open-ui', '1')
       setOpeningOn(false)
     }
+    // The opening's OWN clock. It is advanced by at most OPEN_MAX_FRAME_MS per
+    // frame, so a stalled frame stretches the sequence rather than jumping
+    // through the middle of a beat. Wall-clock sampling was what let a
+    // measured 458ms portrait stall render as a single hard brightness step.
+    let vt = 0
+    let last = 0
     const tick = (now: number): void => {
-      const t = now - start
-      write(t)
-      if (t >= OPEN_TOTAL_MS) {
+      vt += Math.min(OPEN_MAX_FRAME_MS, Math.max(0, now - last))
+      last = now
+      write(vt)
+      if (vt >= OPEN_TOTAL_MS) {
         finish()
         return
       }
       raf = requestAnimationFrame(tick)
     }
-    const start = performance.now()
     write(0)
     // Skip: any press or key jumps straight to beat 3, no in-between states.
+    // Bound BEFORE the decode wait, so the very first tap during a slow cold
+    // load still skips (the black fade is already covering the screen).
     window.addEventListener('pointerdown', finish, true)
     window.addEventListener('keydown', finish, true)
-    raf = requestAnimationFrame(tick)
+    // Pre-decode BOTH plates before the clock starts. The beat-0 black is
+    // already painted, so this is free screen time; without it the first dolly
+    // frame is also the frame that has to rasterise a multi-MB PNG, which is
+    // where the measured stalls came from. Bounded by OPEN_PLATE_DECODE_MAX_MS
+    // so a slow network can never hold the game hostage.
+    const start = (): void => {
+      if (cancelled || done) return
+      last = performance.now()
+      raf = requestAnimationFrame(tick)
+    }
+    const decode = (src: string): Promise<unknown> => {
+      const img = new Image()
+      img.src = src
+      return typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve()
+    }
+    void Promise.race([
+      Promise.all([decode(ROOM_PLATE.wide.src), decode(ROOM_PLATE.portrait.src)]),
+      new Promise((r) => setTimeout(r, OPEN_PLATE_DECODE_MAX_MS)),
+    ]).then(start)
     return () => {
+      cancelled = true
       cancelAnimationFrame(raf)
       window.removeEventListener('pointerdown', finish, true)
       window.removeEventListener('keydown', finish, true)
@@ -2748,7 +2898,7 @@ export function VendingExperience(): React.ReactElement {
         // passing. (The board draws a dash here for the same reason: the eye
         // needs a beat between the verb and the readout.)
         <>
-          <span>{`VEND ${state.packCount} PACK${state.packCount > 1 ? 'S' : ''} · `}</span>
+          <span className="vend-balance">{`VEND ${state.packCount} PACK${state.packCount > 1 ? 'S' : ''} · `}</span>
           <Led size={16}>{formatUsdc(c.totalCostLamports)}</Led>
         </>
       )}
@@ -2781,6 +2931,7 @@ export function VendingExperience(): React.ReactElement {
         value={state.wagerPerPackLamports.toString()}
         onChange={(e) => c.setWager(BigInt(e.target.value))}
         disabled={phaseKind === 'vending'}
+        className="vend-select"
         style={selectStyle}
       >
         {!PRICE_LADDER.includes(state.wagerPerPackLamports) && (
@@ -2821,6 +2972,7 @@ export function VendingExperience(): React.ReactElement {
         value={state.packCount}
         onChange={(e) => c.setPackCount(Number(e.target.value))}
         disabled={phaseKind === 'vending'}
+        className="vend-select"
         style={selectStyle}
       >
         {Array.from({ length: MAX_PACKS }, (_, i) => i + 1).map((n) => (
@@ -2876,6 +3028,18 @@ export function VendingExperience(): React.ReactElement {
     >
       CLEAR
     </button>
+  )
+  /* R3 · jesse red NO 4. Hand-picking slots looked like a skill control —
+     a new player assumed the codes were a way to beat the machine, which is
+     both wrong and the exact belief a fair game must not create. One line,
+     under the code row, in every layout that offers the feature. It is TRUE
+     by construction and must stay so: slot picks are presentation only
+     (AGENTVENDING law 1) — they set the ORDER packs are drawn from the glass,
+     never the derivation, which is derivePackRoll(seed, packIndex). */
+  const slotCodeHint = (
+    <span className="vend-codehint">
+      pick where your packs come from · your odds are the same either way
+    </span>
   )
   const keypad = (
     <div className="vend-keypad">
@@ -2937,6 +3101,15 @@ export function VendingExperience(): React.ReactElement {
         ['--vend-panel-h' as string]:
           !isPortrait && slotPickOffered && codePanelH > 0 ? `${codePanelH + 8}px` : '0px',
         minHeight: '100dvh',
+        // R3 · part of blocker B1. In the default content-box, `minHeight:
+        // 100dvh` means "a viewport of CONTENT plus my padding", so the page
+        // was 36px taller than the screen on EVERY desktop before a single
+        // control was placed — a constant, invisible scroll that no amount of
+        // trimming inside the columns could ever reach. (It is why the desktop
+        // overflow stayed at exactly padding-top + padding-bottom once the
+        // stage was made to fit.) The portrait band already forced border-box
+        // here for the same reason; this makes the rule universal.
+        boxSizing: 'border-box',
         position: 'relative',
         overflow: 'hidden',
         // Room stack (top→bottom): outer-edge ink vignette (implied doodle
@@ -3059,6 +3232,32 @@ export function VendingExperience(): React.ReactElement {
                 background: `radial-gradient(58% 62% at 50% 8%, ${TL_POOL} 0%, rgba(255,190,110,0.12) 44%, rgba(0,0,0,0) 74%)`,
               }}
             />
+            {/* LETTERBOX FEATHER (autisk R2: hard black bands in beats 0-1 on
+                16:10). The plate box is deliberately larger than the viewport,
+                but the beat-0/1 camera is zoomed OUT far enough that on a 1440
+                x900 fold its edges come into frame — and a contain-fit plate
+                against the room black gives a razor-straight seam that reads
+                as a letterbox bar, not as a room. This bleeds the outer 4% of
+                the plate into the room colour on all four sides, so the frame
+                ENDS instead of being CUT.
+
+                UNCONDITIONAL, not opening-only. On desktop and portrait the
+                plate is larger than the viewport at rest, so the feathered
+                band is off-screen and nothing changes there — but in compact
+                landscape the cabinet is small, so the plate is small, and its
+                edge is on screen the whole time. One rule covers both. */}
+            <div
+              aria-hidden
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+                background: [
+                  `linear-gradient(to right, ${T.room} 0%, rgba(7,9,13,0) 4%, rgba(7,9,13,0) 96%, ${T.room} 100%)`,
+                  `linear-gradient(to bottom, ${T.room} 0%, rgba(7,9,13,0) 4%, rgba(7,9,13,0) 96%, ${T.room} 100%)`,
+                ].join(', '),
+              }}
+            />
           </div>
         ) : (
           /* Pre-measurement frame only (one paint): the old cover framing, so
@@ -3079,6 +3278,18 @@ export function VendingExperience(): React.ReactElement {
           here and the window-level skip handler jumps to beat 3, so a player
           can never half-press a control that is still fading in. */}
       {openingOn && <div aria-hidden className="vend-openfade" ref={fadeRef} />}
+      {/* THE SKIP AFFORDANCE (jesse red NO 1). A tap has always skipped the
+          opening; nothing ever said so, so a first-time player sat through it
+          believing the game was still loading. Quiet by design — mono, small,
+          low-key, bottom-right, out of the machine's frame — and it lives and
+          dies with the opening layer, so the game itself never carries it.
+          aria-hidden: it describes a pointer gesture, and a keyboard player
+          already skips with any key. */}
+      {openingOn && (
+        <div aria-hidden className="vend-skiphint">
+          TAP TO SKIP
+        </div>
+      )}
       <style>{`
         /* ── INK HARDWARE (SPEC-INKHW-0901 B) ─────────────────────────────
            Tim's law 1: a player must see what is pressable. Every key on this
@@ -3242,6 +3453,27 @@ export function VendingExperience(): React.ReactElement {
           background: #05070a;
           pointer-events: auto;
         }
+        /* The skip hint sits ABOVE the beat-0 black (z 41) so it is readable
+           from OPEN_HINT_IN_MS on, while the fade is still lifting. Never a
+           hit target: the whole screen already is one (.vend-openfade). */
+        .vend-skiphint {
+          position: fixed;
+          right: max(14px, env(safe-area-inset-right, 0px));
+          bottom: max(14px, env(safe-area-inset-bottom, 0px));
+          z-index: 41;
+          pointer-events: none;
+          font-family: ${T.mono};
+          font-size: 12px;
+          font-weight: 600;
+          letter-spacing: 0.18em;
+          color: rgba(199, 207, 219, 0.62);
+          text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+          opacity: var(--vend-open-hint, 0);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          /* There is no opening to skip, so there is nothing to say. */
+          .vend-skiphint { display: none; }
+        }
         @media (prefers-reduced-motion: reduce) {
           /* Belt and braces: even if the layer were ever mounted, it can never
              darken or hide anything for a reduced-motion player. */
@@ -3298,7 +3530,25 @@ export function VendingExperience(): React.ReactElement {
                keys), so the constant drops by 33: 300 -> 267. MEASURED, not
                estimated: _ihw-band.mjs reports the real band rects at
                360x740 / 393x852 / 412x915 and they all clear the strip. */
-            --vend-chrome: calc(267px + var(--vend-strip, 40px));
+            /* ── R3 · BLOCKER B3: the RAIL's real height is now in the budget.
+               The constant counted the rail at its READY height (50px: the
+               ENTER CODE bar). During a vend the rail hosts pack chips AND the
+               two-line VENDING x/y + SEED COMMITTED block and measures 95px —
+               45px it had never been given. The stage's own children cannot
+               shrink, so those 45px came out the bottom and the rail painted
+               across the SKIP button: 374.9x25px of overlap at 393x852 and
+               298.3x25 at 360x740 (autisk, blind, 2026-09-02) — line 2 of the
+               vend status was unreadable at exactly the moment it matters.
+
+               267 -> 317 = +45 for the rail, +4 for the ink line and skirt
+               band 1 gained when the top strip became a cream card (M3), (which is now RESERVED at its
+               2-line height in every phase, below, so nothing reflows when a
+               vend starts) plus 1px of rounding breath. The cabinet pays for
+               it, which is the only band that can: measured after, the glass
+               hit-cells are 44.9px at 393x852, still over the 44px touch floor
+               (the binding constraint on this screen), and the canvas stays
+               above SLOT_PICK_MIN_CANVAS_PX so slot-pick is still offered. */
+            --vend-chrome: calc(317px + var(--vend-strip, 40px));
             /* border-box or the paddings ADD to 100dvh and the page scrolls by
                exactly padding-top + padding-bottom. */
             box-sizing: border-box;
@@ -3344,10 +3594,26 @@ export function VendingExperience(): React.ReactElement {
             max-width: 100% !important;
             margin: 0 auto !important;
           }
+          /* R3 · B3: a FIXED box, not a min-height. 95px is the rail's own
+             measured two-line vend height (chip row 34 + 6 + status 45 + 12 of
+             padding), reserved in READY too so the cabinet never resizes when
+             a vend starts — the same no-reflow doctrine the rest of this band
+             already follows. overflow-y:auto is the hard guard: with 20
+             packs queued the chips would otherwise wrap past even this height
+             and walk back into the CTA, which the old min-height had no answer
+             for at all. */
           .vend-rail {
-            flex: 0 0 auto;
-            min-height: 40px !important;
-            margin-top: 5px !important;
+            box-sizing: border-box;
+            flex: 0 0 95px !important;
+            height: 95px !important;
+            min-height: 0 !important;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            /* wrap + a fixed height would otherwise spread the two lines to
+               the box's top and bottom edges; they are one status, so they
+               group. */
+            align-content: center;
+            margin-top: 2px !important;
             padding: 4px 8px !important;
             gap: 6px !important;
           }
@@ -3355,7 +3621,7 @@ export function VendingExperience(): React.ReactElement {
              auto anchors it just above the money strip, so any slack left by
              a conservative --vend-chrome opens as breathing room under the
              cabinet instead of pushing a control off the screen. */
-          .vend-controls-portrait { flex: 0 0 auto; gap: 5px !important; margin-top: auto; min-width: 0; }
+          .vend-controls-portrait { flex: 0 0 auto; gap: 4px !important; margin-top: auto; min-width: 0; }
           .vend-portrait-row { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
           /* min-width:0 all the way down: a native select's min-content width
              is its LONGEST option ("20 PACKS · MAX"), which otherwise pushes
@@ -3373,11 +3639,44 @@ export function VendingExperience(): React.ReactElement {
              labels compacted, "10.00" is the widest value either shows. */
           .vend-portrait-row > .vend-stepper-cluster { flex: 1 1 0; }
           /* The space the tier row gave back (SPEC-INKHW C): the primary key
-             grows to ~57px of cap and the stepper keys to 52px, so the two
-             things a portrait player actually touches are the two biggest
-             targets on the screen. Both were already over the 44px floor;
-             this is headroom, not a fix. */
-          .vend-cta { padding-top: 19px !important; padding-bottom: 19px !important; }
+             and the stepper keys are the two biggest targets on the screen.
+             R3 gives 5px of that headroom per side BACK, to buy the stepper
+             groups the cream cards brand QA asked for (M4) without taking a
+             pixel off the cabinet — the cabinet is already at the width its
+             glass hit-cells need to clear the 44px touch floor. VEND still
+             stands at ~57px, well over the floor and still the tallest thing
+             on the console. */
+          .vend-cta { padding-top: 14px !important; padding-bottom: 14px !important; }
+          /* ── R3 · BRAND M4: the two stepper groups sit in cream cards ─────
+             They were the last loose controls on the portrait console —
+             floating keys on the room while everything around them had become
+             enamel hardware. Same material as <Card> and the top strip (ink
+             line, bevel, two corner screws drawn as a background layer so the
+             groups need no extra DOM), deliberately shallow so the band grows
+             by 9px and not by a card's worth of padding.
+
+             The GUTTER is the point of the finding: card-to-card and
+             card-to-screen-edge are now the same 6px, because the row gap and
+             the root's side padding are the same declaration-for-declaration
+             value. */
+          .vend-portrait-row { gap: 6px; }
+          .vend-portrait-row > .vend-stepper-cluster {
+            box-sizing: border-box;
+            padding: 3px 6px 4px;
+            border: 1.5px solid ${T.inkLine};
+            border-radius: 11px;
+            background:
+              radial-gradient(circle at 6px 6px, ${T.creamDeep} 0 2px, rgba(0,0,0,0) 2.4px),
+              radial-gradient(circle at calc(100% - 6px) 6px, ${T.creamDeep} 0 2px, rgba(0,0,0,0) 2.4px),
+              linear-gradient(180deg, ${T.creamHi} 0%, ${T.cream} 55%, ${T.creamLo} 100%);
+            box-shadow:
+              inset 0 2px 0 rgba(255,255,255,0.75),
+              inset 0 -2px 3px rgba(120,108,84,0.28),
+              0 3px 8px rgba(0,0,0,0.42);
+          }
+          .vend-portrait-row > .vend-stepper-cluster > .vend-stepper-label {
+            color: ${T.inkText};
+          }
           .vend-portrait-row .vend-stepper-row > button,
           .vend-portrait-row .vend-stepper-row > select { min-height: 52px !important; }
           /* The code bar has to fit the rail box the old glass hint used: a
@@ -3470,24 +3769,92 @@ export function VendingExperience(): React.ReactElement {
            inner edge so it still sits ON the scene rather than becoming a
            plank — and bleeds through the root's 6px padding to the screen
            edges. Measured after: >=6:1 on all three rooms. */
+        /* ── R3 · BRAND M3 + jesse NO 2: band 1 is a CREAM CARD ────────────
+           Two findings, one rule. Brand QA: the portrait top strip was the one
+           surface in the console still floating as loose text on a dark wash —
+           "leest als losse tekst op de kamer" — while every other panel had
+           become cream enamel hardware. autisk M3: portrait cards had no
+           screws. So the strip now carries the SAME material as <Card>: the
+           enamel gradient, the 2px ink line, the inset bevel and the two
+           corner screws (drawn here as a background layer, so the strip needs
+           no extra DOM and no extra height).
+
+           And the layout becomes a GRID, because the badge below has to sit
+           under the wordmark without costing the band a pixel: identity
+           stacks in column 1, the money and the two keys hold their own
+           columns and span both rows. */
         .vend-topstrip {
-          display: flex;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto auto auto;
+          grid-template-rows: auto auto;
           align-items: center;
-          gap: 8px;
+          column-gap: 8px;
+          row-gap: 0;
           min-height: 44px;
           margin: -6px -6px 0;
-          padding: 0 10px;
-          background: linear-gradient(180deg, rgba(4, 6, 9, 0.94) 0%, rgba(4, 6, 9, 0.9) 78%, rgba(4, 6, 9, 0) 100%);
+          /* No vertical padding: the 44px keys ARE the band's height, and the
+             badge row is bought back out of the identity column's own leading
+             (wordmark 19 + badge 12 = 31, under the key's 44), so band 1 grows
+             by only the 2px ink line + 2px of skirt. */
+          padding: 0 12px 2px;
+          box-sizing: border-box;
+          border: 2px solid ${T.inkLine};
+          border-top: none;
+          border-radius: 0 0 12px 12px;
+          background:
+            radial-gradient(circle at 7px 7px, ${T.creamDeep} 0 2.2px, rgba(0,0,0,0) 2.6px),
+            radial-gradient(circle at calc(100% - 7px) 7px, ${T.creamDeep} 0 2.2px, rgba(0,0,0,0) 2.6px),
+            linear-gradient(180deg, ${T.creamHi} 0%, ${T.cream} 55%, ${T.creamLo} 100%);
+          box-shadow:
+            inset 0 -2px 0 rgba(255,255,255,0.55),
+            inset 0 2px 3px rgba(120,108,84,0.30),
+            0 3px 10px rgba(0,0,0,0.45);
           position: relative;
           z-index: 3;
         }
         .vend-topstrip-mark {
+          grid-column: 1;
+          grid-row: 1;
           font-weight: 800;
           font-size: 15px;
-          letter-spacing: 0.14em;
-          color: #e8ecf1;
-          flex: 0 1 auto;
+          /* 0.07em, not the 0.14em this carried as a flex child: column 1 of
+             the strip grid is 83px at 393w and the wordmark measured 89, so it
+             ellipsised to "AUTOM...". Tracking gives the 6px back without
+             touching the size. (Declared HERE, not in the portrait query: the
+             base rules are later in this sheet and a media query adds no
+             specificity — the trap this file has been bitten by before.) */
+          letter-spacing: 0.07em;
+          /* Ink on cream now: 13.20:1 (it was near-white on a dark wash). */
+          color: ${T.inkText};
           min-width: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        /* WHICH MACHINE AM I ON — a readout, never a control. Row 2 of column
+           1, so it rides in the band's existing 44px next to the balance stack
+           and costs no chrome. It is deliberately NOT keyed to any value or
+           outcome (RG-C5): it names the machine and its published ceiling, the
+           same two facts the help panel and the desktop caption already state,
+           and it changes only when the player rotates the turntable. */
+        .vend-tierbadge {
+          /* Spans the identity AND money columns: the string is 166px wide and
+             column 1 alone is 83px, so an inline badge silently ellipsised to
+             "EASY · TIDE ..." — the ceiling, which is the half a new player
+             needs, was the half that got cut. Row 2 under the two TEXT columns
+             has 195px at 393w and 180px at 360w. */
+          grid-column: 1 / span 2;
+          grid-row: 2;
+          font-family: ${T.mono};
+          font-size: 10.5px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          line-height: 12px;
+          color: ${T.inkSoft};
+          min-width: 0;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
         /* F7: the label STACKS over its value instead of sitting beside it.
            A stacked pair is as wide as its widest line rather than the sum of
@@ -3495,16 +3862,21 @@ export function VendingExperience(): React.ReactElement {
            more inside a 44px strip — the old side-by-side pair only fitted at
            9-10px, the size the tester could not read. */
         .vend-topstrip-bal {
-          margin-left: auto;
+          grid-column: 2;
+          grid-row: 1;
+          justify-self: end;
           display: flex;
           flex-direction: column;
           align-items: flex-end;
           font-family: "Geist Mono", ui-monospace, monospace;
           white-space: nowrap;
         }
-        .vend-topstrip-cut { display: flex; flex: 0 0 auto; }
+        .vend-topstrip-cut { grid-column: 3; grid-row: 1 / span 2; display: flex; }
+        .vend-topstrip > .vend-hwkey { grid-column: 4; grid-row: 1 / span 2; }
         .vend-topstrip-cut > button { font-size: 12px !important; padding: 0 9px !important; }
-        .vend-topstrip-ballabel { letter-spacing: 0.1em; color: #b7c1d0; font-size: 12px; line-height: 13px; }
+        /* Ink on cream (6.44:1) — the old #b7c1d0 was tuned for the dark wash
+           this band no longer has. */
+        .vend-topstrip-ballabel { letter-spacing: 0.1em; color: ${T.inkSoft}; font-size: 12px; line-height: 13px; }
         /* The balance is an LED well here too (SPEC-INKHW C). It keeps the
            SAME 17px line box the plain span had, so band 1 does not grow and
            --vend-chrome is unaffected: the well's 1.5px borders and 1px
@@ -3525,8 +3897,13 @@ export function VendingExperience(): React.ReactElement {
            Placed AFTER the base rules: a media query adds no specificity, so
            an !important base declaration later in the sheet would win. */
         @media (max-width: 380px) and (orientation: portrait) {
-          .vend-topstrip { gap: 4px; }
+          .vend-topstrip { column-gap: 4px; padding-left: 8px; padding-right: 8px; }
           .vend-topstrip-mark { font-size: 12.5px; letter-spacing: 0.06em; }
+          .vend-portrait-row > .vend-stepper-cluster { padding-left: 4px; padding-right: 4px; }
+          /* The badge's row-2 span still measures 180px at 360w against a
+             166px string, so it needs no special case here — only the tracking
+             gives way, in line with the rest of this breakpoint. */
+          .vend-tierbadge { letter-spacing: 0.03em; }
           /* The stack keeps BOTH lines >=12px at 360w — only the tracking and
              the chip padding give way here now. */
           .vend-topstrip-ballabel { letter-spacing: 0.04em; }
@@ -3797,14 +4174,75 @@ export function VendingExperience(): React.ReactElement {
              card padding — so BALANCE + picker + VEND + CUTSCENE all clear the
              393px fold while every control keeps its true >=44px height. */
           .vend-root { padding: 6px 12px 10px !important; }
+          /* ── R3 · BLOCKER B2: 852x393 is a TWO-COLUMN console ─────────────
+             The single 300px control column stacked 667.5px into a 377px fold:
+             overflowY 291 in ready and 385 in settled, with BOTH steppers
+             entirely off-screen — on a landscape phone the player could not
+             reach the price or the pack count at all. Compacting the stack
+             further was already exhausted in the round that wrote the rules
+             below (the tagline and the odds caption are gone, VEND is trimmed
+             to 46px, and every target is at its 44px floor).
+
+             So the band splits sideways instead, which is what a landscape
+             viewport actually has: VEND + CUTSCENE + BALANCE on the left,
+             PACK PRICE + PACKS beside them. The width was there all along —
+             852 - 24 of padding - 14 of gap - 190 of stage left 624px for the
+             controls, twice what the single column used. */
           .vend-shell {
-            grid-template-columns: minmax(0, 210px) minmax(0, 300px);
-            gap: 14px;
+            grid-template-columns: minmax(0, 190px) minmax(0, 1fr);
+            gap: 12px;
             align-items: start;
           }
-          .vend-stage .vend-turntable { max-width: 200px; }
-          .vend-controls { gap: 6px !important; }
-          .vend-card { padding: 8px 13px 7px !important; }
+          /* The stage is height-driven here too, and to the VEND-phase rail:
+             the rail grows to 114px mid-vend on this viewport, so reserving
+             only its ready height would reproduce B3 in landscape. */
+          .vend-stage .vend-turntable {
+            max-width: min(200px, calc((100dvh - 156px) * 0.6842)) !important;
+          }
+          .vend-rail {
+            box-sizing: border-box;
+            flex: 0 0 auto;
+            height: 114px;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            align-content: center;
+          }
+          /* MULTI-COLUMN, not grid. A grid ROW is shared by both columns, so
+             the 172px PACKS card set the height of whatever sat beside it and
+             the four rows summed to 481px against a 377px fold — worse than
+             the single stack in places. (An explicit two-column grid mapping
+             was built and measured first; it is why this comment exists.)
+
+             column-count:2 gives the two columns INDEPENDENT flow while
+             keeping document order, so the console still reads top-to-bottom,
+             left-to-right and no nth-child map has to be maintained against
+             the JSX — the first attempt at that map miscounted the children
+             (the MACHINE card) and put CUTSCENE where PACK PRICE belonged.
+             Measured after: 306px and 326px of column against a 377px fold.
+
+             break-inside: avoid is what keeps a card from being sawn in half
+             across the gutter. */
+          .vend-controls {
+            display: block !important;
+            column-count: 2;
+            column-gap: 12px;
+            max-height: calc(100dvh - 16px);
+            /* The guarantee, not the plan: the columns fit, but a longer
+               compliance wrap or a larger system font must never make a
+               control unreachable. The page itself still never scrolls. */
+            overflow-y: auto;
+            overscroll-behavior: contain;
+          }
+          .vend-controls > * {
+            break-inside: avoid;
+            -webkit-column-break-inside: avoid;
+            margin-bottom: 6px;
+          }
+          /* Every pixel in these three cards is decorative padding, not a
+             target, and the fold counts all of them. */
+          .vend-card { padding: 5px 14px 5px !important; }
+          .vend-card-money-row { margin-top: 6px !important; }
           /* Identity plaque carries the most vertical fat (wordmark + subtitle +
              BALANCE row + compliance line); pull its internal rhythm tight so it
              does not push VEND/CUTSCENE past the fold. */
@@ -3840,15 +4278,67 @@ export function VendingExperience(): React.ReactElement {
            are untouched. */
         @media (min-width: 941px) {
           .vend-root { padding-top: 16px !important; padding-bottom: 20px !important; }
-          /* The STAGE keeps its full 560/520 track. Height-capping it to fit
-             the keypad inside a 1280x800 fold was measured and rejected: the
-             keypad needs 444px of width, which needs a 432px cabinet, which is
-             631px tall — so a laptop fold cannot hold cabinet + rail + panel at
-             once, and the cap only bought the fold by shrinking the hero
-             machine a quarter. The controls column is a SEPARATE grid column
-             starting at the top of the page, so LAST VENDS lands inside the
-             fold on its own; the panel's readout sits in the rail under the
-             glass (in the fold) with its keys just below it. */
+          /* ── R3 · BLOCKER B1: the desktop stage is HEIGHT-DRIVEN ───────────
+             The old note here argued the fold could not hold cabinet + rail +
+             keypad and so left the stage at its native 938px. Measured on the
+             preview build, that is what put the keypad OUTSIDE the fold on
+             every laptop: 1440x900 overflowY 74 (keypad bottom 942 vs 900),
+             1366x768 overflowY 110 (846 vs 768), 1280x800 overflowY 110 (878
+             vs 800). A control the player is invited to type into cannot live
+             below the fold on the three commonest desktop sizes.
+
+             So the stage now scales to the viewport the same way portrait
+             already does — the cabinet takes the height that is LEFT and
+             derives its width through the 520/760 aspect. This is fit-to-
+             viewport, not a redesign: VendingMachineCanvas' geometry consts
+             are untouched and the machine is drawn at its own logical size.
+
+             DESK_CHROME = 236px is MEASURED, not guessed. At each of the three
+             failing folds the excess was exactly (native machine height + non-
+             machine chrome) - viewport height, and solving for the chrome gave
+             214.5 / 214.0 / 214.0 px; 218 took the worst of the three with ~3px
+             of breath, and +18 more buys the rail's reserved vend height (see
+             the .vend-rail rule below), which also hosts the slot-code line.
+             Above ~980px of viewport height the min()
+             already returns the native 520, so 1920x1080 and every larger
+             screen render exactly as before. */
+          .vend-shell {
+            grid-template-columns:
+              minmax(0, min(560px, calc((100dvh - 236px) * 0.6842 + 40px)))
+              320px;
+          }
+          /* !important: the turntable carries an inline max-width:520 (it owns
+             the aspect box), and an inline declaration outranks any selector. */
+          .vend-stage .vend-turntable {
+            max-width: min(520px, calc((100dvh - 236px) * 0.6842)) !important;
+          }
+          /* ...and the CONTROL column, which is the other half of B1: at
+             1920x1080 the stage already fits (938 + 36 of padding) and the
+             overflow (36px) came entirely from this column, which is not
+             height-aware at all above the 900px breakpoint. Capping it to the
+             fold with its own scroll means the page itself never scrolls on
+             any desktop, while every control stays reachable — the same
+             technique LAST VENDS already uses one level down. */
+          .vend-controls {
+            max-height: calc(100dvh - 38px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+          }
+          /* Same reserve as portrait's B3, for the same reason: on the two
+             narrow laptop folds the rail wraps its VENDING x/y + seed line and
+             grows 70 -> 88px the moment a vend starts, which put the page 14px
+             over the fold mid-round (1366x768 and 1280x800, measured). It is
+             now a fixed box in every phase, counted in DESK_CHROME, so the
+             cabinet does not resize under the player either. */
+          .vend-rail {
+            box-sizing: border-box;
+            height: 88px;
+            min-height: 0 !important;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            align-content: center;
+          }
           .vend-card { padding: 11px 15px 10px !important; }
           .vend-controls { gap: 9px !important; }
           .vend-label { margin-bottom: 7px !important; padding-bottom: 5px !important; }
@@ -3863,28 +4353,14 @@ export function VendingExperience(): React.ReactElement {
             overscroll-behavior: contain;
           }
         }
-        /* SHORT DESKTOPS (a 1280x800 laptop fold). */
+        /* SHORT DESKTOPS (a 1280x800 laptop fold). The stage sizing that used
+           to live here moved UP into the plain min-width:941px block in R3
+           (blocker B1): it is a min() expression that no-ops on tall screens,
+           so it never needed a height query, and keeping it behind one is
+           exactly why 1920x1080 was left overflowing. What remains here is
+           the control column's own short-fold diet. */
         @media (min-width: 941px) and (max-height: 900px) {
-          /* The cabinet also gives back the ~44px that puts the pack RAIL and
-             the code readout inside the fold. At 1280x800 the rail used to sit
-             entirely below it: the chips a vend produces, the VENDING x/y line
-             and the seed commit were all off-screen while the machine ran.
-             Same technique as portrait — the cabinet takes the height that is
-             left and derives its width through the 520/760 aspect (+40px arrow
-             gutter for the track). At 900px of viewport height the expression
-             already exceeds the native size, so nothing changes above this
-             breakpoint. */
-          .vend-shell {
-            grid-template-columns:
-              minmax(0, min(560px, calc((100dvh - 104px) * 0.6842 + 40px)))
-              320px;
-          }
-          /* !important: the turntable carries an inline max-width:520 (it owns
-             the aspect box), and an inline declaration outranks any selector. */
-          .vend-stage .vend-turntable {
-            max-width: min(520px, calc((100dvh - 104px) * 0.6842)) !important;
-          }
-          /* ...and the control column gives back its decorative pixels so the
+          /* The control column gives back its decorative pixels so the
              WHOLE history card clears the fold, not just its first row: the
              tagline (already dropped in compact landscape for the same
              reason), one pixel of gap per card, and half the history window
@@ -4021,6 +4497,84 @@ export function VendingExperience(): React.ReactElement {
           outline: 2px solid #e8ecf1;
           outline-offset: 2px;
         }
+        /* ── R3 · FONT CENSUS: 0 non-Geist ────────────────────────────────
+           Two leaks, both invisible to a source grep and both caught only by
+           reading the COMPUTED font off the live DOM (autisk M2 + the brand
+           slop gate's Probe 11):
+           · the 20 glass hit-cells are <button>s, and a button does NOT
+             inherit font-family — it falls back to the UA default (Arial).
+             They carry the slot CODES (A1..D5), which is the one place on the
+             machine where the mono face is load-bearing, so they were the
+             worst possible element to lose it on. They are owned by
+             VendingMachineCanvas; the face is set from here because that file
+             is not in this round's blast radius and a stylesheet rule is the
+             smaller change either way.
+           · <html> itself was never given a face, so the document root
+             computed as Times New Roman. Nothing of ours renders text there,
+             but it is a real non-Geist element in the census and it is one
+             declaration to close. Descendants that set their own font are
+             untouched by an inherited default. */
+        html { font-family: ${T.sans}; }
+        /* ── R3 · M7 WIDOWS ────────────────────────────────────────────────
+           Both cream cards dropped a single trailing word onto its own line.
+           The gate literals are read verbatim by other probes, so the STRINGS
+           are untouched (RTP 96.50% ... SET LIMITS and VEND n PACKS · 0.00
+           are byte-identical); only the line-breaking changes. text-wrap:pretty is
+           declared first as the fallback for engines that ship it without
+           text-wrap:balance — a later valid declaration wins, an unsupported one is
+           dropped, so this is one property with two levels of support and no
+           feature query. */
+        .vend-balance { text-wrap: pretty; text-wrap: balance; }
+        /* ── R3 · jesse red NO 4: the slot-code line ───────────────────────
+           Ink on the panel it sits in, >=12px (F7), and lower-case on purpose:
+           every other string on this console is a stamped legend in caps, and
+           this one is the machine talking to the player rather than labelling
+           itself. */
+        .vend-codehint {
+          display: block;
+          width: 100%;
+          text-align: center;
+          font-family: ${T.mono};
+          font-size: 12px;
+          letter-spacing: 0.02em;
+          line-height: 15px;
+          color: ${T.dimLift};
+        }
+        .vend-codepanel .vend-codehint { color: ${T.inkSoft}; margin-top: 6px; }
+        /* ── R3 · jesse NO 8: a select must not read like a readout ────────
+           The price and pack-count selects wore the SAME dark LED well as the
+           BALANCE and TOTAL displays, so the two pressable numbers on the
+           console were styled as the two numbers you cannot press — Tim's law
+           1 ("duidelijkheid waar je op drukt") inverted. They keep the well
+           (they are money digits, and the amber-LED-in-a-recess rule holds)
+           and gain the two things a readout will never have: a drawn chevron
+           in the key's own cream, on a raised cream tab, and a real pressed
+           state that sinks the well. */
+        .vend-select {
+          -webkit-appearance: none;
+          appearance: none;
+          background-image:
+            url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='11' height='7' viewBox='0 0 11 7'><path d='M1 1l4.5 4.5L10 1' fill='none' stroke='%23F6F1E2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>"),
+            linear-gradient(180deg, ${T.creamHi} 0%, ${T.creamLo} 100%),
+            linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
+          background-repeat: no-repeat, no-repeat, no-repeat;
+          background-position: right 8px center, right 2px center, center;
+          background-size: 11px 7px, 21px calc(100% - 6px), 100% 100%;
+          padding-right: 28px !important;
+          transition: box-shadow 60ms linear, transform 60ms linear;
+        }
+        .vend-select:active:not(:disabled) {
+          transform: translateY(1px);
+          box-shadow:
+            inset 0 4px 7px rgba(0,0,0,0.9),
+            inset 0 -1px 0 rgba(255,255,255,0.05),
+            0 0 0 1px ${T.creamDeep};
+        }
+        .vend-select:disabled { background-image: none, none, linear-gradient(180deg, #090b0e 0%, ${T.well} 100%); }
+        @media (prefers-reduced-motion: reduce) {
+          .vend-select { transition: none; }
+        }
+        .vend-slot-cell { font-family: ${T.mono}; }
         /* Secondary turntable arrows sit in the neutral register (no cyan);
            keyboard/hover only lifts them subtly, never cyan-active (brand-QA). */
         .vend-arrow:hover:not(:disabled), .vend-arrow:focus-visible {
@@ -4036,6 +4590,23 @@ export function VendingExperience(): React.ReactElement {
         {isPortrait && (
           <div className="vend-topstrip">
             <span className="vend-topstrip-mark">AUTOMAT</span>
+            {/* WHICH MACHINE AM I ON? (jesse red NO 2, the round's one real
+                design item.) On a phone the tier row is gone by Tim's law 4,
+                so rotating the turntable swapped the art and the ceiling with
+                nothing naming what had changed — a player could not tell there
+                were three machines at all, let alone which one was armed.
+
+                This is a READOUT, not a selector: no press target, no tier
+                list, nothing new to choose from. It states the machine you are
+                standing at and the ceiling it pays to, and it re-renders when
+                the arrows rotate because it reads the same `machine` the stage
+                does. aria-live so a screen reader hears the change the sighted
+                player sees. The tier row Tim parked stays parked. */}
+            <span className="vend-tierbadge" aria-live="polite">
+              {`${TIER_DISPLAY_LABEL[machine]} · UP TO ${formatMultiplier(
+                PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine],
+              ).replace('.00x', 'x')}`}
+            </span>
             <span className="vend-topstrip-bal">
               <span className="vend-topstrip-ballabel">BALANCE</span>
               {/* Value only: the strip has no room for a unit at 390px, and
@@ -4219,11 +4790,23 @@ export function VendingExperience(): React.ReactElement {
                 the codes are punched — and the rail's height budget, which the
                 portrait cabinet size depends on, does not move. */}
             {phaseKind === 'ready' && slotPickOffered && (
-              <div className="vend-codebar">
-                {codeReadout}
-                {codeCount}
-                {clearKey}
-              </div>
+              <>
+                <div className="vend-codebar">
+                  {codeReadout}
+                  {codeCount}
+                  {clearKey}
+                </div>
+                {/* EVERY layout, and only here. The rail is directly under
+                    the glass, between the code READOUT and (on desktop) the
+                    keypad — literally under the code row in both trees — and
+                    it already reserves the height, so the line costs the
+                    cabinet nothing. Putting it on the keypad panel instead
+                    cost 44px of stage on a 1366x768 fold, which pushed the
+                    canvas under SLOT_PICK_MIN_CANVAS_PX and removed the whole
+                    slot-pick feature from that laptop: the fix for "nobody
+                    explains slot codes" cannot be "there are no slot codes". */}
+                {slotCodeHint}
+              </>
             )}
             {phaseKind === 'vending' && (
               <div style={{ fontFamily: T.mono, fontSize: 12, color: T.faint, textAlign: 'center' }}>
@@ -4357,7 +4940,7 @@ export function VendingExperience(): React.ReactElement {
               </span>
             </div>
             <div
-              className="vend-id-legal"
+              className="vend-id-legal vend-balance"
               style={{
                 fontFamily: T.mono,
                 fontSize: 9.5,
@@ -4426,6 +5009,7 @@ export function VendingExperience(): React.ReactElement {
                 color: T.inkText,
                 marginTop: 12,
               }}
+              className="vend-card-money-row"
             >
               <span>TOTAL</span>
               <Led size={14}>{formatUsdc(c.totalCostLamports)}</Led>
@@ -4442,6 +5026,7 @@ export function VendingExperience(): React.ReactElement {
                 color: T.inkText,
                 marginTop: 6,
               }}
+              className="vend-card-money-row"
             >
               <span>MAX WIN</span>
               <Led size={14}>{formatUsdc(c.maxWinLamports)}</Led>
@@ -4498,11 +5083,11 @@ export function VendingExperience(): React.ReactElement {
             BALANCE lives in the top strip; safe-area inset respected. ── */}
         {isPortrait && (
           <div className="vend-moneystrip" ref={moneyStripRef}>
-            <div className="vend-money-line">
+            <div className="vend-money-line vend-balance">
               TOTAL <b>{formatUsdc(c.totalCostLamports)}</b> · MAX WIN{' '}
               <b className="vend-money-max">{formatUsdc(c.maxWinLamports)}</b>
             </div>
-            <div className="vend-money-legal">
+            <div className="vend-money-legal vend-balance">
               RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
             </div>
           </div>
@@ -4537,13 +5122,20 @@ export function VendingExperience(): React.ReactElement {
                   type="button"
                   onClick={() => setShowHelp(false)}
                   aria-label="Close"
-                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: T.dim, marginTop: -6 }}
+                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: T.inkText, marginTop: -6 }}
                 >
                   ×
                 </button>
               </div>
-              <div style={{ fontSize: 13, color: T.dim, lineHeight: 1.65 }}>
-                <div style={{ color: T.text, fontWeight: 600, marginBottom: 4 }}>The machines</div>
+              {/* R3 · jesse red NO 3. This card became CREAM enamel in the
+                  INKHW round but its type stayed tuned for the dark plaque it
+                  used to be: the section headings rendered #e8ecf1 on #EAE3D0
+                  (about 1.1:1 — invisible) and the body #9aa3b2 (about 2.0:1).
+                  Both now use the same ink pair every other cream panel uses,
+                  measured on this material: inkText 13.20:1 for the headings,
+                  inkSoft 6.44:1 for the body. */}
+              <div style={{ fontSize: 13, color: T.inkSoft, lineHeight: 1.65 }}>
+                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>The machines</div>
                 <div style={{ marginBottom: 12 }}>
                   Three machines stand on the turntable. Switch with the arrows, the arrow keys or
                   the buttons:
@@ -4567,27 +5159,36 @@ export function VendingExperience(): React.ReactElement {
                     </div>
                   ))}
                 </div>
-                <div style={{ color: T.text, fontWeight: 600, marginBottom: 4 }}>Buying packs</div>
+                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>Buying packs</div>
                 <div style={{ marginBottom: 12 }}>
                   Pick a pack price and how many packs to vend (1 to {MAX_PACKS}, all in one buy).
                   Every pack holds one multiplier of its own price. TOTAL is what you pay; MAX WIN
                   is the ceiling if every pack hit the top.
                 </div>
-                <div style={{ color: T.text, fontWeight: 600, marginBottom: 4 }}>The reveal</div>
+                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>The reveal</div>
                 <div style={{ marginBottom: 12 }}>
                   With CUTSCENE on, your packs rip open as cards: tap to fast-forward, tap again to
                   continue, or press SKIP for the result. While the machine is still vending, the
                   big button becomes SKIP and shows all packs at once. Gold cards are the rare big
                   multipliers.
                 </div>
-                <div style={{ color: T.text, fontWeight: 600, marginBottom: 4 }}>Fairness</div>
+                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>Slot codes</div>
+                <div style={{ marginBottom: 12 }}>
+                  You can point at the shelves you want your packs pulled from. Punch a code like
+                  A1, or tap the glass. It is a preference, nothing more: pick where your packs come
+                  from, your odds are the same either way. Every pack is decided the moment you
+                  press VEND, from the committed seed and the pack's position in your order, and no
+                  slot is luckier than another. Pick fewer slots than packs and the machine fills
+                  the rest itself.
+                </div>
+                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>Fairness</div>
                 <div style={{ marginBottom: 12 }}>
                   Every machine pays 96.50 of every 100 staked over the long run. Outcomes are
                   locked the moment you press VEND: the seed hash is shown during the vend, and the
                   receipt reveals the seed and re-checks every pack on your own screen (the
                   "ROUND VERIFIED" line).
                 </div>
-                <div style={{ fontFamily: T.mono, fontSize: 11, color: '#828c9c', textAlign: 'center' }}>
+                <div style={{ fontFamily: T.mono, fontSize: 12, color: T.inkSoft, textAlign: 'center' }}>
                   PLAY SAFE · SET LIMITS BEFORE YOU PLAY
                 </div>
               </div>
