@@ -42,8 +42,31 @@ ronde-1 opties 1 en 4 de beste "samenkomers" → als kalibratie-voorbeeld in de 
 - BOUWRONDE 1 (codotty, opus) gedispatcht: room t12 + opening. Bouwronde 2 = Ink-Hardware
   dashboard-tokens + mobiele tier-rij weg (SPEC-INKHW B/C). Daarna blinde QA-vloot.
 
+### BOUWRONDE 1 = GECOMMIT (8454d14) — onafhankelijk geverifieerd
+Alleen `VendingExperience.tsx` (+552/−55). Hashes byte-identiek (c5fe160b/79a41988/84e26afb), tsc 0,
+vitest 37/37 (LET OP: gates draaien vanuit `vending-run/`, niet vanuit `originals/vending/` — daar
+faalt vitest vals). Opening: één camera (`cameraAt`, transform op room-wrapper + .vend-stage, u=1 =
+identiteit → hand-over delta 0 px op alle viewports, gemeten met `_orch-nopop.mjs`); flikkercurve
+her-getimed t.o.v. de spec-tabel (die had 5 wissels/s → wet-breuk): max 2 wissels per seconde,
+idle-dip .118, reduced-motion 0 wissels. Nis-rects pixel-gesampled (wide .3201/.5999/.2572/.7214,
+portrait .2441/.7969/.2769/.6973) — canvas-machine valt op alle viewports IN de nis. Frames in
+`vending-run/shots-opening/` (99 dense + skip + reduced + states), door orchestrator BEKEKEN.
+Residuen → ronde 2: (1) flankerende turntable-machines steken tijdens de wide beat buiten de nis
+(lees: drie machines in één nis); (2) rust-framing desktop is ~2× close-up, klok groot achter het
+dashboard; (3) portrait-nis leest in rust nauwelijks (zij-machines dekken de posten).
+
+### BOUWRONDE 2 GEDISPATCHT (codotty, opus): SPEC-INKHW B+C + residuen
+Cream-enamel dashboard-tokens, amber-LED geldcijfers (Geist Mono), mobiel tier-rij WEG, zij-machines
+faden mee met het dashboard in de laatste 400 ms van de dolly, klok-conflict oplossen via
+plate-anchor (nooit machine-resize). Shots → `vending-run/shots-inkhw/`.
+
 ### Volgende stappen
-1. ~~Tims go op 6A~~ GEGEVEN. Bouwronde 1 verifiëren (hashes, tests 2×, frames VIEWEN) → commit.
+1. Ronde 2 verifiëren (hashes, gates 2× vanuit vending-run, shots VIEWEN, tier-overlay-diff) → commit.
+2. Blinde QA-vloot: autisk (pixel, opening-frames + dashboard) · swoobz-mobile-touch-qa (360×740!) ·
+   swoobz-brand-cohesion-qa (product-reactive gate + slop) · swoobz-rg-c5-qa (flicker/opening) ·
+   jesse. Daarna snapshot + push.
+3. Tim laten kijken: opening op 5283 (`npm run dev` in vending-run) — vraag hem specifiek naar de
+   rust-framing (close-up) en of de TL-buzz/neon-cue als audio-ronde gewenst is (re-pin nodig).
 2. Definitieve room-plate genereren in die compositie, desktop-breed, center-kalm, machine-zone
    leeg → `used-assets/room-templates/t12-ink-canteen.png`; spec bevriezen.
 3. Daarna de codotty-bouwloop + blinde QA-vloot zoals in het 🟨-blok stap 3-4.

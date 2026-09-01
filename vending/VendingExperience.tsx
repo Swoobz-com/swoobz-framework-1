@@ -61,6 +61,22 @@ const T = {
   goldDim: 'rgba(240, 181, 66, 0.14)',
   mono: '"Geist Mono", ui-monospace, monospace',
   sans: '"Geist", system-ui, sans-serif',
+  // ── INK HARDWARE (SPEC-INKHW-0901 B, Tim's ruling: option-2) ──────────────
+  // The console is now the SAME FACTORY as the cabinet: cream enamel plate,
+  // ink line, mechanical keys, and every money digit an amber LED in a dark
+  // recessed well. Cream is CONSTANT across the three machines — the reactive
+  // channel is the LED seam / ring / room glow only, so the skeleton stays
+  // pixel-fixed when the turntable turns (product-reactive law 1).
+  cream: '#EAE3D0', // enamel face (sampled from the cabinet's cream body)
+  creamHi: '#F6F1E2', // top bevel highlight
+  creamLo: '#CFC5A9', // bottom bevel / key underside
+  creamDeep: '#B9AE92', // screw slot + deep edge
+  inkLine: '#17191c', // the 2px ink border, the machine's own line weight
+  inkText: '#1a1d21', // labels on cream — 13.20:1
+  inkSoft: '#4a4f57', // secondary text on cream — 6.44:1
+  well: '#0E1116', // recessed LED well
+  amber: '#FFB63A', // LED digits — 10.81:1 on the well
+  amberGlow: 'rgba(255, 182, 58, 0.40)',
 } as const
 
 /** Price ladder: the dropdown presets; − / + walk this list. */
@@ -74,18 +90,22 @@ const PRICE_LADDER: readonly bigint[] = [
   10_000_000n,
 ]
 
+/** The value readouts between the − / + keys are MONEY, so they are LED wells,
+ *  not keys: amber Geist Mono on the recessed dark face (SPEC-INKHW B). */
 const selectStyle: React.CSSProperties = {
   flex: 1,
   minHeight: 44,
   fontFamily: '"Geist Mono", ui-monospace, monospace',
   fontWeight: 700,
   fontSize: 15,
+  letterSpacing: '0.06em',
   textAlign: 'center',
-  background: 'linear-gradient(180deg, var(--tier-key-top, #282d37) 0%, var(--tier-key-bottom, #1d2129) 100%)',
-  color: '#e8ecf1',
-  border: '1.5px solid rgba(13, 15, 21, 0.95)',
-  borderRadius: 9,
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.09), inset 0 -2px 3px rgba(0,0,0,0.35)',
+  background: `linear-gradient(180deg, #090b0e 0%, ${T.well} 100%)`,
+  color: T.amber,
+  textShadow: `0 0 7px ${T.amberGlow}`,
+  border: `1.5px solid ${T.inkLine}`,
+  borderRadius: 8,
+  boxShadow: `inset 0 2px 5px rgba(0,0,0,0.75), inset 0 -1px 0 rgba(255,255,255,0.05), 0 0 0 1px ${T.creamDeep}`,
   padding: '0 10px',
   cursor: 'pointer',
   touchAction: 'manipulation',
@@ -97,8 +117,8 @@ const selectStyle: React.CSSProperties = {
 /** Options render in the browser's native popup, outside our DOM skin — give
  *  them the machine-plaque material explicitly so the list reads as the game. */
 const selectOptionStyle: React.CSSProperties = {
-  background: T.plaque,
-  color: T.text,
+  background: T.well,
+  color: T.amber,
   fontFamily: T.mono,
   fontWeight: 600,
 }
@@ -119,6 +139,20 @@ const selectOptionStyle: React.CSSProperties = {
  *  edge). That is an art-regeneration item, out of scope for this round. */
 const ROOM_SIZE = 'cover'
 const ROOM_ANCHOR = 'center bottom'
+
+/** The scrim's falloff (ROUND-2 D2). Module consts, pure ambient, never keyed
+ *  to a value: the room holds its niche-centre brightness out to SCRIM_FLAT of
+ *  the radius and then loses SCRIM_EDGE_ADD of light by the plate edge, so
+ *  painted furniture far from the machine (the canteen clock, the MENU board,
+ *  the hatch) stops competing with the console without the niche changing.
+ *  The radii are measured in NICHE widths, not plate widths — the plate is
+ *  2.00x the viewport on a 1440x900 desk, so a plate-relative radius puts the
+ *  whole visible frame inside the flat zone and does nothing at all (measured:
+ *  the clock sits at 34% of a 0.72-plate-width radius). */
+const SCRIM_FALLOFF_X = 1.05 // x niche width
+const SCRIM_FALLOFF_Y = 1.0 // x niche height
+const SCRIM_FLAT = 0.42
+const SCRIM_EDGE_ADD = 0.26
 
 /** SPEC-OPENING-0901 / SPEC-INKHW-0901 A — THE CANTEEN. One room skeleton for
  *  all three tiers (t12 replaces t7/t8/t9, which stay on disk unwired); the
@@ -218,6 +252,23 @@ function computeRoomFrame(plate: (typeof ROOM_PLATE)['wide' | 'portrait'], body:
     niche: { x: bgX + bgW * a.left, y: bgY + bgH * a.top, w: bgW * (a.right - a.left), h: nicheH },
     body,
   }
+}
+
+/** The scrim as a CSS gradient: the tier's exact scrim value over the niche,
+ *  deepening to +SCRIM_EDGE_ADD at the plate edge. Written in PERCENTAGES of
+ *  the plate box because that is the element the layer covers. */
+function scrimBackground(frame: RoomFrame, scrim: number): string {
+  const pct = (n: number): string => (n * 100).toFixed(2)
+  const cx = (frame.niche.x + frame.niche.w / 2 - frame.bg.x) / frame.bg.w
+  const cy = (frame.niche.y + frame.niche.h / 2 - frame.bg.y) / frame.bg.h
+  // In `radial-gradient(A% B% at …)` A and B are the RADII, not the diameters.
+  const rx = (frame.niche.w * SCRIM_FALLOFF_X) / frame.bg.w
+  const ry = (frame.niche.h * SCRIM_FALLOFF_Y) / frame.bg.h
+  const near = `rgba(4,6,9,${scrim})`
+  const far = `rgba(4,6,9,${Math.min(0.94, scrim + SCRIM_EDGE_ADD).toFixed(3)})`
+  return `radial-gradient(${pct(rx)}% ${pct(ry)}% at ${pct(cx)}% ${pct(cy)}%, ${near} 0%, ${near} ${pct(
+    SCRIM_FLAT,
+  )}%, ${far} 100%)`
 }
 
 /** Linear sample of a keyframe curve (the TL is a soft ramp between stops). */
@@ -329,49 +380,46 @@ const TIER_ROOMS: Readonly<
     spillTop: 'rgba(159, 182, 232, 0.05)',
     spillBottom: 'rgba(159, 182, 232, 0.07)',
   },
+  // OBSIDIAN's marker moves from alarm-red to EMBER-GOLD (SPEC-INKHW B): the
+  // three tiers now read as one lamp family (sea-green / silver-blue / ember)
+  // instead of one of them borrowing the danger register for a difficulty.
   hard: {
     scrim: 0.47,
-    glow: 'rgba(229, 72, 77, 0.16)',
-    led: '#e5484d',
-    spillTop: 'rgba(229, 72, 77, 0.05)',
-    spillBottom: 'rgba(229, 72, 77, 0.09)',
+    glow: 'rgba(242, 166, 60, 0.16)',
+    led: '#F2A63C',
+    spillTop: 'rgba(242, 166, 60, 0.05)',
+    spillBottom: 'rgba(242, 166, 60, 0.09)',
   },
 }
 
-/** Per-machine UI theme: the WHOLE panel system re-skins with the armed
- *  machine (Tim: per vending machine het UI, alles komt samen). Delivered as
- *  CSS variables on the root so every plate/key/frame/label follows the
- *  turntable without per-component wiring. */
+/** The console MATERIAL. One enamel plate, one key face, one ink line — the
+ *  same set of parts for all three machines (SPEC-INKHW B: "crème constant").
+ *  Before this round the whole panel system re-skinned per tier, which meant
+ *  the SKELETON changed with the product; product-reactive law 1 wants the
+ *  opposite: fixed skeleton, living skin. The living skin is now the LED
+ *  channel alone (`--tier-led` + the room glow), so an overlay-diff of two
+ *  tiers differs in the lamps and nowhere else. */
+const HARDWARE = {
+  plaqueTop: T.creamHi,
+  plaqueBottom: T.creamLo,
+  keyTop: T.creamHi,
+  keyBottom: T.creamLo,
+  frame: 'rgba(23, 25, 28, 0.16)',
+  label: T.inkText,
+} as const
+
+/** Per-machine UI theme: kept as the same six CSS variables so every
+ *  plate/key/frame/label still reads from ONE place, but the values no longer
+ *  vary — a future tier cannot bring its own console material. */
 const TIER_UI: Readonly<
   Record<
     VendingTierId,
     { plaqueTop: string; plaqueBottom: string; keyTop: string; keyBottom: string; frame: string; label: string }
   >
 > = {
-  easy: {
-    plaqueTop: '#1b1f24',
-    plaqueBottom: '#11151b',
-    keyTop: '#293039',
-    keyBottom: '#1d222a',
-    frame: 'rgba(240, 181, 66, 0.13)',
-    label: 'rgba(240, 181, 66, 0.8)',
-  },
-  medium: {
-    plaqueTop: '#181d2c',
-    plaqueBottom: '#0f1320',
-    keyTop: '#252c3f',
-    keyBottom: '#191f30',
-    frame: 'rgba(223, 228, 234, 0.16)',
-    label: 'rgba(223, 228, 234, 0.72)',
-  },
-  hard: {
-    plaqueTop: '#17181d',
-    plaqueBottom: '#0c0d11',
-    keyTop: '#23252d',
-    keyBottom: '#16181e',
-    frame: 'rgba(240, 181, 66, 0.2)',
-    label: 'rgba(240, 181, 66, 0.88)',
-  },
+  easy: HARDWARE,
+  medium: HARDWARE,
+  hard: HARDWARE,
 }
 
 /** Turntable geometry: machines stand on a circle of this radius (px) and the
@@ -432,81 +480,133 @@ function useReducedMotion(): boolean {
 
 // ── Small building blocks ───────────────────────────────────────────────────
 
+/** `dark` keeps the pre-INK-HARDWARE plaque material. It exists for exactly
+ *  one caller: the SETTLED receipt overlay. That surface is not dashboard
+ *  hardware — it is the round's verdict, it floats over the dimmed machine,
+ *  and its whole colour system is RG-C2 semantics (gold ONLY on a net win,
+ *  neutral otherwise) measured against a dark ground. Repainting it cream
+ *  turned "PAID OUT / 1.50 / NET -1.50" into pale grey on cream, caught in the
+ *  first settled render. SPEC-INKHW B scopes the cream tokens to the console
+ *  (Card/Label/btnBase/select/CTA); the receipt and the rip cutscene keep the
+ *  register they were contrast-tuned in, and re-materialising them is its own
+ *  round with its own RG-C2 re-measure. */
 function Card({
   children,
   style,
   className,
+  dark = false,
 }: {
   children: React.ReactNode
   style?: React.CSSProperties
   className?: string
+  dark?: boolean
 }): React.ReactElement {
+  if (dark) {
+    return (
+      <div
+        className={`vend-card vend-card-dark${className ? ` ${className}` : ''}`}
+        style={{
+          position: 'relative',
+          overflow: 'hidden',
+          background: 'linear-gradient(180deg, #191d25 0%, #10141a 100%)',
+          border: `2px solid ${T.ink}`,
+          borderRadius: 12,
+          padding: '16px 16px 14px',
+          boxShadow:
+            'inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.4), 0 8px 18px rgba(0,0,0,0.4)',
+          ...style,
+        }}
+      >
+        <span
+          aria-hidden
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 14,
+            right: 14,
+            height: 2,
+            borderRadius: 1,
+            background: 'var(--tier-led, rgba(0,240,255,0.5))',
+            opacity: 0.45,
+            transition: 'background 700ms ease',
+          }}
+        />
+        {children}
+      </div>
+    )
+  }
   return (
     <div
       className={`vend-card${className ? ` ${className}` : ''}`}
       style={{
         position: 'relative',
         overflow: 'hidden',
-        // Layered plate: readability scrim over the tier's GENERATED panel
-        // art (mural-language ornaments at the edges, calm dark center) over
-        // a depth-gradient fallback.
-        background: [
-          'linear-gradient(180deg, rgba(17,21,27,0.72) 0%, rgba(10,13,17,0.82) 100%)',
-          'var(--tier-panel, none) center / cover no-repeat',
-          'linear-gradient(180deg, var(--tier-plaque-top, #191d25) 0%, var(--tier-plaque-bottom, #10141a) 100%)',
-        ].join(', '),
-        border: `2px solid ${T.ink}`,
+        // CREAM ENAMEL PLATE (SPEC-INKHW B). Opaque by construction: the old
+        // card was a translucent dark glass and the painted room read straight
+        // through it (the canteen clock sat inside the console column). An
+        // enamel plate bolted to a machine does not let the wall through.
+        // The generated per-tier panel ART is deliberately gone — it was dark
+        // mural work, and the panel is now the machine's own cream body.
+        background: `linear-gradient(180deg, ${T.creamHi} 0%, ${T.cream} 46%, ${T.creamLo} 100%)`,
+        border: `2px solid ${T.inkLine}`,
         borderRadius: 12,
         padding: '16px 16px 14px',
-        boxShadow:
-          'inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.4), 0 8px 18px rgba(0,0,0,0.4)',
+        color: T.inkText,
+        // Inset bevel: a lit top lip and a shadowed bottom lip on the plate
+        // itself, then the plate's own drop shadow onto the room.
+        boxShadow: [
+          'inset 0 2px 0 rgba(255,255,255,0.85)',
+          'inset 0 -3px 4px rgba(120,108,84,0.42)',
+          'inset 2px 0 3px rgba(255,255,255,0.35)',
+          '0 6px 16px rgba(0,0,0,0.45)',
+        ].join(', '),
         ...style,
       }}
     >
-      {/* Armed-machine accent seam (follows the turntable, green/silver/red). */}
+      {/* Armed-machine LED seam — the ONLY thing on this plate that changes
+          with the turntable (sea-green TIDE / silver-blue STORM / ember
+          OBSIDIAN). It sits in a shallow dark groove so it reads as a lamp
+          under the lip rather than a coloured line drawn on the enamel. */}
       <span
         aria-hidden
         style={{
           position: 'absolute',
-          top: 0,
+          top: 5,
           left: 14,
           right: 14,
-          height: 2,
-          borderRadius: 1,
-          background: 'var(--tier-led, rgba(0,240,255,0.5))',
-          opacity: 0.45,
+          height: 3,
+          borderRadius: 2,
+          background: 'var(--tier-led, #00F0FF)',
+          boxShadow: '0 0 7px var(--tier-led, #00F0FF), inset 0 1px 1px rgba(0,0,0,0.35)',
+          opacity: 0.8,
           transition: 'background 700ms ease',
         }}
       />
-      {/* Inner hairline frame (the cards' double-line frame language) — gold
-          on TIDE/OBSIDIAN, silver on STORM. */}
+      {/* Inner hairline: the enamel's stamped edge, ink not gold. */}
       <span
         aria-hidden
         style={{
           position: 'absolute',
           inset: 4,
           borderRadius: 8,
-          border: '1px solid var(--tier-frame, rgba(240,181,66,0.12))',
+          border: '1px solid var(--tier-frame, rgba(23,25,28,0.16))',
           pointerEvents: 'none',
         }}
       />
-      {/* Plaque rivets (the machine's bolted-signage read). */}
-      {[{ left: 8 }, { right: 8 }].map((pos, i) => (
+      {/* TWO corner screws (the existing rivet idiom, now cream hardware with
+          an ink slot — the cabinet's own fastener). */}
+      {[{ left: 7 }, { right: 7 }].map((pos, i) => (
         <span
           key={i}
           aria-hidden
-          style={{
-            position: 'absolute',
-            top: 8,
-            width: 4,
-            height: 4,
-            borderRadius: 2,
-            background: '#0a0c10',
-            boxShadow: 'inset 0 1px 1px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.14)',
-            ...pos,
-          }}
+          className="vend-screw"
+          style={{ position: 'absolute', top: 7, ...pos }}
         />
       ))}
+      {/* ONE ink doodle accent per panel (the mural's tally idiom), bottom
+          right, faint enough that it is texture and never competes with a
+          label. Max one, by construction: it lives here, not in the callers. */}
+      <span aria-hidden className="vend-doodle" />
       {children}
     </div>
   )
@@ -521,12 +621,14 @@ function Label({ children }: { children: React.ReactNode }): React.ReactElement 
         // 12px floor: an always-on label never renders smaller than this
         // (F7 — the old 11px card labels read as texture, not words).
         fontSize: 12,
-        fontWeight: 600,
+        fontWeight: 700,
         letterSpacing: '0.14em',
-        color: 'var(--tier-label, rgba(240, 181, 66, 0.78))',
+        // Ink on cream: 13.20:1, so the section headers stop being decorative
+        // gold-on-dark and become the stamped legend of a machine panel.
+        color: `var(--tier-label, ${T.inkText})`,
         marginBottom: 10,
         paddingBottom: 6,
-        borderBottom: '1px solid rgba(255,255,255,0.07)',
+        borderBottom: `1px solid ${T.creamDeep}`,
       }}
     >
       {children}
@@ -534,14 +636,53 @@ function Label({ children }: { children: React.ReactNode }): React.ReactElement 
   )
 }
 
+/** A MECHANICAL CREAM KEY (SPEC-INKHW B, Tim's law 1: clarity of what is
+ *  pressable beats decor). Deep bevel — a 3px hard underside plus a lit top
+ *  lip — so the key visibly stands PROUD of the plate; the pressed state is
+ *  the `.vend-hwkey:active` rule in the sheet, which collapses the underside
+ *  and drops the cap 2px. 44px targets are unchanged. */
+/** MONEY DIGITS = AMBER LED IN A RECESSED WELL (SPEC-INKHW B). No new font —
+ *  Geist Mono is the brand's number face and stays; the LED read comes from
+ *  the amber, the tracking, the soft bloom and the dark inset the digits sit
+ *  in. 10.81:1 on the well, and never below 12px. `coin` adds the BALANCE
+ *  well's coin-slot detail from the board. */
+function Led({
+  children,
+  size = 15,
+  coin = false,
+  className,
+  style,
+}: {
+  children: React.ReactNode
+  size?: number
+  coin?: boolean
+  className?: string
+  style?: React.CSSProperties
+}): React.ReactElement {
+  return (
+    <span
+      className={`vend-ledwell${coin ? ' has-coin' : ''}${className ? ` ${className}` : ''}`}
+      style={{ fontSize: size, ...style }}
+    >
+      {children}
+      {coin && <span aria-hidden className="vend-coinslot" />}
+    </span>
+  )
+}
+
 const btnBase: React.CSSProperties = {
   fontFamily: T.mono,
-  fontWeight: 600,
-  border: `1.5px solid ${T.ink}`,
+  fontWeight: 700,
+  border: `1.5px solid ${T.inkLine}`,
   borderRadius: 9,
-  background: 'linear-gradient(180deg, var(--tier-key-top, #282d37) 0%, var(--tier-key-bottom, #1d2129) 100%)',
-  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -2px 3px rgba(0,0,0,0.4)',
-  color: '#cfd5df',
+  background: `linear-gradient(180deg, var(--tier-key-top, ${T.creamHi}) 0%, var(--tier-key-bottom, ${T.creamLo}) 100%)`,
+  boxShadow: [
+    'inset 0 2px 0 rgba(255,255,255,0.9)',
+    'inset 0 -2px 2px rgba(120,108,84,0.35)',
+    `0 3px 0 ${T.creamDeep}`,
+    '0 4px 6px rgba(0,0,0,0.4)',
+  ].join(', '),
+  color: T.inkText,
   cursor: 'pointer',
   minHeight: 44,
   minWidth: 44,
@@ -570,6 +711,7 @@ function SmallBtn({
       disabled={disabled}
       aria-label={ariaLabel}
       aria-pressed={active}
+      className="vend-hwkey"
       style={{
         ...btnBase,
         fontSize: 13,
@@ -578,16 +720,20 @@ function SmallBtn({
         // fb-d item 7: "MEDIUM" broke to two lines in the narrow landscape
         // control column. The chip label is one word; it never wraps.
         whiteSpace: 'nowrap',
-        borderColor: active ? T.cyan : T.cardEdge,
-        // fb-d item 4: both states were near-transparent (14% cyan / 4% white
-        // over nothing), so the back cabinet and the room wave read through
-        // CUTSCENE and the tier chips. The tint keeps its exact value and gets
-        // an opaque dark-glass plate underneath it.
-        background: active
-          ? `linear-gradient(0deg, ${T.cyanDim}, ${T.cyanDim}), rgba(8,11,16,0.94)`
-          : 'linear-gradient(0deg, rgba(255,255,255,0.04), rgba(255,255,255,0.04)), rgba(8,11,16,0.90)',
-        color: active ? T.cyan : T.text,
-        opacity: disabled ? 0.4 : 1,
+        // The key face is CREAM in both states (fixed skeleton). Engaged is
+        // told by a lamp, not by repainting the cap: a teal LED ring in the
+        // key's groove, the same family as the cabinet's cyan marquee. The old
+        // cyan-wash cap is gone with the dark plaque it was invented for.
+        boxShadow: active
+          ? [
+              `inset 0 0 0 2px ${T.cyan}`,
+              `inset 0 0 9px ${T.cyanDim}`,
+              'inset 0 2px 0 rgba(255,255,255,0.9)',
+              `0 3px 0 ${T.creamDeep}`,
+              `0 0 12px ${T.cyanDim}`,
+            ].join(', ')
+          : btnBase.boxShadow,
+        opacity: disabled ? 0.45 : 1,
       }}
     >
       {children}
@@ -1775,6 +1921,7 @@ function SettledPanel({
       }}
     >
       <Card
+        dark
         style={{
           width: 'min(430px, 92%)',
           // Capped by what is ON SCREEN, and shifted onto the visible band.
@@ -1942,8 +2089,13 @@ function SettledPanel({
         <button
           type="button"
           onClick={onCollect}
+          className="vend-collect"
           style={{
             ...btnBase,
+            // btnBase is now a CREAM key with a cream underside; COLLECT lives
+            // on the dark receipt and keeps its own dark bevel, or the panel
+            // grows a pale lip that belongs to a different object.
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 0 18px rgba(0,240,255,0.22)',
             flex: '0 0 auto',
             width: '100%',
             marginTop: 12,
@@ -2478,12 +2630,13 @@ export function VendingExperience(): React.ReactElement {
       disabled={phaseKind === 'settled'}
       aria-label="How it works"
       aria-expanded={showHelp}
+      className="vend-hwkey"
       style={{
         ...btnBase,
         borderRadius: 22,
         fontSize: 16,
-        color: T.dim,
-        opacity: phaseKind === 'settled' ? 0.35 : 1,
+        color: T.inkText,
+        opacity: phaseKind === 'settled' ? 0.4 : 1,
       }}
     >
       ?
@@ -2497,6 +2650,10 @@ export function VendingExperience(): React.ReactElement {
       disabled={phaseKind === 'vending'}
       grow
     >
+      {/* The key's LED dot (option-2's lamp over each machine key). It is a
+          real indicator now: LIT on the armed machine, dark-seated glass on
+          the other two, so the engaged key is readable without relying on the
+          cap colour. Class-keyed to selection STATE, never to a value. */}
       <span
         aria-hidden
         style={{
@@ -2504,8 +2661,11 @@ export function VendingExperience(): React.ReactElement {
           width: 7,
           height: 7,
           borderRadius: 4,
-          background: TIER_ROOMS[t].led,
-          boxShadow: `0 0 6px ${TIER_ROOMS[t].led}`,
+          background: machine === t ? TIER_ROOMS[t].led : 'rgba(23,25,28,0.55)',
+          boxShadow:
+            machine === t
+              ? `0 0 7px ${TIER_ROOMS[t].led}, inset 0 0 0 1px rgba(23,25,28,0.5)`
+              : `inset 0 1px 1px rgba(0,0,0,0.6), 0 0 0 1px ${T.creamDeep}`,
           marginRight: 6,
           verticalAlign: 'middle',
         }}
@@ -2539,33 +2699,59 @@ export function VendingExperience(): React.ReactElement {
       disabled={phaseKind !== 'vending' && !c.canVend}
       style={(() => {
         const live = phaseKind === 'vending' || c.canVend
-        const accent = T.cyan
-        // fb-d item 4: the wash alone is 7-18% cyan over NOTHING, so the lit
-        // back cabinet painted straight through the primary CTA — its bright
-        // edge and two coil circles read inside the button at 1280x800 and
-        // 852x393. The tint now sits on an opaque dark-glass plate, so the
-        // rendered colour is what the design intended instead of whatever the
-        // machine happens to be behind it. Same paint lesson as the plateau
-        // disc; the cyan values are unchanged.
-        const wash =
-          'linear-gradient(180deg, rgba(0,240,255,0.18), rgba(0,240,255,0.07)), rgba(8,11,16,0.94)'
-        const halo = '0 0 18px rgba(0,240,255,0.22), inset 0 1px 0 rgba(255,255,255,0.14)'
+        // THE INDUSTRIAL KEY (SPEC-INKHW B): a cream cap with a deep bevel, a
+        // teal LED ring around it (the cabinet's cyan marquee family) and the
+        // amount as an amber LED inside. The cap is cream in BOTH states — an
+        // unavailable key is told by the ring going dark and the label going
+        // soft, not by the cap becoming a different object. Its underside is
+        // 5px instead of the 3px of a small key, so the primary action reads
+        // as the tallest thing on the console.
         return {
           ...btnBase,
           fontSize: 16,
           fontWeight: 800,
           letterSpacing: '0.1em',
           padding: '16px 0',
-          borderColor: live ? accent : T.ink,
-          background: live ? wash : T.keyFace,
-          boxShadow: live ? halo : btnBase.boxShadow,
-          color: live ? accent : T.faint,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+          borderColor: T.inkLine,
+          background: live
+            ? `linear-gradient(180deg, #FFFCF2 0%, ${T.cream} 52%, ${T.creamLo} 100%)`
+            : `linear-gradient(180deg, ${T.cream} 0%, ${T.creamLo} 100%)`,
+          boxShadow: live
+            ? [
+                `0 0 0 2px ${T.cyan}`,
+                `0 0 16px rgba(0,240,255,0.30)`,
+                'inset 0 2px 0 rgba(255,255,255,0.95)',
+                'inset 0 -3px 3px rgba(120,108,84,0.35)',
+                `0 5px 0 ${T.creamDeep}`,
+                '0 7px 10px rgba(0,0,0,0.45)',
+              ].join(', ')
+            : [
+                'inset 0 2px 0 rgba(255,255,255,0.6)',
+                'inset 0 -2px 3px rgba(120,108,84,0.4)',
+                `0 3px 0 ${T.creamDeep}`,
+              ].join(', '),
+          color: live ? T.inkText : T.inkSoft,
+          opacity: live ? 1 : 0.72,
         } as React.CSSProperties
       })()}
     >
-      {phaseKind === 'vending'
-        ? 'SKIP · SHOW ALL PACKS'
-        : `VEND ${state.packCount} PACK${state.packCount > 1 ? 'S' : ''} · ${formatUsdc(c.totalCostLamports)}`}
+      {phaseKind === 'vending' ? (
+        'SKIP · SHOW ALL PACKS'
+      ) : (
+        // The separator stays INSIDE the label span so the button's rendered
+        // text is still exactly "VEND n PACKS · 0.00" — the amount changed
+        // material, not wording, and every gate that asserts that literal keeps
+        // passing. (The board draws a dash here for the same reason: the eye
+        // needs a beat between the verb and the readout.)
+        <>
+          <span>{`VEND ${state.packCount} PACK${state.packCount > 1 ? 'S' : ''} · `}</span>
+          <Led size={16}>{formatUsdc(c.totalCostLamports)}</Led>
+        </>
+      )}
     </button>
   )
   // Balance disclosure: shown ONLY when an exceeds-balance total is the reason
@@ -2796,12 +2982,27 @@ export function VendingExperience(): React.ReactElement {
             }}
           >
             {/* Per-tier scrim: the room recedes so the cabinet is the only
-                saturated, sharp thing in the frame (Tim's law 2). */}
+                saturated, sharp thing in the frame (Tim's law 2).
+
+                ROUND-2 (D2): the scrim now has a PROFILE instead of being a
+                flat fill. On a 1440x900 desk the plate renders at 2.00x the
+                viewport width, which magnifies the painted wall clock into the
+                second-highest-contrast object on screen, sitting in the gutter
+                beside the console. It cannot be tucked behind the console by
+                moving the plate: measured, the cabinet has 184.1px of slack
+                inside the painted alcove and the clock needs 248px, so any
+                shift big enough would leave the cabinet flush against the
+                alcove's right wall. So the fix is the one Tim's law already
+                asks for — the room loses contrast as it leaves the niche. The
+                scrim is EXACTLY its old value over the niche (same centre
+                brightness, same machine grounding) and deepens by 0.20 toward
+                the plate edges. This is the existing scrim layer given a
+                falloff, not an added dark slab (SPEC-INKHW A). */}
             <div
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: `rgba(4,6,9,${TIER_ROOMS[tier].scrim})`,
+                background: scrimBackground(roomGeom.frame, TIER_ROOMS[tier].scrim),
                 transition: reduced ? 'none' : 'background 700ms ease',
               }}
             />
@@ -2879,6 +3080,119 @@ export function VendingExperience(): React.ReactElement {
           can never half-press a control that is still fading in. */}
       {openingOn && <div aria-hidden className="vend-openfade" ref={fadeRef} />}
       <style>{`
+        /* ── INK HARDWARE (SPEC-INKHW-0901 B) ─────────────────────────────
+           Tim's law 1: a player must see what is pressable. Every key on this
+           console is a cream cap standing 3px proud of its plate on a hard
+           ink-shadow underside; pressing it COLLAPSES that underside and drops
+           the cap onto the plate, which is the same thing a real key does. The
+           transition is 60ms so the press reads as mechanical contact and not
+           as an animation, and it is a module-const duration (RG-C5) that is
+           identical for every key and every value.
+           .vend-hwkey covers the SmallBtn family; .vend-key (code keypad),
+           .vend-cta and the steppers carry the same rule so there is exactly
+           ONE press behaviour on the machine. */
+        .vend-hwkey:active:not(:disabled),
+        .vend-key:active:not(:disabled),
+        .vend-cta:active:not(:disabled) {
+          transform: translateY(3px);
+          box-shadow:
+            inset 0 3px 5px rgba(90, 80, 60, 0.55),
+            inset 0 -1px 0 rgba(255,255,255,0.5),
+            0 0 0 0 ${T.creamDeep},
+            0 1px 2px rgba(0,0,0,0.35) !important;
+          filter: brightness(0.965);
+        }
+        .vend-hwkey, .vend-key, .vend-cta, .vend-collect {
+          transition: transform 60ms linear, box-shadow 60ms linear, filter 60ms linear;
+        }
+        /* COLLECT presses too, in the dark register of the receipt it sits on. */
+        .vend-collect:active:not(:disabled) {
+          transform: translateY(2px);
+          box-shadow: inset 0 2px 5px rgba(0,0,0,0.6) !important;
+          filter: brightness(0.94);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .vend-hwkey, .vend-key, .vend-cta { transition: none; }
+        }
+        /* Corner screw: a cream fastener with an ink slot, seated in a shallow
+           counterbore. Two per plate, no more. */
+        .vend-screw {
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+          background:
+            linear-gradient(90deg, rgba(0,0,0,0) 42%, ${T.inkLine} 42%, ${T.inkLine} 58%, rgba(0,0,0,0) 58%),
+            linear-gradient(150deg, #FFFCF2 0%, ${T.creamLo} 62%, ${T.creamDeep} 100%);
+          box-shadow: inset 0 0 0 1px rgba(23,25,28,0.55), 0 1px 1px rgba(255,255,255,0.6);
+          pointer-events: none;
+        }
+        /* The one ink doodle per plate: the mural's tally marks, at texture
+           strength. Decorative, static, and pointer-transparent. */
+        .vend-doodle {
+          position: absolute;
+          right: 9px;
+          bottom: 6px;
+          width: 19px;
+          height: 10px;
+          opacity: 0.13;
+          pointer-events: none;
+          background:
+            linear-gradient(115deg, rgba(0,0,0,0) 44%, ${T.inkLine} 44%, ${T.inkLine} 53%, rgba(0,0,0,0) 53%),
+            repeating-linear-gradient(90deg, ${T.inkLine} 0 1.5px, rgba(0,0,0,0) 1.5px 6px);
+        }
+        /* ── THE LED WELL: every money digit on the console ─────────────── */
+        .vend-ledwell {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-weight: 700;
+          letter-spacing: 0.08em;
+          color: ${T.amber};
+          text-shadow: 0 0 7px ${T.amberGlow};
+          background: linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
+          border: 1.5px solid ${T.inkLine};
+          border-radius: 7px;
+          padding: 2px 8px;
+          box-shadow:
+            inset 0 2px 5px rgba(0,0,0,0.8),
+            inset 0 -1px 0 rgba(255,255,255,0.05),
+            0 1px 0 rgba(255,255,255,0.55);
+          white-space: nowrap;
+        }
+        /* The coin plate is a piece of HARDWARE bolted beside the readout, not
+           a character in it: it gets its own gap and sits outside the well's
+           dark face, so at 15px the pair reads "digits, then a slot" instead
+           of "digits, then a broken glyph" (caught on the first render). */
+        .vend-ledwell.has-coin { padding-right: 26px; }
+        /* The BALANCE well's coin slot (the detail from the option-2 board):
+           a milled cream plate with a dark mouth, seated in the well's right
+           edge. Purely a material tell; it is not a control. */
+        .vend-coinslot {
+          position: absolute;
+          right: 3px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 15px;
+          height: 17px;
+          border-radius: 3px;
+          background: linear-gradient(150deg, #FFFCF2 0%, ${T.cream} 45%, ${T.creamLo} 100%);
+          box-shadow: inset 0 0 0 1px ${T.inkLine}, 0 0 0 1px rgba(0,0,0,0.5);
+        }
+        /* The mouth: a milled diagonal slot with a lit lower lip. */
+        .vend-coinslot::after {
+          content: '';
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%, -50%) rotate(-24deg);
+          width: 3px;
+          height: 11px;
+          border-radius: 2px;
+          background: #05070a;
+          box-shadow: 0 1px 0 rgba(255,255,255,0.55);
+        }
         /* ── THE OPENING (SPEC-OPENING-0901) ──────────────────────────────
            --vend-tl  = how far the fluorescent tube is ON (0 dark, 1 lit)
            --vend-neon = the cabinet's own marquee/LED lighting during beat 1
@@ -2902,6 +3216,25 @@ export function VendingExperience(): React.ReactElement {
         .vend-opening .vend-moneystrip,
         .vend-opening .vend-codepanel,
         .vend-opening .vend-arrow { opacity: var(--vend-open-ui, 1); }
+        /* ROUND-2 FIX (D1): the niche is sized off the cabinet's HEIGHT, so it
+           is ~1.85x the cabinet's width — wide enough that the turntable's two
+           BACK machines sat inside it during the wide beat and the alcove read
+           as "three machines in one niche", which is not what the plate paints
+           and not what the game is. The back machines are console furniture,
+           not room: they now arrive on the SAME 400ms as the dashboard and the
+           money strip, so the establishing shot shows ONE machine standing in
+           the niche and the turntable reveals itself as the camera lands.
+           .is-back's resting 0.85 is preserved as the multiplier, so nothing
+           about the settled frame changes. All viewports, one rule. */
+        .vend-opening .vend-carousel-item.is-back {
+          opacity: calc(0.85 * var(--vend-open-ui, 1));
+          /* The base class carries a 500ms opacity transition for turntable
+             rotation; here the value is written every frame, so the
+             transition would smear the fade past the dolly and then re-animate
+             at hand-over. The rest state re-inherits it the moment the
+             opening class is removed, at the same 0.85 it already holds. */
+          transition: transform 700ms cubic-bezier(0.35, 0.9, 0.3, 1), filter 500ms ease;
+        }
         .vend-openfade {
           position: fixed;
           inset: 0;
@@ -2959,7 +3292,13 @@ export function VendingExperience(): React.ReactElement {
                row (blind mobile QA, 2026-08-31). Counting the real number in
                BOTH places (reserve and budget) means the stage — the only
                elastic band — shrinks instead. */
-            --vend-chrome: calc(300px + var(--vend-strip, 40px));
+            /* SPEC-INKHW C re-budget. The EASY/MEDIUM/HARD row (44px key + 5px
+               gap = 49) left band 3; the VEND key took 8 of it back (15->19px
+               of vertical padding) and the two steppers took 8 more (44->52px
+               keys), so the constant drops by 33: 300 -> 267. MEASURED, not
+               estimated: _ihw-band.mjs reports the real band rects at
+               360x740 / 393x852 / 412x915 and they all clear the strip. */
+            --vend-chrome: calc(267px + var(--vend-strip, 40px));
             /* border-box or the paddings ADD to 100dvh and the page scrolls by
                exactly padding-top + padding-bottom. */
             box-sizing: border-box;
@@ -3033,7 +3372,14 @@ export function VendingExperience(): React.ReactElement {
           /* Both clusters share the leftover evenly: with the portrait option
              labels compacted, "10.00" is the widest value either shows. */
           .vend-portrait-row > .vend-stepper-cluster { flex: 1 1 0; }
-          .vend-cta { padding-top: 15px !important; padding-bottom: 15px !important; }
+          /* The space the tier row gave back (SPEC-INKHW C): the primary key
+             grows to ~57px of cap and the stepper keys to 52px, so the two
+             things a portrait player actually touches are the two biggest
+             targets on the screen. Both were already over the 44px floor;
+             this is headroom, not a fix. */
+          .vend-cta { padding-top: 19px !important; padding-bottom: 19px !important; }
+          .vend-portrait-row .vend-stepper-row > button,
+          .vend-portrait-row .vend-stepper-row > select { min-height: 52px !important; }
           /* The code bar has to fit the rail box the old glass hint used: a
              taller rail shrinks the cabinet, and the cabinet's WIDTH is what
              keeps the glass hit-cells above the 44px touch floor at 390x844
@@ -3100,10 +3446,19 @@ export function VendingExperience(): React.ReactElement {
             right: -1.5px;
             top: 7.5px;
             bottom: 7.5px;
-            border: 1.5px solid rgba(13, 15, 21, 0.95);
+            border: 1.5px solid ${T.inkLine};
             border-radius: 9px;
-            background: linear-gradient(180deg, var(--tier-key-top, #282d37) 0%, var(--tier-key-bottom, #1d2129) 100%);
-            box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -2px 3px rgba(0,0,0,0.4);
+            background: linear-gradient(180deg, var(--tier-key-top, ${T.creamHi}) 0%, var(--tier-key-bottom, ${T.creamLo}) 100%);
+            box-shadow:
+              inset 0 2px 0 rgba(255,255,255,0.9),
+              inset 0 -2px 2px rgba(120,108,84,0.35),
+              0 2px 0 ${T.creamDeep};
+          }
+          /* The hit-extender button carries no visible face, so its pressed
+             state has to be written onto the ::before cap or CLEAR would be
+             the one key on the machine that does not depress. */
+          .vend-codebar .vend-key-clear:active:not(:disabled)::before {
+            box-shadow: inset 0 3px 5px rgba(90, 80, 60, 0.55), inset 0 -1px 0 rgba(255,255,255,0.5);
           }
         }
         /* Portrait-only band components. These classes are rendered ONLY inside
@@ -3150,7 +3505,15 @@ export function VendingExperience(): React.ReactElement {
         .vend-topstrip-cut { display: flex; flex: 0 0 auto; }
         .vend-topstrip-cut > button { font-size: 12px !important; padding: 0 9px !important; }
         .vend-topstrip-ballabel { letter-spacing: 0.1em; color: #b7c1d0; font-size: 12px; line-height: 13px; }
-        .vend-topstrip-balval { color: #e8ecf1; font-weight: 700; font-size: 15px; line-height: 17px; }
+        /* The balance is an LED well here too (SPEC-INKHW C). It keeps the
+           SAME 17px line box the plain span had, so band 1 does not grow and
+           --vend-chrome is unaffected: the well's 1.5px borders and 1px
+           padding are exactly the 17-15 of leading the span was already
+           carrying. */
+        .vend-topstrip-balval { font-size: 15px; line-height: 15px; padding: 0 7px; border-radius: 5px; }
+        .vend-topstrip-balval.has-coin { padding-right: 20px; }
+        .vend-topstrip-balval .vend-coinslot { right: 2px; width: 12px; height: 14px; }
+        .vend-topstrip-balval .vend-coinslot::after { height: 9px; width: 2.5px; }
         /* SMALL PHONES (<=380px): the four-item strip measured 381.8px of
            content at 360px wide, which pushed the help "?" right off the
            viewport — its centre returned null from elementFromPoint, i.e. an
@@ -3257,6 +3620,8 @@ export function VendingExperience(): React.ReactElement {
           color: #b7c1d0;
           flex: 0 0 auto;
         }
+        /* The keypad keys are the SAME mechanical cream key as the console's
+           (SPEC-INKHW B): one key idiom on the whole machine. */
         .vend-key {
           font-family: "Geist Mono", ui-monospace, monospace;
           font-weight: 700;
@@ -3265,19 +3630,28 @@ export function VendingExperience(): React.ReactElement {
           min-height: 44px;
           min-width: 44px;
           padding: 0 10px;
-          color: #cfd5df;
-          border: 1.5px solid rgba(13, 15, 21, 0.95);
+          color: ${T.inkText};
+          border: 1.5px solid ${T.inkLine};
           border-radius: 9px;
-          background: linear-gradient(180deg, var(--tier-key-top, #282d37) 0%, var(--tier-key-bottom, #1d2129) 100%);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -2px 3px rgba(0,0,0,0.4);
+          background: linear-gradient(180deg, var(--tier-key-top, ${T.creamHi}) 0%, var(--tier-key-bottom, ${T.creamLo}) 100%);
+          box-shadow:
+            inset 0 2px 0 rgba(255,255,255,0.9),
+            inset 0 -2px 2px rgba(120,108,84,0.35),
+            0 3px 0 ${T.creamDeep},
+            0 4px 6px rgba(0,0,0,0.4);
           cursor: pointer;
           touch-action: manipulation;
         }
-        .vend-key:disabled { opacity: 0.38; cursor: default; }
+        .vend-key:disabled { opacity: 0.42; cursor: default; }
+        /* Engaged = a teal LED ring in the key's groove; the cap stays cream
+           (fixed skeleton), exactly like the console's other keys. */
         .vend-key[aria-pressed="true"] {
-          border-color: #00F0FF;
-          color: #00F0FF;
-          background: rgba(0, 240, 255, 0.14);
+          box-shadow:
+            inset 0 0 0 2px #00F0FF,
+            inset 0 0 9px rgba(0, 240, 255, 0.14),
+            inset 0 2px 0 rgba(255,255,255,0.9),
+            0 3px 0 ${T.creamDeep},
+            0 0 12px rgba(0, 240, 255, 0.14);
         }
         .vend-key-clear { font-size: 12px; padding: 0 12px; }
         .vend-keypad { display: flex; align-items: center; gap: 6px; }
@@ -3330,16 +3704,20 @@ export function VendingExperience(): React.ReactElement {
           line-height: 14px;
           font-weight: 600;
           letter-spacing: 0.12em;
-          color: var(--tier-label, rgba(240, 181, 66, 0.78));
-          /* Small label plate: floating gold on TIDE's lit wall measured
-             4.05:1 (F7). The same backplate trick the pack rail already uses,
-             sized to the words so the control zone keeps its no-plank read.
-             align-self:flex-start keeps the plate as wide as the text. */
+          /* These two labels float on the ROOM, not on a card, so they cannot
+             inherit --tier-label (which is now ink, for cream plates — the
+             first render put dark ink on the dark backplate and the words
+             vanished). They get their own small CREAM NAMEPLATE instead: the
+             same enamel the console is made of, ink text on it at 13.20:1,
+             sized to the words so the control zone keeps its no-plank read. */
+          color: ${T.inkText};
           align-self: flex-start;
           max-width: 100%;
-          background: rgba(6, 8, 12, 0.88);
+          background: linear-gradient(180deg, ${T.creamHi} 0%, ${T.creamLo} 100%);
+          border: 1px solid ${T.inkLine};
           border-radius: 5px;
-          padding: 0 5px;
+          padding: 0 6px;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.5);
         }
         .vend-stepper-cluster > .vend-stepper-row { gap: 6px !important; }
         /* Band 4 — money strip: text only, no wells, no borders, sitting ON the
@@ -3363,8 +3741,28 @@ export function VendingExperience(): React.ReactElement {
           color: #b7c1d0;
           line-height: 16px;
         }
-        .vend-money-line b { color: #e8ecf1; font-weight: 700; }
-        .vend-money-line b.vend-money-max { color: #f0b542; }
+        /* SPEC-INKHW C: the two live numbers become amber LED on a dark well,
+           the same readout material as every other money digit on the console.
+           The strip itself is the SACRED ANCHOR — same fixed position, same
+           padding, same two lines, same pointer-events:none; only the numbers
+           change material. The well is sized to the 16px line box the plain
+           <b> already occupied (14px of leading + 2 x 1px border), so the
+           strip's measured height does not move; --vend-strip re-measures
+           through the ResizeObserver either way. */
+        .vend-money-line b {
+          display: inline-block;
+          font-weight: 700;
+          line-height: 14px;
+          padding: 0 6px;
+          border: 1px solid ${T.inkLine};
+          border-radius: 5px;
+          background: linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
+          box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
+          color: ${T.amber};
+          text-shadow: 0 0 6px ${T.amberGlow};
+          letter-spacing: 0.06em;
+        }
+        .vend-money-line b.vend-money-max { color: ${T.amber}; }
         /* ONE line, always. The compliance line is 50 monospace characters; at
            11px it needs ~352px and wrapped to two lines on a 360px phone,
            which is what made the strip overflow its reserve. It now scales
@@ -3643,7 +4041,9 @@ export function VendingExperience(): React.ReactElement {
               {/* Value only: the strip has no room for a unit at 390px, and
                   the currency is already stated on the PACK PRICE · USDC
                   control and throughout the receipt. */}
-              <span className="vend-topstrip-balval">{formatUsdc(displayBalanceLamports)}</span>
+              <Led className="vend-topstrip-balval" size={15} coin>
+                {formatUsdc(displayBalanceLamports)}
+              </Led>
             </span>
             {/* The chip is shared with the desktop column where it stretches;
                 this fit-content wrapper keeps it chip-sized in the strip. */}
@@ -3864,19 +4264,28 @@ export function VendingExperience(): React.ReactElement {
         </div>
 
         {isPortrait ? (
-          /* ── BAND 3 (portrait): the control zone. No stacked cards, no plank
-              — the hero CTA, the machine chips and the two steppers float
-              directly on the room. The disclosure line lives in a FIXED-HEIGHT
-              slot so it can never reflow the screen when it appears. LAST
-              VENDS is not rendered here (history stays on desktop/landscape;
-              the receipt and its verify path are untouched). ── */
+          /* ── BAND 3 (portrait): the control zone. The hero CTA and the two
+              steppers, on the console's own cream hardware. The disclosure
+              line lives in a FIXED-HEIGHT slot so it can never reflow the
+              screen when it appears. LAST VENDS is not rendered here (history
+              stays on desktop/landscape; the receipt and its verify path are
+              untouched).
+
+              SPEC-INKHW C — the EASY/MEDIUM/HARD row is GONE from portrait
+              (Tim's law 4). Machine switching is the turntable's own ◀ ▶
+              arrows, which are already mounted, already 44px and already the
+              gesture the stage teaches; the row was a second, smaller way to
+              do the same thing sitting in the thumb zone. The 49px it gave
+              back goes straight into the VEND key and the steppers, which is
+              why both are bigger here than on desktop. `machineChips` is still
+              built and still rendered — on desktop, where the three keys stay
+              (Tim: desktop HOUDT de drie keys). ── */
           <div
             className="vend-controls vend-controls-portrait"
             style={{ display: 'flex', flexDirection: 'column', gap: 5, position: 'relative', zIndex: 3 }}
           >
             <div className="vend-disclosure-slot">{overBalance ? disclosureCopy : ''}</div>
             {vendCta}
-            <div className="vend-portrait-row">{machineChips}</div>
             <div className="vend-portrait-row">
               <div className="vend-stepper-cluster">
                 <span className="vend-stepper-label">PACK PRICE · USDC</span>
@@ -3895,13 +4304,21 @@ export function VendingExperience(): React.ReactElement {
           <Card className="vend-card-id">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <div>
-                <div style={{ fontFamily: T.mono, fontSize: 10, letterSpacing: '0.22em', color: T.faint }}>
+                <div style={{ fontFamily: T.mono, fontSize: 10, letterSpacing: '0.22em', color: T.inkSoft }}>
                   SWOOBZ ORIGINALS
                 </div>
-                <div style={{ fontWeight: 800, fontSize: 22, letterSpacing: '0.06em', marginTop: 2 }}>
+                <div
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 22,
+                    letterSpacing: '0.06em',
+                    marginTop: 2,
+                    color: T.inkText,
+                  }}
+                >
                   AUTOMAT
                 </div>
-                <div className="vend-id-sub" style={{ fontSize: 12, color: T.dim, marginTop: 2 }}>
+                <div className="vend-id-sub" style={{ fontSize: 12, color: T.inkSoft, marginTop: 2 }}>
                   The multiplier vending machine
                 </div>
               </div>
@@ -3914,17 +4331,29 @@ export function VendingExperience(): React.ReactElement {
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
+                alignItems: 'center',
                 fontFamily: T.mono,
                 fontSize: 13,
-                color: T.dim,
+                fontWeight: 600,
+                letterSpacing: '0.08em',
+                color: T.inkText,
                 marginTop: 12,
                 paddingTop: 9,
-                borderTop: '1px solid rgba(255,255,255,0.07)',
+                borderTop: `1px solid ${T.creamDeep}`,
               }}
             >
               <span>BALANCE</span>
-              <span style={{ color: T.text, fontWeight: 700 }}>
-                {formatUsdc(displayBalanceLamports)} USDC
+              {/* The board's coin-slot well. The UNIT stays, as ink on the
+                  enamel beside the readout rather than inside it: an LED well
+                  shows digits, but dropping "USDC" would have been a real
+                  information loss on a money product AND would have changed
+                  the rendered line every balance gate reads. Same string as
+                  before, new material. */}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Led size={15} coin>
+                  {formatUsdc(displayBalanceLamports)}
+                </Led>
+                USDC
               </span>
             </div>
             <div
@@ -3932,7 +4361,7 @@ export function VendingExperience(): React.ReactElement {
               style={{
                 fontFamily: T.mono,
                 fontSize: 9.5,
-                color: '#828c9c',
+                color: T.inkSoft,
                 textAlign: 'center',
                 marginTop: 7,
                 letterSpacing: '0.04em',
@@ -3952,7 +4381,7 @@ export function VendingExperience(): React.ReactElement {
                 fontFamily: T.mono,
                 // F7: an always-on line never renders under 12px.
                 fontSize: 12,
-                color: T.dim,
+                color: T.inkSoft,
                 textAlign: 'center',
                 marginTop: 8,
               }}
@@ -3989,27 +4418,33 @@ export function VendingExperience(): React.ReactElement {
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
+                alignItems: 'center',
                 fontFamily: T.mono,
                 fontSize: 13,
-                color: T.dim,
+                fontWeight: 600,
+                letterSpacing: '0.08em',
+                color: T.inkText,
                 marginTop: 12,
               }}
             >
               <span>TOTAL</span>
-              <span style={{ color: T.text, fontWeight: 700 }}>{formatUsdc(c.totalCostLamports)}</span>
+              <Led size={14}>{formatUsdc(c.totalCostLamports)}</Led>
             </div>
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
+                alignItems: 'center',
                 fontFamily: T.mono,
                 fontSize: 13,
-                color: T.dim,
-                marginTop: 4,
+                fontWeight: 600,
+                letterSpacing: '0.08em',
+                color: T.inkText,
+                marginTop: 6,
               }}
             >
               <span>MAX WIN</span>
-              <span style={{ color: T.gold, fontWeight: 700 }}>{formatUsdc(c.maxWinLamports)}</span>
+              <Led size={14}>{formatUsdc(c.maxWinLamports)}</Led>
             </div>
           </Card>
 
@@ -4031,8 +4466,15 @@ export function VendingExperience(): React.ReactElement {
                       textAlign: 'center',
                       padding: '4px 8px',
                       borderRadius: 8,
-                      border: `1px solid ${h.goldCount > 0 ? T.gold : T.cardEdge}`,
-                      color: h.goldCount > 0 ? T.gold : h.won ? T.text : T.faint,
+                      // The receipt chips are LED tickets in the same well
+                      // material as every other money digit; the GOLD class
+                      // still gets its own ring (outcome class, not value).
+                      border: `1.5px solid ${h.goldCount > 0 ? T.gold : T.inkLine}`,
+                      background: `linear-gradient(180deg, #090b0e 0%, ${T.well} 100%)`,
+                      boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.5)',
+                      letterSpacing: '0.06em',
+                      color: h.goldCount > 0 ? T.gold : h.won ? T.amber : T.dim,
+                      textShadow: h.won || h.goldCount > 0 ? `0 0 6px ${T.amberGlow}` : 'none',
                     }}
                   >
                     {formatUsdc(h.totalPayoutLamports)}
