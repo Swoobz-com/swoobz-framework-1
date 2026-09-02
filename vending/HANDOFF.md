@@ -1181,3 +1181,23 @@ grid gepad → nooit een lone chip (1-20 packs). N2: munt-gleuf als flex-item me
 laat de gleuf weg (122px content in 102px well). Alle gates groen; portrait 0 UI-diffs (21 sub-px diffs in roomcam = C2).
 Open/design: ENTER CODE-readout blijft in de donkere statusband (crème-plaat kost 34-44px stage op 1366×768 → slot-pick weg);
 munt-gleuf op compact vereist "USDC" droppen (copy). Learning LROUNDING-0902: integer offset-API's verbergen sub-pixel drift.
+- **jesse r15: comprehension PASS (0 opaque), premium-look FAIL.** Alle r13-items YES (ribbon, topstrip = meubel, wisselen
+  onmiskenbaar, rotate = product, hero intentioneel, 2-regel caption designed; openfade-blocker CLEARED — skip-pill leeft tot
+  3894ms vs overlay 3876ms). RED: **MAX WIN afgekapt op 1024×600** (HARD × 20 × 10.00 → "200000.0", scrollWidth 81 > 64; 1366×760
+  81 > 76 breekt de rim) → wells voor 9 tekens op compact of type verkleinen bij overloop. GEEL: settled-paneel op 1024×600
+  krijgt een rauwe scrollbar, chip-rij half gesneden, RG-pill erachter gesliced ("LY FAIR / MITS"); "TAP TO CONTINUE" kost twee
+  taps aan het eind van de reveal (tap 1 doet niets); tray-chipstrip snijdt de eerste chip zonder fade (cutscene OFF); "GOLD VEND"
+  boven NET +0.25. Standing: COLLECT, CUTSCENE staan; drie "x" LARGELY RESOLVED (alleen help-×-glyph). Help-modal = enige
+  register-breuk (plat donker web-modal).
+- **autisk r14+15: geometrie AF (hero ≤.04px, wipe opaak met must-fail control, tierdiff .02/.00, niche .018, code-panelen .01,
+  flush .013, 0 <44px, 0 sub-11px over 54 phase-folds, CTA nooit over, marquee heel, caption designed, rotate/help/badge/ribbon
+  CLOSED). NO-GO: BLOCKER 1 — cutscene `SKIP · SHOW RESULT` (70% opaak) ligt op alle COMPACT folds over de compliance-regel
+  (127×13px op RTP-regel, 114×7 op PLAY SAFE) → eigen rij boven de statusband of als key in de band, nooit translucent over
+  legal copy. BLOCKER 2 — FULL rail overflow:hidden snijdt de seed-zin mid-woord ("REVEALED ON THE REC", 27px over op 1366×768)
+  → hash korter / ellipsis op de staart. FOUTEN: lone chip terug op 1024×600 settled ([2,1], pad telt niet op lijn-capaciteit);
+  help-scroller padding-right 0 tegen 8px gutter + 7px overflow roept toch een bar op; flankers staan BUITEN de alkoof met cyaan
+  marquee (r1-residu #1, Tim-call a); portrait geen safe-area (BALANCE-glyphs op y=0, legal op laatste rij) → env(safe-area-
+  inset). Nits: TIDE caret bijna onzichtbaar (donker op donker) → amber/LED-token; header-rail zweeft 15-25px boven de kast;
+  statusband = enig donker glas onder crème chassis.
+
+### BUNDEL → BOUWRONDE 16 (codotty): autisk B1/B2/N1/help/safe-area/caret + jesse MAX WIN/settled-600/TAP-once/tray-fade/help-×
