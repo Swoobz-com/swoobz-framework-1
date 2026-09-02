@@ -93,3 +93,25 @@ machine (TIDE crème/teal · STORM staalblauw/indigo · OBSIDIAN zwart lak/goud)
 5. Contracten als boven; extra gates: overlay-diff per tier → alleen materiaal-kleur/accent/LED-dot verschilt, geometrie
    0px; contrast ≥ 4.5 op alle drie skins (OBSIDIAN inkt-op-zwart apart meten); overflow 0 op 1366/1280/1440/1920 +
    852×393; keypad in de vouw; 44px; no-pop 0.
+
+## E. ALTIJD AANGEBOUWD — de band-layout gaat eruit (Tims ruling 2026-09-02: "zorg wel dat het betting dashboard
+## aan de vending machine vast zit, je mag het framework omgooien")
+Wet: op ELK landscape/desktop-viewport is de console fysiek aan de kastflank gebouwd (flush, chassis-slab, gedeelde
+schaduw). Er is geen "band"-modus met losse kaarten meer; `MQ_BAND_LANDSCAPE` / `MQ_BAND_WIDE` / de twee DOM-kolommen mogen
+verdwijnen. Portrait (≤940 breed, staand) houdt het bestaande bandpatroon (paneel ONDER de machine + topstrip + geldstrip =
+ook "aan de machine", door Tim eerder goedgekeurd).
+1. **De PAIR is één geschaalde eenheid.** Natuurlijke maat: kast 520×760 + naad + console (breedte uit de console-INHOUD:
+   ≥ 44+well+44 stepper + plaat-padding, ~300-320px natuurlijk). Fit = uniform schalen van de pair (CSS transform of één
+   `--vend-scale` waar alle maten uit afgeleid zijn) op hoogte (100dvh − chrome) én breedte; nooit de console apart smaller
+   dan zijn inhoud. Hit-targets ≥ 44 CSS-px en type ≥ 11px na schaling zijn HARDE ondergrens voor de schaal.
+2. **Twee console-INHOUD-tiers, gekozen op de beschikbare console-hoogte (module-const drempel), nooit op breedte:**
+   FULL (zoals nu: naamplaat · BALANCE · EASY/MEDIUM/HARD · PRICE · PACKS · TOTAL/MAX WIN · VEND · CUTSCENE+? · legal) en
+   COMPACT (BALANCE-well · PRICE-stepper · PACKS-stepper · TOTAL/MAX WIN · VEND · ?): tier-wissel via ◀▶ + tier-badge in een
+   slimme topstrip (het portrait-idioom), CUTSCENE-toggle + legal in de topstrip/geldstrip. Skeleton binnen een tier
+   pixel-vast; skin per machine ongewijzigd (sectie D).
+3. **Telefoon-landscape (bv. 852×393)**: COMPACT-console aangebouwd; als zelfs COMPACT bij schaal ≥ de 44px-ondergrens niet
+   in de hoogte past, is de enige toegestane fallback een "draai je telefoon"-gate (mobile-portrait-ui skill) — géén losse
+   kaarten.
+4. Alle bestaande gates blijven wet (hashes, no-pop, tierdiff 0, scrim uniform, ease op de curve, contrast, 44px, census,
+   slop) + nieuwe: console-flush ≤1px en pair-gecentreerd in de nis op ELK viewport ≥941 breed; op elk landscape-viewport
+   is `.vend-console` aanwezig en `right-edge(kast) + naad = left-edge(console)`; geen `.vend-bandcol-*` in de DOM.
