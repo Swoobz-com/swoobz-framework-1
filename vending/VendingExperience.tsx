@@ -815,9 +815,12 @@ const CONSOLE_GEOM = {
 const CONSOLE_SEAM = 0.028
 /** The console's LEFT edge inside the cabinet canvas box, x --vend-cab. */
 const CONSOLE_LEFT = CONSOLE_GEOM.bodyRight + CONSOLE_SEAM
-/** How far the console sticks out past the canvas box, x --vend-cab (used to
- *  place the ▶ arrow outside the PAIR and to widen the shared plateau). */
-const CONSOLE_OVERHANG = CONSOLE_LEFT + CONSOLE_GEOM.w - 1
+/* R6: CONSOLE_OVERHANG (= CONSOLE_LEFT + CONSOLE_GEOM.w - 1, how far the
+ * console sticks out past the canvas box) is gone. Its only caller was the old
+ * stage-anchored plateau rule, which finding 1 replaced; the ▶ arrow and the
+ * pair's shared shadow both write the pair's RIGHT EDGE directly as
+ * CONSOLE_LEFT + CONSOLE_GEOM.w, which is the same number without the
+ * off-by-one detour. noUnusedLocals would fail the build on it. */
 /** Where the PAIR's centre sits inside the cabinet BODY rect, as a fraction of
  *  the body width. The room plate pins its painted alcove on THIS point rather
  *  than on the cabinet centre, so what stands centred in the niche is the pair
@@ -835,6 +838,66 @@ const CONSOLE_COMPACT_W = 190
  *  plateau rotates 120° per step — the two background machines stay visible. */
 const TURNTABLE_RADIUS = 305
 
+/* ── R6 · THE CONTACT SHADOW (autisk r4 finding 1) ────────────────────────────
+   The dark ellipse under the machine was `.vend-plateau`, an absolutely placed
+   disc anchored to the STAGE box: `bottom: 26px`, `left/right: -14%`. The stage
+   is the whole machine COLUMN (cabinet + rail + code panel), so the disc sat at
+   the bottom of the column, not under the cabinet — and its width was a share
+   of the column, not of the machine. Measured on HEAD (`_orch-r6-shadow.mjs`):
+
+     852x393   feet y=230  disc y=293  -> 63px BELOW the feet, 302px wide vs a
+                                          136px cabinet body (2.22x)
+     360x740   feet y=419  disc y=459  -> 40px below,          338 vs 221 (1.53x)
+     1440x900  feet y=630  disc y=800  -> 170px below,         808 vs 373 (2.17x)
+
+   So it detached everywhere and ballooned wherever the column was tall relative
+   to the machine — which is exactly the min-cover (k>1) viewports autisk caught
+   it on, but the plate's own scale was never the cause. The painted plate is
+   INNOCENT: a per-pixel luminance profile of both t12 PNGs down the alcove
+   centre from the floor line to the plate's bottom edge reads 150-196 (wide)
+   and 121-188 (portrait) with only tile-grout dips — there is no painted
+   shadow ellipse in the art to mask or offset, so neither of the two options in
+   the brief (mask the painted ellipse / offset the plate pin) applies. The pins
+   stay untouched and the alcove floor line still lands on the feet.
+
+   The shadow is therefore re-anchored to the CABINET, in the cabinet's own
+   coordinate space and with no measurement round-trip: it is drawn inside a
+   TRACK box that carries the exact same width rules and aspect ratio as
+   `.vend-turntable` and sits in the same place in the same parent, so every
+   number below is a fraction of the 520x760 machine canvas and tracks the
+   machine on every viewport by construction. */
+/** The cabinet's FEET inside the canvas box, as a fraction of its HEIGHT
+ *  (mirror of VendingMachineCanvas' BODY.y + BODY.h = 718 of 760). */
+const SHADOW_FEET = (18 + 700) / 760
+/** How far the shadow spreads past the object it belongs to, per side, as a
+ *  fraction of that object's width. 0.11 keeps the single-cabinet shadow at
+ *  1.22x the cabinet body — inside the 1.3x ceiling autisk asked for. */
+const SHADOW_BLEED = 0.11
+/** Ellipse height as a fraction of the cabinet BODY width. The floor recedes
+ *  at a fixed painted perspective, so the depth follows the machine's width,
+ *  not the width of whatever is standing on it: the pair's shadow is longer,
+ *  never deeper. */
+const SHADOW_DEPTH = 0.13
+/** The slice of its own height the ellipse hides behind the base, so it reads
+ *  as CONTACT rather than as a disc parked in front of the machine. Small on
+ *  purpose: it is what keeps the shadow's top edge within a few px of the feet
+ *  on every viewport (3.9px at 1440x900, 2.3px at 360x740, 1.4px at 852x393). */
+const SHADOW_TUCK = 0.08
+/** Ellipse height as a fraction of the canvas box HEIGHT (the box is 520x760,
+ *  so a width fraction converts by 520/760). */
+const SHADOW_H = SHADOW_DEPTH * MACHINE_BODY.width * (520 / 760)
+const SHADOW_TOP = SHADOW_FEET - SHADOW_TUCK * SHADOW_H
+/** Left edge + width of the shadow under a span, x the canvas box WIDTH. */
+function shadowSpan(left: number, right: number): { left: number; w: number } {
+  const w = right - left
+  return { left: left - SHADOW_BLEED * w, w: w * (1 + 2 * SHADOW_BLEED) }
+}
+/** Cabinet alone (portrait + compact landscape). */
+const SHADOW_CABINET = shadowSpan(MACHINE_BODY.left, MACHINE_BODY.left + MACHINE_BODY.width)
+/** Cabinet + bolted side console (the pair's shared shadow, SPEC-INKHW D1). */
+const SHADOW_PAIR = shadowSpan(MACHINE_BODY.left, CONSOLE_LEFT + CONSOLE_GEOM.w)
+const pctOf = (n: number): string => `${(n * 100).toFixed(4)}%`
+
 /** Slot-pick TOUCH FLOOR. The pick overlay's hit-cells are percent-positioned
  *  against the machine canvas (5 columns across the glass), so a cell's width
  *  is a fixed fraction of the canvas CSS width. 337px is the measured width at
@@ -842,6 +905,16 @@ const TURNTABLE_RADIUS = 305
  *  feature is NOT OFFERED rather than offered too small (SPEC-PORTRAIT-0831
  *  "never below 337px canvas width", learning 18). */
 const SLOT_PICK_MIN_CANVAS_PX = 337
+/** R6 · the code keypad's own geometry, as the numbers the CSS below actually
+ *  declares (`.vend-key` min-width / `.vend-keypad` gap / `.vend-keypad-gap`).
+ *  They live here because the RENDER has to know them: a key that would not
+ *  fit WHOLE on the panel's line is not painted at all (finding 5). Change one
+ *  of the three and change it in both places — they are asserted against the
+ *  live rects by the r6 keypad probe, so a drift fails a gate rather than
+ *  quietly slicing a glyph again. */
+const KEYPAD_KEY_PX = 44
+const KEYPAD_GAP_PX = 6
+const KEYPAD_SEP_PX = 10
 /** Turntable arrow: its resting offset on the stage edge (negative = overhangs
  *  the cabinet), and the closest it may ever come to the viewport edge. */
 const ARROW_REST_INSET = -8
@@ -2644,6 +2717,11 @@ export function VendingExperience(): React.ReactElement {
   const [stageCanvasW, setStageCanvasW] = useState(0)
   const [moneyStripH, setMoneyStripH] = useState(0)
   const [codePanelH, setCodePanelH] = useState(0)
+  /** R6 · finding 5: the code panel's own CONTENT width, measured live (the
+   *  transform:scale trap, learning 13 — the camera scales this box during the
+   *  opening, so the number comes from clientWidth + computed padding, which
+   *  are layout, not from a rect). 0 until the first observation. */
+  const [codePanelInnerW, setCodePanelInnerW] = useState(0)
   // fb-d item 10: the turntable arrows sit at -8px on the STAGE, which is the
   // right rule while the stage is height-capped and therefore narrower than its
   // column (390x844: stage left 21.6 -> arrow lands on 13.6). At 412x915 the
@@ -2705,7 +2783,14 @@ export function VendingExperience(): React.ReactElement {
               Math.max(ARROW_REST_INSET, Math.round(Math.max(needLeft, needRight))),
             )
           }
-        } else if (e.target === codePanelRef.current) setCodePanelH(Math.round(h.height))
+        } else if (e.target === codePanelRef.current) {
+          setCodePanelH(Math.round(h.height))
+          const el = e.target as HTMLElement
+          const cs = getComputedStyle(el)
+          setCodePanelInnerW(
+            el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0),
+          )
+        }
         else setMoneyStripH(Math.round(h.height))
       }
     })
@@ -3144,6 +3229,22 @@ export function VendingExperience(): React.ReactElement {
     (phaseKind !== 'settled' && railPacks.length > 0) ||
     (phaseKind === 'ready' && slotPickOffered) ||
     phaseKind === 'vending'
+  /** R6 · autisk r4 finding 3. On 360x740 the picker is not offered (the
+   *  canvas is 264px, under SLOT_PICK_MIN_CANVAS_PX), so in READY the rail is
+   *  a 95px box with zero children — reserved height for content that cannot
+   *  exist yet. It collapses there and ONLY there:
+   *    · READY with nothing to host  -> 0px
+   *    · VENDING (chips + status)    -> the full 95px reserve, unchanged
+   *    · SETTLED                     -> the full 95px reserve, unchanged, so
+   *      the vending->settled hand-over (the one the receipt overlay animates
+   *      over) still reflows by exactly nothing.
+   *  The reserve in --vend-chrome is NOT touched, which is the whole point:
+   *  the cabinet is sized from that constant, so it does not resize, and the
+   *  control zone is bottom-anchored (`margin-top: auto`), so the 97px the
+   *  collapse frees is absorbed as slack ABOVE the controls rather than
+   *  under the player's thumb. Measured either side of the ready->vending
+   *  transition, the CTA's rect is unchanged (B3 stays closed). */
+  const railCollapsed = phaseKind === 'ready' && !railHasContent
   const helpButton = (
     <button
       type="button"
@@ -3443,6 +3544,32 @@ export function VendingExperience(): React.ReactElement {
       pick where your packs come from · your odds are the same either way
     </span>
   )
+  // R6 · finding 5. How many COLUMN keys fit on the panel's one line, WHOLE.
+  // A key that would be cut by the plaque edge is not rendered at all rather
+  // than painted through the middle of its glyph — and, because it is not
+  // rendered, it is also not a hidden tab stop and the panel needs no scroll
+  // container (which finding 4 has just spent a rule removing from the root).
+  // The line is 4 shelf keys + the separator + N column keys, all at the 44px
+  // touch floor with 6px gaps:  KEY*4 + GAP*3 + SEP + N*KEY + (N-1)*GAP.
+  // Nothing else about the keypad changes: same keys, same size, same order,
+  // and every slot stays reachable on the glass and on the physical keyboard.
+  const keypadColumns =
+    codePanelInnerW <= 0
+      ? SLOT_COLUMNS
+      : Math.max(
+          0,
+          Math.min(
+            SLOT_COLUMNS,
+            Math.floor(
+              (codePanelInnerW -
+                (SHELF_LETTERS.length * KEYPAD_KEY_PX +
+                  (SHELF_LETTERS.length - 1) * KEYPAD_GAP_PX +
+                  KEYPAD_SEP_PX) +
+                KEYPAD_GAP_PX) /
+                (KEYPAD_KEY_PX + KEYPAD_GAP_PX),
+            ),
+          ),
+        )
   const keypad = (
     <div className="vend-keypad">
       {SHELF_LETTERS.map((letter, row) => (
@@ -3459,7 +3586,7 @@ export function VendingExperience(): React.ReactElement {
         </button>
       ))}
       <span aria-hidden className="vend-keypad-gap" />
-      {Array.from({ length: SLOT_COLUMNS }, (_, col) => (
+      {Array.from({ length: keypadColumns }, (_, col) => (
         <button
           key={col}
           type="button"
@@ -3535,7 +3662,10 @@ export function VendingExperience(): React.ReactElement {
         // here for the same reason; this makes the rule universal.
         boxSizing: 'border-box',
         position: 'relative',
-        overflow: 'hidden',
+        // R6 · autisk r4 finding 4: `overflow` moved OUT of this inline style
+        // and into the sheet, because the fix needs TWO declarations and an
+        // inline style can only carry one. See the `.vend-root` overflow rule
+        // (hidden, then clip) below.
         // Room stack (top→bottom): outer-edge ink vignette (implied doodle
         // wall off-screen), neon spill halo at header height, floor-contact
         // pool under the machine (grounds it), base ink.
@@ -3716,6 +3846,23 @@ export function VendingExperience(): React.ReactElement {
         </div>
       )}
       <style>{`
+        /* ── R6 · THE ROOT NEVER SCROLLS, AND HAS NO SCROLLPORT TO SCROLL ──
+           autisk r4 finding 4: with \`overflow: hidden\` the root is still a
+           SCROLL CONTAINER — it just has no scrollbar. Measured on HEAD, its
+           scrollTop was drivable to 47 (1366x768), 51 (360x740), 52 (393x852)
+           and 105 (1440x900), which is exactly what a browser's own
+           \`scrollIntoView\` does when focus lands on something near the clipped
+           edge: the whole scene slides and never slides back.
+           \`overflow: clip\` clips identically but creates NO scrollport at all,
+           so scrollTop is not a thing that exists. The \`hidden\` line before it
+           is the fallback for engines without \`clip\` — an unknown value is
+           dropped and the earlier declaration stands.
+           It lives here rather than inline because an inline style object can
+           only carry one value per property. */
+        .vend-root {
+          overflow: hidden;
+          overflow: clip;
+        }
         /* ── INK HARDWARE (SPEC-INKHW-0901 B) ─────────────────────────────
            Tim's law 1: a player must see what is pressable. Every key on this
            console is a cream cap standing 3px proud of its plate on a hard
@@ -4002,9 +4149,15 @@ export function VendingExperience(): React.ReactElement {
              centre on the viewport centre. */
           margin-right: calc(var(--vend-cab) * ${(CONSOLE_SEAM + CONSOLE_GEOM.w).toFixed(5)});
         }
-        /* One plateau under BOTH parts (the board's shared shadow). */
+        /* One shadow under BOTH parts (the board's shared shadow). Same span
+           arithmetic as the cabinet-only case, run over the PAIR's box: from
+           the cabinet body's left edge to the console's right edge, with the
+           same 11% bleed per side. The DEPTH does not change — the floor's
+           painted perspective is fixed, so the pair's shadow is longer, never
+           deeper (SHADOW_DEPTH is a fraction of the cabinet body width). */
         .vend-attached .vend-plateau {
-          right: calc(20px - 14% - var(--vend-cab) * ${CONSOLE_OVERHANG.toFixed(5)}) !important;
+          left: ${pctOf(SHADOW_PAIR.left)} !important;
+          width: ${pctOf(SHADOW_PAIR.w)} !important;
         }
         /* The turntable arrows live OUTSIDE the pair: the left one keeps its
            inline gutter clamp on the cabinet side, the right one moves past
@@ -4045,6 +4198,20 @@ export function VendingExperience(): React.ReactElement {
             inset 0 2px 0 ${SKIN_LIP},
             inset 0 -3px 4px var(--sk-shade),
             inset 2px 0 3px rgba(255,255,255,0.35),
+            /* R6 · round-5 flag (k): the console CASTS into the joint.
+               Measured, the right turntable ghost is 96.2% covered at every
+               desktop fold (1280 59.7% console + 36.5% cabinet, 1366 64.1 +
+               32.1, 1440 48.9 + 47.3, 1920 40.3 + 55.9) — what is left is the
+               ~12px seam between the cabinet's flank and the console, and the
+               ghost's lit edge showed in it as a bright strip with a hard
+               vertical cut, which is what reads as an occlusion ACCIDENT. A
+               left-hand cast shadow puts that strip in the console's own
+               shadow, so the seam reads as the third machine standing BEHIND
+               the pair. It is the only lever available: the console width is
+               approved as-is and the turntable geometry is a Tim call, and no
+               z-order or opacity change can uncover a machine that a nearer,
+               opaque object is standing in front of. */
+            -12px 0 16px -6px rgba(3,5,8,0.72),
             0 6px 16px rgba(0,0,0,0.45);
         }
         /* The joint: a dark shadow line down the flank the cabinet stands
@@ -4312,7 +4479,9 @@ export function VendingExperience(): React.ReactElement {
             box-sizing: border-box;
             height: 100dvh !important;
             min-height: 100dvh !important;
+            /* R6: same two-declaration fallback as the base rule above. */
             overflow: hidden !important;
+            overflow: clip !important;
             /* +6px: a visible breath between the last control and the strip's
                first line, so they never read as one block. */
             padding: 6px 6px calc(var(--vend-strip, 40px) + 6px) !important;
@@ -4346,7 +4515,8 @@ export function VendingExperience(): React.ReactElement {
             display: flex;
             flex-direction: column;
           }
-          .vend-stage .vend-turntable {
+          .vend-stage .vend-turntable,
+          .vend-stage .vend-plateau-track {
             flex: 0 0 auto;
             width: 100% !important;
             max-width: 100% !important;
@@ -4375,6 +4545,15 @@ export function VendingExperience(): React.ReactElement {
             padding: 4px 8px !important;
             gap: 6px !important;
           }
+          /* R6 · finding 3: an EMPTY ready-phase rail reserves nothing. See
+             railCollapsed (in the TSX) for why this cannot move the cabinet or the CTA. */
+          .vend-rail.is-collapsed {
+            flex: 0 0 0px !important;
+            height: 0 !important;
+            margin-top: 0 !important;
+            padding: 0 !important;
+            border-width: 0 !important;
+          }
           /* Band 3 — floating control zone: no cards, no plank. margin-top
              auto anchors it just above the money strip, so any slack left by
              a conservative --vend-chrome opens as breathing room under the
@@ -4389,9 +4568,33 @@ export function VendingExperience(): React.ReactElement {
             min-width: 0 !important;
             width: 0 !important; /* intrinsic contribution 0; flex-grow fills it */
             font-size: 13px !important;
-            /* Asymmetric padding keeps the native chevron off the value at
-               these widths (it clipped "1.00" to "1.0(" at 4px). */
-            padding: 0 20px 0 6px !important;
+            /* ── R6 · autisk r4 finding 2: the value ran under the tab ──────
+               The base .vend-select paints a 21px cream AFFORDANCE TAB at
+               "right 2px", so the tab's left edge is 23px in from the padding
+               box. Portrait reserved 20px (10px on the narrow query below), so
+               the content box ran 3-13px INTO the tab, and at 360x740 "1.00"
+               cleared the tab by 2.32px — the last glyph sitting on its edge.
+               Raising padding-right alone CANNOT fix it: the value is
+               left-aligned, so its right edge is padL + textWidth and does not
+               move when the right padding grows. What has to shrink is the
+               AFFORDANCE, and the console solved this exact problem already —
+               it keeps the chevron and drops the cream tab. Portrait now uses
+               the console's compact mark, which is the same idiom the player
+               sees on the desktop machine.
+               Affordance zone after this: 5px mark at "right 4px" = 9px, plus
+               the 5px lead-in the console uses = 14px. padding-right is 18px,
+               comfortably >= it, at every portrait width.
+               Measured clearance (value right edge -> mark left edge):
+                 360  1.00  12.32px · 10.00  4.40px · 20  36.08px
+                 393  1.00  18.18px · 10.00  9.60px
+                 412  1.00  27.68px · 10.00  19.10px                        */
+            padding: 0 18px 0 6px !important;
+            background-image:
+              linear-gradient(45deg, transparent 50%, var(--sk-ink) 50%),
+              linear-gradient(135deg, var(--sk-ink) 50%, transparent 50%),
+              linear-gradient(180deg, #090b0e 0%, ${T.well} 100%) !important;
+            background-position: right 9px center, right 4px center, center !important;
+            background-size: 5px 5px, 5px 5px, 100% 100% !important;
           }
           /* Both clusters share the leftover evenly: with the portrait option
              labels compacted, "10.00" is the widest value either shows. */
@@ -4699,7 +4902,14 @@ export function VendingExperience(): React.ReactElement {
              no target moves and no row reflows. Above this breakpoint the box
              is 86-97px and the base 13px / 0 20px 0 6px already fits. */
           .vend-portrait-row .vend-stepper-row > select {
-            padding: 0 10px 0 2px !important;
+            /* R6: 15px >= the 14px affordance zone inherited above (the mark
+               and its lead-in). The LEFT padding is what actually buys the
+               clearance here — the value is left-aligned, so its right edge is
+               padding-left + text width — and this is the 61px box, where the
+               widest price ("10.00", 39.6px of Geist Mono at 12px/0.72
+               tracking) clears the mark by 3.40px at padding-left 2 and by
+               4.40px at 1. Measured on the live control, both ways. */
+            padding: 0 15px 0 1px !important;
             font-size: 12px !important;
           }
         }
@@ -4778,8 +4988,8 @@ export function VendingExperience(): React.ReactElement {
           font-weight: 700;
           font-size: 14px;
           letter-spacing: 0.04em;
-          min-height: 44px;
-          min-width: 44px;
+          min-height: ${KEYPAD_KEY_PX}px;
+          min-width: ${KEYPAD_KEY_PX}px;
           padding: 0 10px;
           color: var(--sk-ink);
           border: 1.5px solid var(--sk-line);
@@ -4805,9 +5015,47 @@ export function VendingExperience(): React.ReactElement {
             0 0 12px var(--sk-accent-dim);
         }
         .vend-key-clear { font-size: 12px; padding: 0 12px; }
-        .vend-keypad { display: flex; align-items: center; gap: 6px; }
-        .vend-keypad-gap { flex: 0 0 10px; }
-        .vend-key-row, .vend-key-col { flex: 1 1 44px; }
+        /* ── R6 · autisk r4 finding 5: NO GLYPH IS EVER SLICED ──────────────
+           The keypad is 9 keys at the 44px touch floor plus 8 gaps and the
+           shelf/column separator: 9*44 + 8*6 + 10 = 460px. The panel's inner
+           width is the stage column minus its own padding, which is 370.4px at
+           1366x768 and 392.3px at 1280x800, so on both of those folds the row
+           overhung the plaque and the panel's edge cut key "4" through the
+           middle of the glyph (89.6px of overhang at 1366, 67.7px at 1280).
+
+           Both levers that would actually FIT the row are frozen by Tim call
+           (h): the 44px key and the panel width. And the row does not fit even
+           with the gaps taken to zero — 9*44 = 396 > 370.4 and > 392.3 — so
+           this is arithmetic, not tuning.
+           A second ROW was measured and rejected on the fold, not on the
+           canvas: the canvas is sized by the shell's grid formula
+           (min(560, (100dvh - 250) * 0.6842 + 40)) and does NOT shrink when
+           the panel grows, so SLOT_PICK_MIN_CANVAS_PX stays clear (354.4px at
+           1366, 376.3px at 1280) — but the panel already ends 6px above the
+           root's bottom padding on both folds, so a +50px row would land
+           44-50px BELOW the fold and break the standing keypad-in-fold gate.
+
+           So: wrap (a key that cannot fit WHOLE leaves the line rather than
+           being cut) and clip (the panel never paints outside its own plaque).
+           On 1440x900 and 1920x1080 all nine fit on one line and nothing here
+           changes at all. On 1366x768 columns 4-5 and on 1280x800 column 5 are
+           not painted — every slot stays pickable on the glass and on the
+           physical keyboard (A-D then 1-5), both of which are live and
+           unconditional. This is a HOLDING fix for Tim call (h), not a
+           resolution of it. */
+        .vend-keypad {
+          display: flex;
+          align-items: center;
+          gap: ${KEYPAD_GAP_PX}px;
+          /* The guard, not the plan: keypadColumns already drops any key that
+             cannot fit whole, so this should never fire. If a font fallback or
+             a browser zoom ever puts the line 1px over, a key LEAVES the line
+             instead of being cut through its glyph. */
+          flex-wrap: wrap;
+          row-gap: ${KEYPAD_GAP_PX}px;
+        }
+        .vend-keypad-gap { flex: 0 0 ${KEYPAD_SEP_PX}px; }
+        .vend-key-row, .vend-key-col { flex: 1 1 ${KEYPAD_KEY_PX}px; }
         /* The readout bar lives in the rail in EVERY layout. */
         .vend-codebar { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
         .vend-disclosure-slot {
@@ -5013,7 +5261,8 @@ export function VendingExperience(): React.ReactElement {
           /* The stage is height-driven here too, and to the VEND-phase rail:
              the rail grows to 114px mid-vend on this viewport, so reserving
              only its ready height would reproduce B3 in landscape. */
-          .vend-stage .vend-turntable {
+          .vend-stage .vend-turntable,
+          .vend-stage .vend-plateau-track {
             max-width: var(--vend-cab) !important;
           }
           .vend-rail {
@@ -5146,7 +5395,8 @@ export function VendingExperience(): React.ReactElement {
           }
           /* !important: the turntable carries an inline max-width:520 (it owns
              the aspect box), and an inline declaration outranks any selector. */
-          .vend-stage .vend-turntable {
+          .vend-stage .vend-turntable,
+          .vend-stage .vend-plateau-track {
             max-width: var(--vend-cab) !important;
           }
           /* ...and the CONTROL column, which is the other half of B1: at
@@ -5534,26 +5784,42 @@ export function VendingExperience(): React.ReactElement {
         {/* ── Machine column: the TURNTABLE — all three machines mounted on a
             rotating plateau; the back two stay visible, dimmed. ── */}
         <div style={{ position: 'relative', zIndex: 1 }} className="vend-stage" ref={stageRef}>
-          {/* Plateau disc (the machines stand on it; far edge reads higher).
+          {/* R6 · CONTACT SHADOW (was: a plateau disc anchored to the stage
+              column, see the SHADOW_* block). The wrapper spans the stage and
+              holds a TRACK that is the turntable's twin — same width:100%,
+              same max-width, same margin:0 auto, same 520/760 aspect ratio,
+              same parent, same place in it — so the ellipse inside it is
+              expressed purely in cabinet fractions and can never drift from
+              the machine. The wrapper stays BEFORE the turntable in the DOM so
+              the paint order (shadow under machine, both under the rail's
+              z-index 2) is byte-for-byte the one that shipped.
               pointer-events none: decorative aria-hidden art must NEVER
               intercept clicks — it painted over the CLEAR chip on desktop
               and made it a dead button (flow-QA CRITICAL, 2026-07-22). */}
           <div
             aria-hidden
-            className="vend-plateau"
-            style={{
-              position: 'absolute',
-              pointerEvents: 'none',
-              left: '-14%',
-              right: '-14%',
-              bottom: 26,
-              height: 48,
-              borderRadius: '50%',
-              background:
-                'radial-gradient(ellipse at 50% 45%, rgba(64,70,82,0.85) 0%, rgba(26,29,35,0.92) 52%, rgba(10,12,16,0) 76%)',
-              boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.08)',
-            }}
-          />
+            className="vend-plateau-wrap"
+            style={{ position: 'absolute', left: 0, right: 0, top: 0, pointerEvents: 'none' }}
+          >
+            <div
+              className="vend-plateau-track"
+              style={{ width: '100%', maxWidth: 520, margin: '0 auto', aspectRatio: '520 / 760', position: 'relative' }}
+            >
+              <div
+                className="vend-plateau"
+                style={{
+                  position: 'absolute',
+                  left: pctOf(SHADOW_CABINET.left),
+                  width: pctOf(SHADOW_CABINET.w),
+                  top: pctOf(SHADOW_TOP),
+                  height: pctOf(SHADOW_H),
+                  borderRadius: '50%',
+                  background:
+                    'radial-gradient(closest-side at 50% 50%, rgba(6,8,12,0.72) 0%, rgba(8,10,15,0.5) 46%, rgba(10,12,16,0) 100%)',
+                }}
+              />
+            </div>
+          </div>
           <div
             className="vend-turntable"
             ref={turntableRef}
@@ -5752,7 +6018,7 @@ export function VendingExperience(): React.ReactElement {
           )}
           {/* Pack rail: one chip per vended pack, synced to the tray landing. */}
           <div
-            className="vend-rail"
+            className={`vend-rail${railCollapsed ? ' is-collapsed' : ''}`}
             aria-live="polite"
             style={{
               minHeight: 56,

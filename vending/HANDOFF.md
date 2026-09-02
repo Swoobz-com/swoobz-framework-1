@@ -948,3 +948,18 @@ Niet gedaan/Tim-calls: (i) compact landscape 852×393 houdt de 2-koloms band (co
 VENDS alleen ≥1000px hoog (console-hoogte = kastbody; 10 elementen = 595px op 1440×900) → in de bon, of van desktop af? ·
 (k) rechter turntable-ghost staat 40-64% achter de console (links 0%) → smallere console of turntable-geometrie? ·
 (l) folds ≤790px laten "SWOOBZ ORIGINALS" uit de naamplaat.
+
+### BOUWRONDE 6 = GECOMMIT — autisk-r4 residuen, orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37)
+(1) Schaduw: de plate HEEFT geen geschilderde ellips (luminantie-profiel bewezen) — de blob was `.vend-plateau` verankerd
+aan de stage-KOLOM (incl. rail + codepaneel) → nu een track-box die de turntable spiegelt, fracties van 520×760
+(SHADOW_FEET 718/760, bleed .11, depth .13); top-delta vs voeten −1.4…−4.6px op 6 viewports, breedte 1.22× kast
+(1.22× de PAIR op desktop). (2) Portrait select: padding-right was de verkeerde hendel (waarde is links uitgelijnd) →
+compacte ▼ i.p.v. crème tab; clearance ≥4.4px voor de breedste optie op 360. (3) 360 rail collapsed in READY, 95px in
+vending/settled; CTA-label en rail-groei op HETZELFDE frame (6px CTA-verschuiving = bestaande disclosure-slot). (4)
+`.vend-root` overflow: clip → scrollTop 0 na focus/raw-write op 5 viewports. (5) Keypad: past niet eens bij gap 0 (9×44=396
+> 370/392) en 2e rij valt 44-50px onder de vouw → hele keys verbergen via runtime `keypadColumns` (1366/1280 tonen
+A B C D | 1 2 3; glas + toetsenbord houden alle 20) — Tim-call (h) blijft (40px key lost het ook niet op, ~36px wel).
+(6) Rechter ghost: 3.8% zichtbaar op elke fold (links 44-68%) — z-order kan dat niet oplossen; console werpt nu schaduw in
+de naad (flank 161→138) zodat het "erachter" leest — Tim-call (k). (7) `_a11y-contrast.mjs` herkalibreerd naar Range-rect:
+45/45 pass, 33/36 rijen identiek aan r5-probe. Gates: 18/18 + portrait 9/9 + no-pop 0 + TL .024 + tierdiff 0 + census 0.
+Residu: 852×393 rail 114px leeg in ready (in de Tim-call-zone i).
