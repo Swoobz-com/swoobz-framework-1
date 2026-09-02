@@ -1062,153 +1062,128 @@ const CONSOLE_COMPACT_W = 190
  *  "10.00" — the widest option on the ladder — stops clearing the chevron by
  *  4.4px at 13px. Measured over 760-800 in 4px steps at 1366 and 1280. */
 const CONSOLE_WELL_STEP_H = 790
-/** ── R9 · THE BAND IS CHOSEN BY HEIGHT, NOT BY WIDTH ──────────────────────
- *  The attached console's height IS the cabinet body's height, and the cabinet
- *  is driven by --vend-cab, a dvh expression. So whether the console fits its
- *  own content is a pure function of VIEWPORT HEIGHT: measured at 1024, 1280,
- *  1366 and 1440 over heights 600-800, the console box is identical to the
- *  tenth of a pixel at a given height, and the overflow is identical with it.
- *  Until r9 the compact two-column band was chosen by WIDTH alone
- *  (max-width: 940px), so every landscape viewport wider than 940 and shorter
- *  than a laptop fold got the attached console at a size it does not fit:
- *  at 1024x600 the console is 124.5x322.4 and its content needs 527.1px, so
- *  204.7px is clipped away and the VEND key - the primary action - is not on
- *  screen at all. 1024x640 loses VEND too; 1024x700 and 1280x720 lose the
- *  compliance line.
- *  MEASURED THRESHOLD. A 1px sweep at 1366 puts the first height at which the
- *  attached console fits at 754px, with 0.17px of slack - which is not a
- *  margin, it is a rounding accident, and one font metric would eat it. The
- *  console only stops being the binding constraint at 763px, where the
- *  overflow settles at a constant -8px (its own bottom padding) and stays
- *  there. 768 is the first standard fold above that plateau, it is the fold
- *  every r5/r7/r8 gate is already pinned at, and it leaves the compliance line
- *  12.53px of clearance instead of 0.17. So: >= 768 attached, < 768 band. */
-const BAND_MAX_W = 940
-const ATTACHED_MIN_H = 768
-/** ONE query string for the band, consumed by the React predicate AND by the
- *  CSS block, so the DOM tree and the layout can never disagree about which
- *  mode a viewport is in (the comma is an OR). The 0.02px is the standard
- *  fractional-viewport guard: a 767.5px-tall window must land in the band and
- *  not in the gap between two integer breakpoints. */
-const MQ_BAND_LANDSCAPE =
-  `(max-width: ${BAND_MAX_W}px) and (orientation: landscape), ` +
-  `(orientation: landscape) and (max-height: ${ATTACHED_MIN_H - 0.02}px)`
-/** Its exact complement for a landscape viewport: the folds that keep the
- *  attached side console. Every rule that used to say `min-width: 941px` now
- *  says this, because width alone no longer decides. */
-const MQ_ATTACHED = `(min-width: ${BAND_MAX_W + 1}px) and (min-height: ${ATTACHED_MIN_H}px)`
-/** The band folds that r9 hands over from the attached console: landscape,
- *  SHORT, but as wide as a laptop. They need the band's arrangement and NOT
- *  its phone-sized cabinet - see the wide-band block in the sheet. */
-/** R10 · autisk: r9 gated this on ${BAND_MAX_W + 1}px of WIDTH, which is the
- *  boundary between "phone band" and "laptop band" — but 940x800 is neither.
- *  It is a landscape window one pixel inside the phone gate, so it got the
- *  phone's 200px cabinet with 58% of the screen left as bare floor.
+/** ── R13 · THE PAIR IS ALWAYS ATTACHED, AND IT IS ONE SCALED UNIT ─────────
+ *  Tim, 2026-09-02: "zorg wel dat het betting dashboard aan de vending machine
+ *  vast zit, je mag het framework omgooien." The two-column BAND that r3-r12
+ *  built for short landscape folds is RETIRED: there is no landscape viewport
+ *  left where the controls are loose cards beside the machine. Portrait keeps
+ *  its own band (panel UNDER the machine + top strip + money strip), which is
+ *  attached in the only way a 390px-wide screen can be and which Tim approved.
  *
- *  The cabinet's size is not a question about width classes: it is a question
- *  about FREE AREA, and the band already knows both terms. The block now
- *  starts one pixel above the widest PHONE fold in the gate set
- *  (${BAND_PHONE_MAX_W}x393 and 740x360 render byte for byte as they did) and
- *  the cabinet takes a WIDTH term alongside its height term, so it grows
- *  continuously with the room instead of stepping at a breakpoint. At
- *  ${BAND_PHONE_MAX_W + 1}px the width term yields the phone cap it replaces,
- *  so there is no cliff at the join. */
-const BAND_PHONE_MAX_W = 852
-const MQ_BAND_WIDE =
-  `(min-width: ${BAND_PHONE_MAX_W + 1}px) and (orientation: landscape) and ` +
-  `(max-height: ${ATTACHED_MIN_H - 0.02}px), ` +
-  `(min-width: ${BAND_PHONE_MAX_W + 1}px) and (max-width: ${BAND_MAX_W}px) and (orientation: landscape)`
-/** The band caps the cabinet at 200px because a 393px-tall phone fold has
- *  nowhere to put more. A 1366x760 laptop has 760px, and the same cap there
- *  drew a 200px toy machine in the corner of an empty room. This is the cap
- *  for those folds; the two terms in front of it still do the work — height
- *  binds on a short laptop fold (386px at 1280x720, 413 at 1366x760, 418 at
- *  1440x767), width binds on a narrow one (940x800). R10 raises it from 380
- *  so the machine, not the control column, is the first thing the eye ranks. */
-const BAND_WIDE_CAB_MAX = 460
-/** The width the two-column control band is guaranteed, whatever the cabinet
- *  does. It is not a preference: it is the EXACT width the band's own gate
- *  fold gives those columns today (${BAND_PHONE_MAX_W} - 24 of root padding -
- *  12 of gap - 236 of stage track = 580), i.e. the widest the two columns have
- *  ever had to be proven at. The cabinet's width term is whatever is left. */
-const BAND_CTRL_MIN_W = 580
-/** The cabinet cap on a PHONE band fold, and — since R11 — the FLOOR of the
- *  wide band's width term, so the two cannot step across the join. */
-const BAND_PHONE_CAB_MAX = 200
-/** The height of the band's LAST VENDS readout row. Fixed, so the card is the
- *  same size empty (ready) as it is with the round in it (settled) and nothing
- *  in the column can move at settle. R12: this was a 40px chip WINDOW; it is
- *  now one 18px baseline row, because 87px of card left column B hanging 46-61px
- *  below column A (autisk) and no trim of a 37px chip could close that. */
-const BAND_HISTORY_WINDOW_PX = 18
-/** ...and the fold height that can AFFORD that reservation. A landscape phone
- *  is 393px tall: column B already measures 320px there, and an empty LAST
- *  VENDS card is another 93px, which puts it 36px under the fold in READY —
- *  i.e. the reservation would hide a control that is visible today. Under this
- *  height the empty card collapses instead, and nothing is lost by it: the
- *  card is the LAST item in its column, so it still cannot move anything when
- *  it appears at settle (that is what the fixed columns buy). Any landscape
- *  fold under this height is a band fold by construction — the attached
- *  console needs 768. */
-const BAND_HISTORY_RESERVE_MIN_H = 480
-/** ...and the width below which the CTA's longest label (its vending state)
- *  no longer fits one line at 16px in half a band. Measured, not guessed. */
-const BAND_CTA_SMALL_MAX_W = 800
-const BAND_CTA_SMALL_PX = 13
-/** The fold under which the band trims its own rhythm to fit its box: the
- *  740x360 class, and nothing above it. */
-const BAND_TIGHT_MAX_H = 380
-/** Root left+right padding in the band (6px 12px), plus the shell's column
- *  gap. Written once so the width term cannot drift from the box it divides. */
-const BAND_ROOT_PAD_X = 24
-const BAND_COL_GAP = 12
-/* R10 · autisk (FOCUS, not FIT) asked for the passive control plates to rest
-   one notch darker on the wide band so the cabinet ranks first. It was BUILT
-   (a 6% wash as the plate's first background layer, under the ink so no text
-   was washed) and then REMOVED on the measurement: the machine caption on the
-   EASY plate reads 4.88:1 without it and 4.31:1 with it, i.e. the wash spends
-   a WCAG AA margin that this plate does not have. The hierarchy is bought with
-   SIZE instead, which costs no contrast: the cabinet cap goes 380 -> 460 and
-   the machine now stands 604px tall at 1366x760 against a 159px card.
-   NB the same measurement turned up a PRE-EXISTING defect, unrelated to this
-   round and not fixable without touching the colour register: on the band the
-   caption sits on the plate's --sk-lo stop rather than --sk-face, and on STORM
-   that reads 3.75:1 against the register's documented 5.10:1. Reported, not
-   patched. */
-/** The enamel plate's face, declared once. (It was extracted for the band's
- *  shaded variant above; the variant went, the single source of the plate's
- *  gradient stays, because that is worth having either way.) */
+ *  THE SCALE MECHANISM - and why it is not a transform.
+ *  `transform: scale(s)` on a pair wrapper is the obvious reading of "fit by
+ *  ONE scale factor", and it is the wrong one here for two measured reasons:
+ *    - a 44px key inside a wrapper scaled to s is 44s CSS px of hit area, so
+ *      the spec's own hard floor (targets >= 44 CSS px, type >= 11px AFTER
+ *      scaling) could only ever be met at s >= 1, i.e. the floor forbids the
+ *      mechanism on exactly the viewports that need to shrink;
+ *    - the cabinet is a CANVAS. Scaling its box resamples the backing store,
+ *      and every hit cell in the slot overlay is percent-positioned against
+ *      the canvas' LAYOUT box, which a transform does not move (learning 13,
+ *      the transform-scale trap this file has been bitten by before).
+ *  So the scale factor is a LENGTH: `--vend-cab`, the cabinet canvas width in
+ *  CSS px. Every pair dimension - body rect, seam, chassis slab, console box,
+ *  shared shadow, arrow positions, the receipt's clear line - is already
+ *  written as a multiple of it, so publishing one number scales the whole pair
+ *  uniformly while the atoms INSIDE the console keep their own 44px and 11px
+ *  minima. The canvas stays crisp because it is laid out, not scaled.
+ *
+ *  WHAT BOUNDS THE SCALE. Three terms, one min():
+ *    1. the native size (the 520x760 canvas at 1:1);
+ *    2. the HEIGHT the fold has left after the chrome the layout still needs;
+ *    3. the WIDTH the room has left for the whole pair plus its two arrows.
+ *  In landscape term 3 provably never binds against term 2 - a landscape
+ *  viewport has w > h, and (term 3 - term 2) stays positive for every chrome
+ *  in use here - but it is kept, because a min() that cannot bind costs one
+ *  comparison and removes a whole class of "what if someone opens a 700x690
+ *  window" defect. `_orch-r13-scale.mjs` re-measures it on every gate fold. */
+const CAB_NATIVE_MAX = 520
+/** 520/760 - the cabinet canvas' own aspect, i.e. how much WIDTH a pixel of
+ *  free height buys. Written once; the CSS interpolates it. */
+const CAB_ASPECT = 520 / 760
+/** The chrome the FULL layout keeps outside the cabinet: root padding, the
+ *  pack rail's fixed 100px box and the slot-code panel + keypad under the
+ *  stage. MEASURED in r3 (blocker B1) and re-measured in r4; unchanged. */
+const CHROME_FULL_PX = 250
+/** ...and the chrome the COMPACT layout keeps: root padding, the slim top
+ *  strip that carries the machine badge, the CUTSCENE key and the compliance
+ *  line, and the pack rail. There is no keypad here - under the FULL threshold
+ *  the cabinet canvas is below SLOT_PICK_MIN_CANVAS_PX anyway, so hand-picking
+ *  is not offered and the panel that hosts it does not mount. */
+const CHROME_COMPACT_PX = 148
+/** THE ONE THRESHOLD. Viewport height at or above which the console carries
+ *  its FULL content stack. r9 measured the fit: the stack first clears its
+ *  plate at 754px with 0.17px of slack (a rounding accident, not a margin) and
+ *  only reaches its -8px plateau at 763px; 768 is the first standard fold
+ *  above that plateau and leaves the compliance line 12.53px. Unchanged from
+ *  r9 - what changed is what happens BELOW it: the console gets a compact
+ *  CONTENT tier instead of the layout being torn into loose cards. */
+const CONSOLE_FULL_MIN_H = 768
+/** The cabinet size the FULL tier has AT its own threshold. The COMPACT tier
+ *  is capped here so the pair's SIZE is continuous across the tier switch and
+ *  only the CONTENT steps: without it the compact chrome would hand a 767px
+ *  fold a ~100px BIGGER cabinet than a 768px fold, i.e. the machine would
+ *  shrink as the window grew - the exact non-monotonicity autisk rejected in
+ *  r10. Derived, never typed. */
+const CAB_TIER_CAP = (CONSOLE_FULL_MIN_H - CHROME_FULL_PX) * CAB_ASPECT
+/** What the room keeps beside the pair on each side: a 44px turntable arrow,
+ *  its 8px gap off the painted edge, and 12px of wall so the arrow is never
+ *  flush to the viewport. */
+const ARROW_BTN_PX = 44
+const PAIR_ARROW_GAP_PX = 8
+const PAIR_WALL_PX = 12
+const PAIR_CHROME_W = 2 * (ARROW_BTN_PX + PAIR_ARROW_GAP_PX + PAIR_WALL_PX)
+/** The pair's painted width, x --vend-cab: cabinet body's left edge to the
+ *  console's right edge. */
+const PAIR_W_RATIO = CONSOLE_LEFT + CONSOLE_GEOM.w - MACHINE_BODY.left
+/** THE FLOOR UNDER THE SCALE, as the smallest cabinet canvas the COMPACT
+ *  console can be drawn at and still hold the spec's hard minima.
+ *
+ *  THE STEPPER IS TWO ROWS HERE, and that is what makes the floor a HEIGHT
+ *  floor instead of a width one. r5 built and rejected a two-row stepper on
+ *  the measurement — but what it rejected was a 30px value box, i.e. a control
+ *  under the 44px touch floor. The compact form does not shrink the control:
+ *  the select takes the plate's FULL inner width at its own 44px height and
+ *  the two keys share the row under it, each half the width and still 44px.
+ *  It costs ~50px of console height per stepper and it buys the width floor
+ *  down from 44 + 6 + value + 6 + 44 to 44 + 6 + 44, which is the difference
+ *  between a 1024x600 laptop keeping its machine and losing it.
+ *  So: width floor 44 + 6 + 44 of inner plus CONSOLE_PLATE_CHROME_PX of plate,
+ *  height floor COMPACT_STACK_PX (BALANCE well · PACK PRICE · PACKS ·
+ *  TOTAL/MAX WIN · VEND with the help key beside it · the reserved disclosure
+ *  line). Both re-measured live by `_orch-r13-measure.mjs`; the height one
+ *  binds, and it is the number the rotate gate is derived from. */
+const CONSOLE_PLATE_CHROME_PX = 24
+const CONSOLE_MIN_INNER_W = ARROW_BTN_PX * 2 + 6
+const COMPACT_STACK_PX = 397
+const CAB_COMPACT_MIN = Math.max(
+  (CONSOLE_MIN_INNER_W + CONSOLE_PLATE_CHROME_PX) / CONSOLE_GEOM.w,
+  COMPACT_STACK_PX / CONSOLE_GEOM.h,
+)
+/** ...and the viewport height that buys it. Under this the pair cannot be
+ *  drawn attached at the 44px floor at all, and the ONLY fallback Tim allows
+ *  is the rotate-to-portrait gate (SPEC-INKHW E3, `mobile-portrait-ui`) -
+ *  never loose cards. Rounded UP to the whole pixel so the gate fires before
+ *  the floor is crossed rather than one rounding after it. */
+const ROTATE_MIN_H = Math.ceil(CAB_COMPACT_MIN / CAB_ASPECT + CHROME_COMPACT_PX)
+/** ONE media query per mode, consumed by the React predicates AND by the CSS,
+ *  so the DOM tree and the layout can never disagree about which mode a
+ *  viewport is in (`_orch-r13-parity.mjs` sweeps every threshold 1px at a
+ *  time). ATTACHED is the complement of portrait, so it is a two-part list and
+ *  anything composed onto it has to distribute over BOTH parts - hence the
+ *  helper rather than a string concat, which is how a single-query version
+ *  would silently drop half the range. */
+const MQ_PORTRAIT = '(max-width: 940px) and (orientation: portrait)'
+const MQ_ATTACHED_PARTS = ['(min-width: 941px)', '(orientation: landscape)'] as const
+function mqAttached(extra?: string): string {
+  return MQ_ATTACHED_PARTS.map((p) => (extra ? `${p} and ${extra}` : p)).join(', ')
+}
+const MQ_ATTACHED = mqAttached()
+const MQ_CONSOLE_COMPACT = mqAttached(`(max-height: ${CONSOLE_FULL_MIN_H - 0.02}px)`)
+const MQ_ROTATE = `(orientation: landscape) and (max-height: ${ROTATE_MIN_H - 0.02}px)`
+/** The enamel plate's face, declared once. */
 const CARD_FACE_BG =
   'linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 46%, var(--sk-lo) 100%)'
-/** Track = cabinet + the band's own two 18px arrow gutters (236 - 200), kept
- *  as one number so the cabinet can grow without the arrows landing on the
- *  glass again (r4's finding). */
-const BAND_ARROW_GUTTERS = 36
-/** R10 · the gutter as a CLEARANCE instead of a constant. 36px was derived at
- *  852x393, where the cabinet is height-bound to 162px inside a 236px track —
- *  i.e. the gutters were really 37px each and the arrows cleared the painted
- *  body by 6px. On a band fold where the cabinet is bigger the same 36 leaves
- *  18px a side, and since the painted body starts ${(MACHINE_BODY.left * 100).toFixed(1)}%
- *  inside the canvas, a 44px arrow then lands ON the glass (measured -1.5px at
- *  1024x600, -6.0px at 900x700). The gutter is written as the clearance it is
- *  meant to be: arrow width + clear, less whatever inset the canvas already
- *  gives, floored at the value the phone band proved. */
-const ARROW_BTN_PX = 44
-const BAND_ARROW_GLASS_CLEAR = 6
-/** The gap each turntable arrow keeps from the PAIR's painted edge in the
- *  attached layout: the ▶'s measured distance from the console's right edge,
- *  now shared by the ◀ against the cabinet's left edge. */
-const PAIR_ARROW_GAP_PX = 8
-/** Both gutters, as a CSS expression in --vend-cab. */
-const BAND_GUTTERS_CSS =
-  `max(${BAND_ARROW_GUTTERS}px, calc(${(ARROW_BTN_PX + BAND_ARROW_GLASS_CLEAR) * 2}px - var(--vend-cab) * ${(MACHINE_BODY.left * 2).toFixed(6)}))`
-/** What the cabinet's WIDTH term must set aside for those gutters. A constant,
- *  because the gutter depends on the cabinet and the cabinet on the gutter:
- *  74 is the largest gutter pair the width term can ever be asked for once it
- *  binds (at ${BAND_PHONE_MAX_W + 1}px wide the cabinet is 163px and the pair
- *  is 73.7px), so the control columns keep their guaranteed width at every
- *  width in the range instead of only at the ends. */
-const BAND_GUTTER_RESERVE = 74
 /** R8 · N2. How much clear room the reveal overlays (settled receipt, rip
  *  cutscene) leave between their right edge and the console's left edge. The
  *  overlays are absolute children of `.vend-stage`, which is the cabinet
@@ -3139,23 +3114,38 @@ export function VendingExperience(): React.ReactElement {
     setSelectedSlots([])
     setPendingRow(null)
   }
-  // COMPACT LANDSCAPE (the 4c fold: stage track ~210px): the percent-sized
-  // hit-cells shrink to ~27x37px there — physically no room for 5x 44px
-  // columns inside the compacted machine. Slot-picking is an OPTIONAL
-  // enhancement, so on compact landscape it is NOT OFFERED (overlay + hint
-  // hidden, selection cleared); portrait + desktop keep the full feature.
-  // (mobile-touch QA CRITICAL, 2026-07-22)
-  // R9: read EAGERLY, the way isPortrait already does. This used to be a
-  // post-mount effect, which was harmless while the band was a phone-only
-  // layout; now that it also owns every short landscape fold, a lazy read
-  // would paint the attached console for one frame at 1366x760 and then flip
-  // the whole tree. Same query object as the CSS block (MQ_BAND_LANDSCAPE).
-  const [compactLandscape, setCompactLandscape] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia(MQ_BAND_LANDSCAPE).matches,
+  // ── R13 · THE CONSOLE'S CONTENT TIER, AND THE ROTATE GATE ────────────────
+  // Both are read EAGERLY from matchMedia, the way isPortrait already is: a
+  // lazy post-mount read would paint the FULL stack for one frame at 1366x760
+  // and then flip the whole console, and a first-paint measurement must never
+  // catch the wrong tier (the r9 lesson, kept).
+  //   consoleTierCompact — the console carries the SHORT content stack
+  //     (BALANCE · PACK PRICE · PACKS · TOTAL/MAX WIN · VEND + help), with the
+  //     machine badge, the CUTSCENE key and the compliance line lifted into a
+  //     slim top strip (the portrait idiom). Chosen on the available console
+  //     HEIGHT and nothing else (SPEC-INKHW E2): the console's height IS the
+  //     cabinet body's height and the cabinet is a dvh expression, so the
+  //     query is a max-height. Never a width query — width is exactly what the
+  //     retired band mode decided on, and it is what it got wrong.
+  //   rotateGate — under ROTATE_MIN_H the pair cannot be drawn attached with
+  //     44px targets at all, so the only fallback Tim allows fires (SPEC-INKHW
+  //     E3, the `mobile-portrait-ui` gate): ask for portrait. Never cards.
+  const [consoleTierCompact, setConsoleTierCompact] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MQ_CONSOLE_COMPACT).matches,
   )
   useEffect(() => {
-    const mq = window.matchMedia(MQ_BAND_LANDSCAPE)
-    const apply = (): void => setCompactLandscape(mq.matches)
+    const mq = window.matchMedia(MQ_CONSOLE_COMPACT)
+    const apply = (): void => setConsoleTierCompact(mq.matches)
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [])
+  const [rotateGate, setRotateGate] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MQ_ROTATE).matches,
+  )
+  useEffect(() => {
+    const mq = window.matchMedia(MQ_ROTATE)
+    const apply = (): void => setRotateGate(mq.matches)
     apply()
     mq.addEventListener('change', apply)
     return () => mq.removeEventListener('change', apply)
@@ -3173,10 +3163,10 @@ export function VendingExperience(): React.ReactElement {
   const [isPortrait, setIsPortrait] = useState(
     () =>
       typeof window !== 'undefined' &&
-      window.matchMedia('(max-width: 940px) and (orientation: portrait)').matches,
+      window.matchMedia(MQ_PORTRAIT).matches,
   )
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 940px) and (orientation: portrait)')
+    const mq = window.matchMedia(MQ_PORTRAIT)
     const apply = (): void => setIsPortrait(mq.matches)
     apply()
     mq.addEventListener('change', apply)
@@ -3224,20 +3214,23 @@ export function VendingExperience(): React.ReactElement {
   // moves instead — clamped so it can never come closer than ARROW_MIN_EDGE to
   // the viewport, and otherwise still hugging the cabinet exactly as before.
   const [arrowInset, setArrowInset] = useState(ARROW_REST_INSET)
-  const slotPickOffered = !compactLandscape && stageCanvasW >= SLOT_PICK_MIN_CANVAS_PX
-  // ── THE ATTACHED SIDE CONSOLE (SPEC-INKHW D1) ────────────────────────────
-  // Desktop and wide landscape only, and that is a MEASURED boundary, not a
-  // preference. The console is width-locked to the cabinet (CONSOLE_W_RATIO),
-  // and its narrowest usable row is a stepper: 44 + 44 of key plus a value
-  // wide enough to read "20 PACKS", i.e. ~150px of content plus 20px of plate
-  // padding. At CONSOLE_W_RATIO that needs a cabinet canvas of ~325px, which
-  // the height-driven sizing only reaches above ~630px of viewport height.
-  // A compact landscape phone (852x393, cabinet 162px, console 84px) is
-  // therefore GEOMETRICALLY unable to host the attached console at the 44px
-  // touch floor — so that fold keeps the two-column control band it got in
-  // R3 (blocker B2) and takes the per-machine SKIN instead, which is the half
-  // of Tim's correction that does apply there.
-  const consoleAttached = !isPortrait && !compactLandscape
+  // R13 · the compact console does not offer hand-picking, and that is not a
+  // preference: below the FULL threshold the cabinet canvas is under
+  // SLOT_PICK_MIN_CANVAS_PX anyway (354px at the threshold itself, falling
+  // from there), so the hit cells would be under the 44px floor. Not offering
+  // it is also what pays for the compact chrome — the code panel and its
+  // keypad do not mount, which is the ~110px the top strip and the smaller
+  // rail spend.
+  const slotPickOffered =
+    !rotateGate && !consoleTierCompact && stageCanvasW >= SLOT_PICK_MIN_CANVAS_PX
+  // ── THE ATTACHED SIDE CONSOLE (SPEC-INKHW D1, now E1) ────────────────────
+  // R13: EVERY non-portrait viewport gets the bolted console. The old
+  // "desktop and wide landscape only" boundary is gone with the band it chose
+  // between — there is no landscape arrangement left in which the controls are
+  // loose cards. The only thing that can take the console away now is the
+  // rotate gate, i.e. a fold too short to draw the pair at the 44px floor at
+  // all; below it there is no game surface to attach anything to.
+  const consoleAttached = !isPortrait && !rotateGate
   // The console's INNER width, derived from the measured cabinet canvas width
   // and the same two consts the CSS uses (plate padding 2 x 10 + border 2 x 2).
   // Below CONSOLE_COMPACT_W the steppers take their two-row form. Measured, so
@@ -3759,39 +3752,17 @@ export function VendingExperience(): React.ReactElement {
       ?
     </button>
   )
-  const machineChips = MACHINE_ORDER.map((t) => (
-    <SmallBtn
-      key={t}
-      onClick={() => switchTier(t)}
-      active={machine === t}
-      disabled={phaseKind === 'vending'}
-      grow
-    >
-      {/* The key's LED dot (option-2's lamp over each machine key). It is a
-          real indicator now: LIT on the armed machine, dark-seated glass on
-          the other two, so the engaged key is readable without relying on the
-          cap colour. Class-keyed to selection STATE, never to a value. */}
-      <span
-        aria-hidden
-        style={{
-          display: 'inline-block',
-          width: 7,
-          height: 7,
-          borderRadius: 4,
-          background: machine === t ? LAMP_LIT : LAMP_BEZEL,
-          boxShadow: machine === t ? LAMP_SHADOW_LIT : LAMP_SHADOW_UNLIT,
-          marginRight: 6,
-          verticalAlign: 'middle',
-        }}
-      />
-      {t.toUpperCase()}
-    </SmallBtn>
-  ))
+  /* R13 - machineChips is GONE, not parked. It was the difficulty row the
+     retired landscape band rendered; portrait lost the row to Tim law 4 in
+     the INKHW round, and the console has always drawn its own keys
+     (consoleMachineKeys below, lamp ABOVE the cap rather than inside it).
+     noUnusedLocals would fail the build on it, and a kept-but-unrendered
+     control is a lie about which layouts the file supports. */
   // The console's three machine keys. The board puts the LED lamp ABOVE the
   // key rather than inside it, and on a console this narrow that is also the
   // only arrangement that fits: a 7px dot plus "MEDIUM" plus padding does not
   // go inside a 52px cap at the 44px touch floor. Same handler, same aria, same
-  // selection STATE keying as `machineChips` (which compact landscape keeps).
+  // selection STATE keying the retired band chips used.
   const consoleMachineKeys = MACHINE_ORDER.map((t) => (
     <div className="vend-console-key" key={t}>
       <span
@@ -3963,10 +3934,11 @@ export function VendingExperience(): React.ReactElement {
   )
   // How wide the PACKS readout is allowed to write itself. Portrait and the
   // narrow side console show the count alone (their label carries the unit and
-  // the ceiling); a roomy console shows "n PACKS"; the compact-landscape band
-  // keeps the long form it was measured with.
-  const packOptionForm: 'count' | 'short' | 'long' =
-    isPortrait || consoleCompact ? 'count' : consoleAttached ? 'short' : 'long'
+  // the ceiling); a roomy console shows "n PACKS". R13 retired the 'long' arm
+  // with the band that was the only thing measured against it — an unreachable
+  // branch is a lie about which layouts the file supports.
+  const packOptionForm: 'count' | 'short' =
+    isPortrait || consoleCompact ? 'count' : 'short'
   const packsStepper = (
     <div className="vend-stepper-row" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <SmallBtn
@@ -3990,13 +3962,7 @@ export function VendingExperience(): React.ReactElement {
           // ("PACKS · MAX 20"), so the long form would be clipped mid-word.
           // Same values, same order, same handler.
           <option key={n} value={n} style={selectOptionStyle}>
-            {packOptionForm === 'count'
-              ? `${n}`
-              : packOptionForm === 'short'
-                ? `${n} PACK${n > 1 ? 'S' : ''}`
-                : n === MAX_PACKS
-                  ? `${n} PACKS · MAX`
-                  : `${n} PACK${n > 1 ? 'S' : ''}`}
+            {packOptionForm === 'count' ? `${n}` : `${n} PACK${n > 1 ? 'S' : ''}`}
           </option>
         ))}
       </select>
@@ -4111,6 +4077,45 @@ export function VendingExperience(): React.ReactElement {
       ))}
     </div>
   )
+
+  // ── R13 · THE ROTATE GATE (SPEC-INKHW E3) ────────────────────────────────
+  // The one fallback Tim allows below ROTATE_MIN_H, and it replaces the game
+  // rather than sitting over it: a machine drawn at a scale where its own
+  // controls are under the touch floor is not something a player should be
+  // able to press at. Declared AFTER every hook, so the hook order is
+  // identical in both branches and rotating the device does not remount the
+  // provider or lose the seed. No timer, no dismiss: the media query that
+  // chose it is the only thing holding it.
+  if (rotateGate) {
+    return (
+      <div className="vend-rotate-gate" role="alert">
+        {/* The gate's own sheet. It lives HERE, not in the main sheet, because
+            the main sheet is a child of .vend-root and this branch does not
+            render .vend-root — a rule that only exists inside the tree it is
+            replacing is a rule that never paints. */}
+        <style>{`
+          .vend-rotate-gate { position: fixed; inset: 0; z-index: 90; display: flex;
+            flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+            padding: 24px; text-align: center; background: #0b0d11; color: #e8ecf2; }
+          .vend-rotate-phone { width: 46px; height: 76px; border: 3px solid #e8ecf2;
+            border-radius: 9px; transform: rotate(-90deg); position: relative; }
+          .vend-rotate-phone::after { content: ''; position: absolute; left: 50%; bottom: 5px;
+            width: 14px; height: 3px; border-radius: 2px; background: #e8ecf2;
+            transform: translateX(-50%); }
+          .vend-rotate-title { font-family: "Geist", system-ui, sans-serif; font-weight: 800;
+            font-size: 19px; letter-spacing: 0.06em; }
+          .vend-rotate-body { font-family: "Geist Mono", ui-monospace, monospace; font-size: 13px;
+            line-height: 19px; letter-spacing: 0.04em; color: #9aa4b4; max-width: 320px; }
+        `}</style>
+        <span aria-hidden className="vend-rotate-phone" />
+        <div className="vend-rotate-title">TURN YOUR PHONE UPRIGHT</div>
+        <div className="vend-rotate-body">
+          AUTOMAT needs a taller screen than this one. Rotate to portrait and the machine is
+          back, exactly where you left it.
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -5139,7 +5144,7 @@ export function VendingExperience(): React.ReactElement {
         /* Declared AFTER the block above on purpose: a media query adds no
            specificity, so the unconditional display declaration has to lose on source
            order (the trap this file has been bitten by before). */
-        @media ${MQ_ATTACHED} and (min-height: 1000px) {
+        @media ${mqAttached('(min-height: 1000px)')} {
           .vend-console-history { display: flex; }
         }
         .vend-console-legal {
@@ -5942,440 +5947,6 @@ export function VendingExperience(): React.ReactElement {
           line-height: 15px;
           white-space: nowrap;
         }
-        /* LANDSCAPE phones (short viewport): keep the TWO-column grid so the
-           stage (with the settled/COLLECT overlay) sits left and the control
-           panel — BALANCE, machine picker, VEND — sits right, all reachable at
-           first paint. The machine is capped so it fits the low height. */
-        @media ${MQ_BAND_LANDSCAPE} {
-          /* Fixed stage track (a flexible 1fr collapses to min-content in an
-             auto-width grid). NO transform-scale: a down-scale shrank every
-             touch target below the 44px floor (CUTSCENE / picker chips / COLLECT
-             all landed ~36-38px) AND, because a scaled box keeps its unscaled
-             layout height, still overflowed the short fold. Instead we COMPACT
-             the real layout — trimmed root padding, tighter column gap, slimmer
-             card padding — so BALANCE + picker + VEND + CUTSCENE all clear the
-             393px fold while every control keeps its true >=44px height. */
-          .vend-root {
-            padding: 6px 12px 10px !important;
-            --vend-cab: min(${BAND_PHONE_CAB_MAX}px, calc((100dvh - 156px) * 0.6842));
-          }
-          /* ── R3 · BLOCKER B2: 852x393 is a TWO-COLUMN console ─────────────
-             The single 300px control column stacked 667.5px into a 377px fold:
-             overflowY 291 in ready and 385 in settled, with BOTH steppers
-             entirely off-screen — on a landscape phone the player could not
-             reach the price or the pack count at all. Compacting the stack
-             further was already exhausted in the round that wrote the rules
-             below (the tagline and the odds caption are gone, VEND is trimmed
-             to 46px, and every target is at its 44px floor).
-
-             So the band splits sideways instead, which is what a landscape
-             viewport actually has: VEND + CUTSCENE + BALANCE on the left,
-             PACK PRICE + PACKS beside them. The width was there all along —
-             852 - 24 of padding - 14 of gap - 190 of stage left 624px for the
-             controls, twice what the single column used. */
-          /* ── R4 · autisk nit: the ARROWS WERE ON THE GLASS ────────────────
-             At 852x393 the stage track was 190px around a height-driven 162px
-             cabinet, i.e. 14px of gutter — so the two 44px turntable arrows
-             had nowhere to be but ON the cabinet, covering the outer pack
-             column on each side, with their outer 8px hanging outside the
-             stage box where the settled cutscene's scrim sawed them in half.
-
-             The track grows to 236px and the CABINET DOES NOT MOVE: its width
-             is set by the height-driven min() below, not by this track, so the
-             whole 46px goes to the two gutters. Measured after: the cabinet
-             BODY (the painted box, 8.08% inside the canvas on each side) sits
-             at 62.0-197.9 and the arrows at 12-56 and 204-248, clear by ~6px
-             on both sides, both 44x44, both inside the stage box so the scrim
-             covers them whole instead of cutting them.
-
-             The control band pays 46px of width, not of height: it is a
-             column-count:2 block, so it re-flows to two ~284px columns (was
-             ~307). Re-measured in READY and SETTLED — the fold is still
-             overflow 0, which is the blocker-B2 guarantee this round must not
-             break. */
-          .vend-shell {
-            grid-template-columns: minmax(0, 236px) minmax(0, 1fr);
-            gap: 12px;
-            align-items: start;
-          }
-          /* Inline left/right carry the JS gutter clamp, which is written
-             for the desktop/portrait geometry; here the track was sized for
-             the arrows on purpose, so the landscape placement wins. Inside the
-             stage box on both sides (0, not the -8 rest inset) — that is what
-             keeps the cutscene scrim from cutting them. */
-          .vend-arrow-prev { left: 0 !important; }
-          .vend-arrow-next { right: 0 !important; }
-          /* ── and the bug the wider stage track EXPOSED ────────────────────
-             A flex item's default min-width is min-content, and a native
-             select's min-content is its LONGEST OPTION ("20 PACKS · MAX").
-             So the PACKS stepper row demanded 283px inside a 252px card and
-             the card ran 17px past the fold — invisible until the control
-             band got narrower, but latent all along (portrait carries the
-             same fix at line ~3840 for exactly this reason; landscape never
-             did because its column happened to be 307px wide).
-             min-width:0 lets the flex basis do its job; the select still
-             takes every leftover pixel (measured 148px, and the two 44px
-             keys are untouched). */
-          .vend-controls .vend-stepper-row { min-width: 0; }
-          .vend-controls .vend-stepper-row > select { min-width: 0 !important; }
-          /* The stage is height-driven here too, and to the VEND-phase rail:
-             the rail grows to 114px mid-vend on this viewport, so reserving
-             only its ready height would reproduce B3 in landscape. */
-          .vend-stage .vend-turntable,
-          .vend-stage .vend-plateau-track {
-            max-width: var(--vend-cab) !important;
-          }
-          .vend-rail {
-            box-sizing: border-box;
-            flex: 0 0 auto;
-            height: 114px;
-            min-height: 0;
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            align-content: center;
-          }
-          /* MULTI-COLUMN, not grid. A grid ROW is shared by both columns, so
-             the 172px PACKS card set the height of whatever sat beside it and
-             the four rows summed to 481px against a 377px fold — worse than
-             the single stack in places. (An explicit two-column grid mapping
-             was built and measured first; it is why this comment exists.)
-
-             column-count:2 gives the two columns INDEPENDENT flow while
-             keeping document order, so the console still reads top-to-bottom,
-             left-to-right and no nth-child map has to be maintained against
-             the JSX — the first attempt at that map miscounted the children
-             (the MACHINE card) and put CUTSCENE where PACK PRICE belonged.
-             Measured after: 306px and 326px of column against a 377px fold.
-
-             break-inside: avoid is what keeps a card from being sawn in half
-             across the gutter. */
-          /* R11 — the two columns are DOM columns now (see the JSX). What
-             stays true from the multicol build is everything the comment above
-             argues for: independent flow, no shared rows, document order. What
-             goes is the BALANCER, which was free to re-decide the break point
-             on any content change and did exactly that at settle. */
-          .vend-controls {
-            display: flex !important;
-            /* !important on the DIRECTION too: the element carries an inline
-               flex-direction:column for the portrait/desktop stack, and an
-               inline declaration beats a stylesheet one. Without this the two
-               columns stacked vertically and the band became one 750px column
-               inside a 377px fold (measured, first cut of r11). */
-            flex-direction: row !important;
-            gap: 12px;
-            align-items: flex-start;
-            max-height: calc(100dvh - 16px);
-            /* The guarantee, not the plan: the columns fit, but a longer
-               compliance wrap or a larger system font must never make a
-               control unreachable. The page itself still never scrolls. */
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            /* R12 belt-and-braces. The guarantee above is allowed to be USED
-               one day (a 200% system font, a longer compliance wrap), and on
-               Windows that means a classic scrollbar appearing mid-round and
-               taking its gutter out of the columns' width - i.e. the whole
-               band reflowing at the moment it starts scrolling. A thin bar in
-               a gutter that is ALWAYS reserved cannot do that: it costs the
-               same pixels in every phase, so nothing can move. */
-            scrollbar-width: thin;
-          }
-          /* NO scrollbar-gutter: stable, and that is a measured decision, not
-             an omission. Reserving the gutter costs 10px of column width at
-             every band fold, and those 10px are not free:
-               . 740x360: the identity plate re-wraps and column A grows 43px,
-                 on the one fold that had no slack to begin with;
-               . 1366x760: the machine caption's second line drops onto the
-                 plate's dark --sk-lo stop and its measured contrast falls from
-                 5.27:1 to 3.75:1.
-             It insures against a scrollbar appearing mid-round - and after the
-             fix above there is no phase at any band fold where this box
-             overflows at all (0/0/0, gated in _orch-r12-scrollbar.mjs, headed,
-             where a real Windows scrollbar would take 10-15px). Buying a 10px
-             tax on every fold against an event that can no longer happen is
-             the wrong trade; scrollbar-width: thin stays because it costs
-             nothing and makes the bar quiet if the guarantee is ever used. */
-          /* Nothing in this band may change SIZE between phases. The CTA's
-             vending label is the longest string it ever carries, and in a
-             narrow column it wrapped to a second line - the button grew 27px
-             under the thumb at 740x360 and pushed the disclosure line 26px
-             down with it. One line, always; the size step below is what makes
-             that fit rather than clip. */
-          .vend-bandcol > .vend-cta { white-space: nowrap; }
-          @media (max-width: ${BAND_CTA_SMALL_MAX_W}px) {
-            /* !important: the key carries its 16px inline, and an inline
-               declaration beats a stylesheet one. */
-            .vend-bandcol > .vend-cta { font-size: ${BAND_CTA_SMALL_PX}px !important; }
-          }
-          /* Equal columns that can actually shrink: flex-basis 0 so the two
-             split the band evenly whatever their content is, min-width 0 so a
-             native select's min-content cannot blow the track (the r3 fault
-             two rules below). */
-          .vend-bandcol {
-            flex: 1 1 0;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-          }
-          .vend-bandcol > * {
-            margin-bottom: 6px;
-          }
-          /* The primary key spans its column. It used to be content-width, so
-             pressing VEND (label "VEND 3 PACKS · 0.00") and getting SKIP · SHOW
-             ALL PACKS RESIZED the button by 12.86px under the thumb that was
-             still on it — the width half of the r7 nit-(d) fault whose height
-             half was pinned then. A key that spans its column cannot resize. */
-          .vend-bandcol > .vend-cta { width: 100%; }
-          /* Every pixel in these three cards is decorative padding, not a
-             target, and the fold counts all of them. */
-          .vend-card { padding: 5px 14px 5px !important; }
-          /* R7 · finding 6: the band's tight 14px card padding put the section
-             label's first glyph under the top-LEFT corner screw — autisk caught
-             a bisected "P". The screw is a 9px disc at left:7, so its right
-             edge is x=16 and the label was starting at x=14. The screws are
-             hardware and do not move (they are the same fastener the cabinet
-             uses, in the same place on every plate); the LEGEND moves off them.
-             Inset = screw right edge (16) + a 4px bezel = 20, i.e. 6px of
-             padding on top of the card's 14. It is padding, not margin, so the
-             label's stamped underline still runs the full plate width and the
-             band's geometry does not change by a pixel. Symmetric on the right
-             for the right-hand screw. 8px rather than the bare minimum 6: at 6
-             the measured gap landed on exactly 4.00px, i.e. ON the threshold,
-             and a clearance that is exactly its own tolerance is not a
-             clearance. 8 measures 6.00px and the widest label in the band still
-             clears the right screw by 110px. */
-          .vend-card > .vend-label { padding-left: 8px; padding-right: 8px; }
-          .vend-card-money-row { margin-top: 6px !important; }
-          /* Identity plaque carries the most vertical fat (wordmark + subtitle +
-             BALANCE row + compliance line); pull its internal rhythm tight so it
-             does not push VEND/CUTSCENE past the fold. */
-          .vend-card-id { padding-top: 7px !important; padding-bottom: 6px !important; }
-          .vend-card-id > div { margin-top: 5px !important; padding-top: 4px !important; }
-          /* In the short fold, drop the two duplicative secondary lines: the
-             decorative tagline and the odds caption (difficulty is still read
-             from the picker chips + LED + room glow; the odds live in help).
-             Keeps BALANCE + picker + VEND + CUTSCENE inside 393px. Portrait
-             shows both in full. */
-          .vend-id-sub { display: none !important; }
-          /* R7 · finding 3: the caption is NOT dropped here any more, it goes
-             short (see .vend-cap-long and the one threshold below). It costs
-             one 14px line back, which the band pays for out of the tagline it
-             already drops on the line above. */
-          .vend-machine-caption { margin-top: 4px !important; font-size: 11px !important; line-height: 13px !important; }
-          /* VEND stays a big primary target but trimmed vertical padding keeps
-             the four-item stack inside the fold (16->12px => ~46px tall). */
-          .vend-cta { padding-top: 12px !important; padding-bottom: 12px !important; }
-          /* The reserved disclosure slot costs column height, and this fold is
-             the one that counts every pixel. Trim it to the portrait 14px and
-             cancel the flex gap so it reads as a caption hanging directly off
-             the CTA: 20px of added height becomes 14px. */
-          .vend-disclosure-slot-desk {
-            min-height: 14px;
-            line-height: 14px;
-            margin-top: -6px;
-          }
-          /* R4 · autisk nit: "PACKS THIS VEND · MAX 20 AT / ONCE" dropped a
-             one-word line in the landscape control column. The STRING is a
-             gate literal — _a11y-contrast.mjs matches
-             /^PACKS THIS VEND · MAX \\d+ AT ONCE$/ on the rendered text — so
-             nothing about it changes; only where the line breaks. Same
-             two-level declaration the money strip already uses (pretty first
-             as the fallback, balance second where it is supported), scoped to
-             the fold that actually wraps: portrait and desktop give these
-             labels a single line and are untouched. */
-          .vend-label { text-wrap: pretty; text-wrap: balance; }
-          /* The reserved LAST VENDS window (see the JSX). A FIXED height, not a
-             max-height: an empty window and a full one have to measure the
-             same or the reservation reserves nothing. Sized to one row of
-             chips at this band's type scale; the rest scrolls. */
-          /* The one-row LAST VENDS readout (see the JSX). Fixed height in
-             every state - that IS the reservation - and the legend keeps the
-             same stamped register as every other card label, at the same size,
-             so the row reads as a label with a value rather than as a title
-             with a hole under it. */
-          .vend-bandcol > .vend-card-history { padding-top: 7px !important; padding-bottom: 7px !important; }
-          .vend-history-row {
-            /* The same 8px the band gives every card LABEL, for the same
-               reason (r7 finding 6): the corner screws are hardware at
-               left/right 7 with a 9px disc, so a legend starting at the card's
-               own 14px padding lands ON one. This row is a legend and a value,
-               not a .vend-label, so it needs the inset in its own right - the
-               r9 band gate caught it at -2px, i.e. 2px of overlap. */
-            padding-left: 8px;
-            padding-right: 8px;
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 8px;
-            height: ${BAND_HISTORY_WINDOW_PX}px;
-            font-family: "Geist Mono", ui-monospace, monospace;
-          }
-          .vend-history-legend {
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.12em;
-            color: var(--sk-ink-soft);
-            white-space: nowrap;
-          }
-          /* The empty state says so, in the ink register, at the legend's own
-             size - a quiet line, not a headline. */
-          .vend-history-empty {
-            font-size: 11px;
-            letter-spacing: 0.04em;
-            color: var(--sk-ink-soft);
-            opacity: 0.75;
-            white-space: nowrap;
-          }
-          .vend-history-last { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-          .vend-history-val { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
-          .vend-history-mult { font-size: 11px; font-weight: 600; color: var(--sk-ink-soft); }
-          /* "+2" = the rounds before this one, still in the receipt history. */
-          .vend-history-more {
-            font-size: 10px;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-            color: var(--sk-ink-soft);
-            opacity: 0.8;
-          }
-          /* THE SMALLEST FOLD IN THE SET (740x360). The band has been 21px
-             over its own box here since the two columns were built - reachable
-             (the column scrolls) but never actually FITTING. With the history
-             card gone and the CTA on one line, the last 21px are bought with
-             rhythm: 4px off each inter-card margin and 2px off each card's
-             vertical padding, which is 32px, on the one fold that needs it.
-             393px-tall folds and up are untouched. */
-          @media (orientation: landscape) and (max-height: ${BAND_TIGHT_MAX_H - 0.02}px) {
-            .vend-bandcol > * { margin-bottom: 2px; }
-            .vend-card { padding-top: 3px !important; padding-bottom: 3px !important; }
-          }
-        }
-        /* See BAND_HISTORY_RESERVE_MIN_H. R12: it is the CARD that goes, not
-           just the empty one. r11 collapsed the reserved cell while it was
-           empty and let the real card mount at settle, which grew column B to
-           413px inside a 377px box: .vend-controls turned into a scrollport,
-           Windows painted a white classic scrollbar across the art, and its
-           gutter moved 11 of 12 control boxes sideways. (Measured headless as
-           the overflow CONDITION - 36px at settle - because headless uses
-           overlay scrollbars and cannot show the gutter.) Below this fold the
-           band therefore has no history card in ANY phase, exactly as portrait
-           already does; the round's own result is on the receipt in front of
-           the player, and LAST VENDS returns the moment the fold can hold it. */
-        @media (orientation: landscape) and (max-height: ${BAND_HISTORY_RESERVE_MIN_H - 0.02}px) {
-          .vend-bandcol > .vend-card-history { display: none; }
-          /* ── R10 · BLOCKER: THE BAND NEVER TOOK THE REVEAL DIM ───────────
-             RevealScrim is an absolute child of .vend-stage (z 4 inside a
-             stage that is z 1). In the ATTACHED layout that is the whole
-             frame, because the console lives inside the stage and dims itself
-             through .vend-console::after. In the BAND — which since r9 is the
-             layout every laptop-short fold gets — the controls are a SIBLING
-             column at z 3, i.e. above the stage and therefore above the scrim
-             by construction: autisk measured the cream cards at .81-.98 while
-             the cabinet went to .52 (spread .463 against .066 attached).
-
-             Raising the scrim over the controls was rejected for the same
-             reason it was rejected in r7 (see REVEAL_SCRIM_Z): a scrim above
-             z 3 is also above the receipt and the rip, which are z 5/6 inside
-             a z-1 stage — it would dim the very cards the reveal exists to
-             show. So the band's controls take the SAME dim the console takes,
-             as their own ::after, at the same alpha over the same colour,
-             pointer-transparent so every control under it stays live.
-
-             DIRECT children only, and only the ones with a PAINTED face: the
-             room behind the column is already dimmed by the scrim, so a layer
-             over the gaps between cards would dim that room twice and paint a
-             visible rectangle around the column. The disclosure slot (no
-             face) and the money strip (a translucent gradient over the
-             already-dimmed room) are deliberately not in the list. */
-          /* Every one of these is given position: relative first. The VEND
-             key is not positioned by default, and an inset-0 pseudo on an
-             unpositioned element resolves against the nearest positioned
-             ANCESTOR — which here is .vend-controls itself, i.e. the key's dim
-             covered the entire control block and every card took the dim
-             twice (measured: effective alpha 0.709 against a nominal 0.46,
-             which is exactly 1-(1-a)^2). Caught by colouring each selector's
-             pseudo separately and reading the pixel. */
-          .vend-bandcol > .vend-card,
-          .vend-bandcol > .vend-cta,
-          .vend-bandcol > .vend-band-chiprow > .vend-hwkey { position: relative; }
-          .vend-bandcol > .vend-card::after,
-          .vend-bandcol > .vend-cta::after,
-          .vend-bandcol > .vend-band-chiprow > .vend-hwkey::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            border-radius: inherit;
-            z-index: 3;
-            pointer-events: none;
-            background: rgba(${REVEAL_SCRIM_RGB}, var(--vend-reveal-dim, 0));
-          }
-        }
-        /* ── R9 · THE BAND ON A LAPTOP-WIDE, LAPTOP-SHORT FOLD ─────────────
-           r9 sends every landscape viewport under 768px tall to the band,
-           because the attached console physically does not fit there. The
-           ARRANGEMENT is right for those folds - stage left, controls beside
-           it, everything at first paint - but two of the band's numbers are
-           phone numbers and had to stop being applied to a laptop:
-
-             · the cabinet cap. min(200px, ...) exists because a 393px-tall
-               phone fold has nowhere to put more machine. At 1366x760 the same
-               cap drew a 200px cabinet in the top-left corner of an otherwise
-               empty room, with the whole game crammed into the top 330px and
-               two thirds of the screen bare floor. The cap becomes
-               ${BAND_WIDE_CAB_MAX}px here; the height term in front of it is
-               unchanged, so it still shrinks the machine on the way down and
-               only binds from about 712px of viewport height up.
-             · the stage track. It is 236px in the band = a 200px cabinet plus
-               the two 18px gutters the arrows were given in r4 so they stopped
-               sitting ON the glass. Written as cabinet + ${BAND_ARROW_GUTTERS}px
-               it keeps that clearance at any cabinet size.
-
-           and one thing is added rather than changed: the two columns are
-           centred against each other and the whole shell is centred in the
-           room, so a 1440px-wide frame reads as a composed scene instead of a
-           phone layout pinned to the top-left. NOTHING here reaches the phone
-           band: the query carries min-width 941, so 852x393 and 740x360 - the
-           two folds the band's own gates are pinned at - render byte for byte
-           as they did before this round. */
-        @media ${MQ_BAND_WIDE} {
-          .vend-root {
-            /* THREE terms, one min(): the cap, the height the fold has for a
-               520/760 cabinet, and the width left over once the two control
-               columns have their guaranteed ${BAND_CTRL_MIN_W}px.
-               R11 · REGRESSION FIXED. r10 wrote the width term as a bare
-               100vw minus ${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W}px
-               and claimed it "yields 200px at ${BAND_PHONE_MAX_W + 1}px". It
-               does not: it yields ${BAND_PHONE_MAX_W + 1 - (BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W)}px,
-               i.e. the cabinet SHRANK 18.5% crossing from ${BAND_PHONE_MAX_W}
-               to ${BAND_PHONE_MAX_W + 1}px wide, and only crossed 200 again at
-               ~890px. The arithmetic was done against the wrong reserve
-               (${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_ARROW_GUTTERS + BAND_CTRL_MIN_W}, before the
-               gutter reserve went from ${BAND_ARROW_GUTTERS} to ${BAND_GUTTER_RESERVE})
-               and never swept. The term is FLOORED at the phone cap it takes
-               over from, so the cabinet is monotone non-decreasing in width at
-               every height: 200px flat until the free width can pay for more,
-               then continuous growth. */
-            --vend-cab: min(
-              ${BAND_WIDE_CAB_MAX}px,
-              calc((100dvh - 156px) * 0.6842),
-              max(${BAND_PHONE_CAB_MAX}px, calc(100vw - ${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W}px))
-            );
-          }
-          .vend-shell {
-            /* The track is the cabinet plus the arrows' measured clearance
-               (BAND_GUTTERS_CSS), not a constant 36 — see that const. */
-            grid-template-columns: minmax(0, calc(var(--vend-cab) + ${BAND_GUTTERS_CSS})) minmax(0, 1fr);
-            align-items: center;
-            /* R10 · autisk: the band was TOP-HEAVY (38px of head room against
-               166px of floor at 1366x760). The row hugged the top because a
-               grid's default align-content is start and the shell is stretched
-               to the viewport by the root's flex. Centring the row is the whole
-               fix: the machine stands in the middle of its room instead of
-               hanging off the ceiling, and head and foot come out level. */
-            align-content: center;
-            max-width: 1180px;
-            margin-left: auto;
-            margin-right: auto;
-          }
-        }
         /* ── F8 · DESKTOP: LAST VENDS inside the fold ────────────────────────
            The tester had to scroll the page to see the history at all. The
            control column is now viewport-aware: trimmed page padding, tighter
@@ -6394,7 +5965,11 @@ export function VendingExperience(): React.ReactElement {
                the console cannot drift from the cabinet it is bolted to. It is
                the same height-driven min() blocker B1 introduced; nothing about
                the cabinet's size changes, it just has a name now. */
-            --vend-cab: min(520px, calc((100dvh - 250px) * 0.6842));
+            --vend-cab: min(
+              ${CAB_NATIVE_MAX}px,
+              calc((100dvh - ${CHROME_FULL_PX}px) * ${CAB_ASPECT.toFixed(6)}),
+              calc((100vw - ${PAIR_CHROME_W}px) / ${PAIR_W_RATIO.toFixed(6)})
+            );
           }
           /* ── R3 · BLOCKER B1: the desktop stage is HEIGHT-DRIVEN ───────────
              The old note here argued the fold could not hold cabinet + rail +
@@ -6420,11 +5995,12 @@ export function VendingExperience(): React.ReactElement {
              Above ~980px of viewport height the min()
              already returns the native 520, so 1920x1080 and every larger
              screen render exactly as before. */
-          .vend-shell {
-            grid-template-columns:
-              minmax(0, min(560px, calc((100dvh - 250px) * 0.6842 + 40px)))
-              320px;
-          }
+          /* R13 · the two-column shell grid that used to be declared here is
+             GONE, not moved: .vend-attached .vend-shell has been a centred
+             FLEX row since r5 (the console lives inside the stage), so the
+             grid template was already overridden on every viewport this block
+             reaches. It only survived because the band still needed the shell
+             to be a grid, and the band is retired. */
           /* !important: the turntable carries an inline max-width:520 (it owns
              the aspect box), and an inline declaration outranks any selector. */
           .vend-stage .vend-turntable,
@@ -6509,7 +6085,7 @@ export function VendingExperience(): React.ReactElement {
            and the room glow still say which machine is armed, and the odds
            live in the help panel) and a couple of pixels of rhythm. Above
            820px of viewport the caption is back. */
-        @media ${MQ_ATTACHED} and (max-height: 880px) {
+        @media ${mqAttached('(max-height: 880px)')} {
           .vend-console { gap: 3px; padding: 8px 8px 8px; }
           .vend-console .vend-disclosure-slot-desk { min-height: 14px; line-height: 14px; }
           .vend-console .vend-cta { padding-top: 8px !important; padding-bottom: 8px !important; }
@@ -6535,7 +6111,7 @@ export function VendingExperience(): React.ReactElement {
            Rhythm is a budget; identity is a decision; they are allowed to be
            different numbers as long as only one of them is a number a player
            can read. */
-        @media ${MQ_ATTACHED} and (max-height: 800px) {
+        @media ${mqAttached('(max-height: 800px)')} {
           .vend-console { gap: 1px; padding: 6px 8px 6px; }
           .vend-console .vend-disclosure-slot-desk { min-height: 12px; line-height: 12px; }
           .vend-console-block { gap: 1px; }
@@ -6587,7 +6163,7 @@ export function VendingExperience(): React.ReactElement {
           .vend-cap-long { display: none; }
           .vend-console-brand { display: none; }
         }
-        @media ${MQ_ATTACHED} and (max-height: 900px) {
+        @media ${mqAttached('(max-height: 900px)')} {
           /* The control column gives back its decorative pixels so the
              WHOLE history card clears the fold, not just its first row: the
              tagline (already dropped in compact landscape for the same
@@ -6597,6 +6173,176 @@ export function VendingExperience(): React.ReactElement {
           .vend-id-sub { display: none !important; }
           .vend-controls { gap: 8px !important; }
           .vend-history-scroll { max-height: 46px; }
+        }
+        /* ── R13 · THE COMPACT CONSOLE TIER ─────────────────────────────────
+           Under CONSOLE_FULL_MIN_H the console keeps its box and its skin and
+           changes its CONTENT: the identity plate, the three machine keys, the
+           odds caption, the CUTSCENE key and the compliance line move out to a
+           slim top strip (the portrait idiom, reused rather than reinvented),
+           and what stays is the round itself — BALANCE, PACK PRICE, PACKS,
+           TOTAL/MAX WIN and the VEND key with the help key beside it.
+
+           The CHROME is the other half of the tier. FULL spends 250px outside
+           the cabinet (root padding + the 100px pack rail + the slot-code
+           panel and its keypad); COMPACT does not offer hand-picking, so the
+           panel and keypad do not mount and the rail is a slim strip, which is
+           what pays for the top strip. The cabinet is CAPPED at the size FULL
+           has at its own threshold, so the pair's SIZE is continuous across
+           the switch and only the CONTENT steps — without the cap a 767px fold
+           would get a bigger machine than a 768px one, which is the
+           non-monotonicity autisk rejected in r10. Swept 1px at a time by
+           _orch-r13-parity.mjs. */
+        @media ${MQ_CONSOLE_COMPACT} {
+          .vend-root {
+            padding-top: 8px !important;
+            padding-bottom: 8px !important;
+            --vend-cab: min(
+              ${CAB_TIER_CAP.toFixed(3)}px,
+              calc((100dvh - ${CHROME_COMPACT_PX}px) * ${CAB_ASPECT.toFixed(6)}),
+              calc((100vw - ${PAIR_CHROME_W}px) / ${PAIR_W_RATIO.toFixed(6)})
+            );
+          }
+          /* The top strip is a FULL-WIDTH first line of the centred pair row,
+             not a column beside it: the shell is a flex row in the attached
+             layout, so the strip claims the whole line and the pair centres on
+             the next one. */
+          .vend-attached .vend-shell { flex-wrap: wrap; }
+          .vend-topstrip-land::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            z-index: 3;
+            pointer-events: none;
+            background: rgba(${REVEAL_SCRIM_RGB}, var(--vend-reveal-dim, 0));
+          }
+          .vend-topstrip-land {
+            flex: 0 0 100%;
+            display: flex;
+            align-items: center;
+            column-gap: 10px;
+            min-height: 36px;
+            margin: 0 0 6px;
+            padding: 0 10px;
+            border-radius: 12px;
+            border-top: 2px solid var(--sk-line);
+          }
+          .vend-topstrip-land .vend-topstrip-mark { font-size: 14px; }
+          .vend-topstrip-land .vend-topstrip-legal { margin-left: auto; }
+          .vend-topstrip-land .vend-topstrip-cut > button {
+            font-size: 12px !important;
+            padding: 0 10px !important;
+          }
+          /* The rail is a strip here, not a 100px band: it is the only other
+             thing in the chrome budget and the pack chips are 28px tall. */
+          .vend-rail {
+            height: 42px !important;
+            min-height: 0 !important;
+            padding: 4px 8px !important;
+          }
+          /* The console's own rhythm. The compact stack is shorter than the
+             plate it is drawn on, so it SPREADS instead of stacking at the top
+             and leaving a bare cream field under the VEND key: the panel reads
+             as laid out rather than as a full one with its bottom half torn
+             off. Deterministic — every child here has a fixed height, so the
+             skeleton is still pixel-fixed within the tier. */
+          .vend-console {
+            justify-content: space-between;
+            gap: 3px !important;
+            padding: 6px 9px 6px !important;
+          }
+          /* RHYTHM, budgeted. The two-row stepper and the two-line VEND key
+             each buy a hard guarantee (a 44px value box, an unclipped primary
+             label) and each cost height; this is where that height comes from
+             — leading and gaps, never a control's size and never a string. */
+          .vend-console .vend-console-label { font-size: 11px; line-height: 12px; }
+          .vend-console .vend-console-bal { gap: 1px; }
+          .vend-console .vend-console-block { gap: 2px; }
+          .vend-console .vend-console-tot > span:first-child { line-height: 12px; }
+          /* THE TWO-ROW STEPPER. The value takes the plate's full inner width
+             on its own row at its own 44px height, the two keys share the row
+             under it. Nothing gets smaller — r5's rejection of a two-row form
+             was a rejection of a 30px value box, not of the arrangement — and
+             the console's width floor drops from 44 + 6 + value + 6 + 44 to
+             44 + 6 + 44, which is what keeps a 1024x600 laptop attached. */
+          .vend-console .vend-console-block .vend-stepper-row {
+            flex-wrap: wrap;
+            gap: 4px !important;
+          }
+          .vend-console .vend-console-block .vend-stepper-row > select {
+            /* !important on the flex pair: the select carries an inline
+               'flex: 1 1 0%' (it is the shared stepper atom), and an inline
+               declaration outranks any selector — the same trap the turntable's
+               inline max-width set in r3. */
+            order: -1;
+            flex: 0 0 100% !important;
+            width: 100% !important;
+            height: 44px !important;
+            min-height: 44px !important;
+            min-width: 0 !important;
+            font-size: 14px !important;
+            text-align: center;
+            text-align-last: center;
+          }
+          .vend-console .vend-console-block .vend-stepper-row > button {
+            flex: 1 1 0;
+            min-width: 44px;
+          }
+          /* THE VEND KEY TAKES THE WHOLE PLATE, AND IT IS TWO LINES.
+             The spec's compact stack ends "VEND · ?" on one row. It was built
+             that way and MEASURED: at the smallest console the rotate gate
+             still allows, the plate's inner width is 143px, a 44px help key
+             and its gap take 50 of them, and the CTA's own label
+             ("VEND 3 PACKS · ") needs 118px at 12px type — so the primary
+             action was clipped to "3 PACKS · 3" on 1024x600 AND 1366x760. Two
+             things could give: the 44px floor (not allowed) or the row. So the
+             help key moves up to the top strip beside CUTSCENE — the same
+             strip that already took the identity, the badge and the compliance
+             line — and VEND gets the full plate, with its label over its
+             amount. The button's rendered TEXT is unchanged, so every gate
+             that asserts the literal "VEND n PACKS · 0.00" still passes.
+             Reported as a deviation from SPEC-INKHW E2, not hidden. */
+          .vend-console .vend-cta {
+            flex-direction: column;
+            gap: 1px !important;
+            font-size: 13px !important;
+            letter-spacing: 0.06em !important;
+            padding: 6px 6px !important;
+          }
+          .vend-console .vend-cta .vend-ledwell { font-size: 14px !important; }
+          /* The corner fasteners are at 6px and the plate's padding is 9px, so
+             the top-left screw crossed the BALANCE legend ("(o)ALANCE" in the
+             first frame). The label is inset off the screws; the well below it
+             keeps the full width, because that is where the money is. */
+          .vend-console .vend-console-ballabel { padding: 0 12px; }
+          .vend-console .vend-disclosure-slot-desk {
+            min-height: 14px;
+            line-height: 14px;
+            padding: 0 12px;
+          }
+        }
+        /* ── R13 · THE ROTATE GATE (SPEC-INKHW E3) ──────────────────────────
+           Under ROTATE_MIN_H the pair cannot be drawn attached at the 44px
+           floor at all — the console's own stepper row needs
+           ${CONSOLE_MIN_INNER_W}px of inner width and the pair's proportions
+           put that at a cabinet of ${CAB_COMPACT_MIN.toFixed(1)}px, which this
+           fold's height cannot buy. Tim's ruling leaves exactly one fallback
+           and it is not loose cards: ask for portrait. The gate is a full
+           surface, not a toast — the game underneath is not rendered, so there
+           is no half-legible machine behind it for a player to try to press.
+           mobile-portrait-ui: one message, the device's own idiom (a rotating
+           phone glyph), nothing to dismiss, and it disappears by itself the
+           moment the orientation changes, because the media query is the only
+           thing holding it. */
+        /* The gate's own rules live with the gate's own JSX (it does not render
+           .vend-root, so a rule in THIS sheet would never reach it). */
+        .vend-topstrip-legal {
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 11px;
+          letter-spacing: 0.04em;
+          line-height: 13px;
+          color: var(--sk-ink-soft);
+          white-space: nowrap;
         }
         .vend-stage { perspective: 1300px; }
         .rip-pack-in { animation: ripPackIn 550ms cubic-bezier(0.2, 1.2, 0.3, 1) both; }
@@ -6821,6 +6567,39 @@ export function VendingExperience(): React.ReactElement {
       `}</style>
 
       <div className="vend-shell">
+        {/* ── R13 · THE COMPACT TIER'S TOP STRIP ────────────────────────────
+            Same strip, same material, same skin channel as portrait's band 1 —
+            reused rather than reinvented, because a second idiom for "the
+            machine's name badge" is a second thing to keep in step. It carries
+            exactly what the compact console gave up: the wordmark, the READOUT
+            that names the armed machine and its ceiling, the compliance line
+            and the CUTSCENE key. No machine SELECTOR: the ◀ ▶ arrows are the
+            picker on every layout that has no room for the three keys. */}
+        {consoleAttached && consoleTierCompact && (
+          <div
+            className="vend-topstrip vend-topstrip-land"
+            /* THE UNIFORM REVEAL DIM, third time. RevealScrim is an absolute
+               child of .vend-stage, so anything OUTSIDE that box does not take
+               it — the fault that left the console bright in r7 and the band's
+               cream cards bright in r10. The compact tier moves four controls
+               out of the console into this strip, i.e. it creates a fourth
+               surface outside the stage, so it gets the same alpha over the
+               same colour, from the same variable, on the same frame. */
+            style={{ ['--vend-reveal-dim' as string]: String(consoleRevealDim) }}
+          >
+            <span className="vend-topstrip-mark">AUTOMAT</span>
+            <span className="vend-tierbadge" aria-live="polite">
+              {`${TIER_DISPLAY_LABEL[machine].split(' · ')[0]} · UP TO ${formatMultiplier(
+                PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine],
+              ).replace('.00x', 'x')}`}
+            </span>
+            <span className="vend-topstrip-legal vend-balance">
+              RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
+            </span>
+            <span className="vend-topstrip-cut">{cutsceneToggle}</span>
+            {helpButton}
+          </div>
+        )}
         {/* ── BAND 1 (portrait only): the top strip. Replaces the identity
             plaque card — wordmark, live BALANCE, the display toggle and the
             help affordance in one 44px row, so the stage can own the screen. */}
@@ -7043,10 +6822,17 @@ export function VendingExperience(): React.ReactElement {
               <span aria-hidden className="vend-screw is-tr" />
               <span aria-hidden className="vend-screw is-bl" />
               <span aria-hidden className="vend-screw is-br" />
-              <div className="vend-console-plate">
-                <span className="vend-console-brand">SWOOBZ ORIGINALS</span>
-                <span className="vend-console-mark">AUTOMAT</span>
-              </div>
+              {/* R13 · the FULL tier's identity block. In COMPACT it is not
+                  hidden, it is NOT BUILT: a display:none nameplate still
+                  carries its strings into the font census and the slop gate,
+                  and a hidden 44px key still answers a hit test. The same
+                  words live in the top strip on those folds. */}
+              {!consoleTierCompact && (
+                <div className="vend-console-plate">
+                  <span className="vend-console-brand">SWOOBZ ORIGINALS</span>
+                  <span className="vend-console-mark">AUTOMAT</span>
+                </div>
+              )}
               <div className="vend-console-bal">
                 <span className="vend-console-ballabel">BALANCE</span>
                 {/* Same span nesting as the plaque it replaces, on purpose:
@@ -7060,14 +6846,31 @@ export function VendingExperience(): React.ReactElement {
                   USDC
                 </span>
               </div>
-              <div className="vend-console-keys">{consoleMachineKeys}</div>
-              <div className="vend-machine-caption">{machineCaption}</div>
+              {/* Tim's law 4 already took the difficulty row off portrait; the
+                  compact tier follows it for the same reason — the ◀ ▶ arrows
+                  are the machine picker, and the top strip names which machine
+                  is armed and what it pays to. */}
+              {!consoleTierCompact && (
+                <>
+                  <div className="vend-console-keys">{consoleMachineKeys}</div>
+                  <div className="vend-machine-caption">{machineCaption}</div>
+                </>
+              )}
               <div className="vend-console-block">
                 <div className="vend-console-label">PACK PRICE · USDC</div>
                 {priceStepper}
               </div>
               <div className="vend-console-block">
-                <div className="vend-console-label">PACKS THIS VEND · MAX {MAX_PACKS} AT ONCE</div>
+                {/* The long label wraps to two lines in the compact plate and
+                    the second line costs 12px of a stack that has 15 to spare
+                    — so the compact tier takes the SHORT form portrait already
+                    renders, rather than the stack taking a scrollbar. Same
+                    vocabulary, one source, no new string on the machine. */}
+                <div className="vend-console-label">
+                  {consoleTierCompact
+                    ? `PACKS · MAX ${MAX_PACKS}`
+                    : `PACKS THIS VEND · MAX ${MAX_PACKS} AT ONCE`}
+                </div>
                 {packsStepper}
               </div>
               <div className="vend-console-totals">
@@ -7084,11 +6887,13 @@ export function VendingExperience(): React.ReactElement {
               <div className="vend-disclosure-slot vend-disclosure-slot-desk">
                 {overBalance ? <span>{disclosureCopy}</span> : ''}
               </div>
-              <div className="vend-console-row">
-                {cutsceneToggle}
-                {helpButton}
-              </div>
-              {historyRows.length > 0 && (
+              {!consoleTierCompact && (
+                <div className="vend-console-row">
+                  {cutsceneToggle}
+                  {helpButton}
+                </div>
+              )}
+              {!consoleTierCompact && historyRows.length > 0 && (
                 <div className="vend-console-history">
                   {historyRows.slice(0, 8).map((h, i) => (
                     <div
@@ -7118,9 +6923,11 @@ export function VendingExperience(): React.ReactElement {
                   ))}
                 </div>
               )}
-              <div className="vend-console-legal vend-balance">
-                RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
-              </div>
+              {!consoleTierCompact && (
+                <div className="vend-console-legal vend-balance">
+                  RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
+                </div>
+              )}
               <span aria-hidden className="vend-doodle" />
             </aside>
           )}
@@ -7251,9 +7058,10 @@ export function VendingExperience(): React.ReactElement {
               gesture the stage teaches; the row was a second, smaller way to
               do the same thing sitting in the thumb zone. The 49px it gave
               back goes straight into the VEND key and the steppers, which is
-              why both are bigger here than on desktop. `machineChips` is still
-              built and still rendered — on desktop, where the three keys stay
-              (Tim: desktop HOUDT de drie keys). ── */
+              why both are bigger here than on desktop. R13: the three keys now
+              live in ONE place only — the FULL console (Tim: desktop HOUDT de
+              drie keys) — and the compact console follows portrait onto the
+              arrows. ── */
           <div
             className="vend-controls vend-controls-portrait"
             style={{ display: 'flex', flexDirection: 'column', gap: 5, position: 'relative', zIndex: 3 }}
@@ -7271,278 +7079,7 @@ export function VendingExperience(): React.ReactElement {
               </div>
             </div>
           </div>
-        ) : consoleAttached ? null : (
-        /* ── COMPACT-LANDSCAPE control band. Desktop and wide landscape now
-            get the ATTACHED console instead (SPEC-INKHW D1); this two-column
-            band survives only on the 852x393 class of fold, where the console
-            is geometrically too narrow to hold a 44px stepper (see
-            `consoleAttached`). It takes the per-machine SKIN like everything
-            else, because that half of Tim's correction applies everywhere.
-            Own stacking layer: the 3D turntable's side machines must never
-            paint over the controls. ── */
-        <div
-          className="vend-controls"
-          /* R10 · blocker: the band's half of the uniform reveal dim. Same
-             value the attached console reads, so the two layouts cannot drift
-             apart; the per-card ::after that consumes it is in the band block. */
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 12,
-            position: 'relative',
-            zIndex: 3,
-            ['--vend-reveal-dim' as string]: String(consoleRevealDim),
-          }}
-        >
-          {/* — R11 . TWO REAL COLUMNS, NOT A BALANCER —
-              r3 built this band as `column-count: 2` and wrote down why: a
-              GRID row is shared by both columns, so the tallest card sets the
-              height of whatever sits beside it. That reasoning still holds
-              against a grid — but multicol pays for it with a balancer, and
-              a balancer re-decides the break point whenever the CONTENT
-              changes. autisk measured the cost at 1024x600: at settle the LAST
-              VENDS card enters the flow, the balancer moves the break up by
-              one item, and CUTSCENE jumps out of the right column to sit
-              directly under the greyed-out VEND key — i.e. into the primary
-              control's slot, at the exact moment the player is looking for
-              what to press next. Every other card shifted ~30px with it.
-              Two FLEX columns are neither: independent flow like multicol (no
-              shared rows), fixed membership like a grid (nothing can move
-              between columns, ever). Column A is the machine's own controls
-              (identity, machine picker, the VEND key, and the disclosure line
-              that hangs off it); column B is the round's settings and history.
-              The disclosure slot moves with this: the balancer used to float
-              it to the TOP of column B, a column away from the CTA whose
-              caption it is. */}
-          <div className="vend-bandcol vend-bandcol-a">
-          <Card className="vend-card-id">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <div>
-                {/* R10 · autisk nit: 10px was the last sub-11px string on the
-                    band's plates (r8 lifted the legal and seed lines to 11 for
-                    the same reason). The eyebrow is the brand line; it does not
-                    get to be the one thing on the machine you have to lean in
-                    for. Measured for fit at the narrowest band fold. */}
-                <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.22em', color: 'var(--sk-ink-soft)' }}>
-                  SWOOBZ ORIGINALS
-                </div>
-                <div
-                  style={{
-                    fontWeight: 800,
-                    fontSize: 22,
-                    letterSpacing: '0.06em',
-                    marginTop: 2,
-                    color: 'var(--sk-ink)',
-                  }}
-                >
-                  AUTOMAT
-                </div>
-                <div className="vend-id-sub" style={{ fontSize: 12, color: 'var(--sk-ink-soft)', marginTop: 2 }}>
-                  The multiplier vending machine
-                </div>
-              </div>
-              {helpButton}
-            </div>
-            {/* Balance + compliance folded into the identity plaque so the
-                column never runs past the viewport. */}
-            <div
-              className="vend-id-balance"
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontFamily: T.mono,
-                fontSize: 13,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                color: 'var(--sk-ink)',
-                marginTop: 12,
-                paddingTop: 9,
-                borderTop: '1px solid var(--sk-deep)',
-              }}
-            >
-              <span>BALANCE</span>
-              {/* The board's coin-slot well. The UNIT stays, as ink on the
-                  enamel beside the readout rather than inside it: an LED well
-                  shows digits, but dropping "USDC" would have been a real
-                  information loss on a money product AND would have changed
-                  the rendered line every balance gate reads. Same string as
-                  before, new material. */}
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                <Led size={15} coin>
-                  {formatUsdc(displayBalanceLamports)}
-                </Led>
-                USDC
-              </span>
-            </div>
-            <div
-              className="vend-id-legal vend-balance"
-              style={{
-                fontFamily: T.mono,
-                // R8 · residual from r7: 11px, the floor the rest of the
-                // chrome holds. The line already wraps inside its card, so the
-                // extra width is paid in wrapping, not in overflow; measured
-                // at 852x393 and 740x360 (the two folds that render it).
-                fontSize: 11,
-                color: 'var(--sk-ink-soft)',
-                textAlign: 'center',
-                marginTop: 7,
-                letterSpacing: '0.04em',
-              }}
-            >
-              RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
-            </div>
-          </Card>
-
-
-          <Card>
-            <Label>MACHINE · PICK YOURS</Label>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{machineChips}</div>
-            <div
-              className="vend-machine-caption"
-              style={{
-                fontFamily: T.mono,
-                // F7: an always-on line never renders under 12px.
-                fontSize: 12,
-                color: 'var(--sk-ink-soft)',
-                textAlign: 'center',
-                marginTop: 8,
-              }}
-            >
-              {machineCaption}
-            </div>
-          </Card>
-
-          {/* The one button, right under the machine choice (Tim): VEND when
-              ready; while vending it becomes the reveal-pace SKIP. */}
-          {vendCta}
-
-          {/* fb-d item 3: this used to MOUNT conditionally, so the whole
-              control column jumped by a line at exactly the moment the VEND
-              CTA went dead — the one moment the player is looking at it. It
-              now occupies a reserved slot in EVERY state, mirroring the
-              portrait .vend-disclosure-slot, and carries a dark plaque so 11px
-              grey is not asked to hold up over a translucent seam. */}
-          <div className="vend-disclosure-slot vend-disclosure-slot-desk">
-            {overBalance ? <span>{disclosureCopy}</span> : ''}
-          </div>
-          </div>
-
-          <div className="vend-bandcol vend-bandcol-b">
-          <div className="vend-band-chiprow" style={{ display: 'flex', gap: 8 }}>{cutsceneToggle}</div>
-
-          <Card>
-            <Label>PACK PRICE · USDC</Label>
-            {priceStepper}
-          </Card>
-
-          <Card>
-            <Label>PACKS THIS VEND · MAX {MAX_PACKS} AT ONCE</Label>
-            {packsStepper}
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontFamily: T.mono,
-                fontSize: 13,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                color: 'var(--sk-ink)',
-                marginTop: 12,
-              }}
-              className="vend-card-money-row"
-            >
-              <span>TOTAL</span>
-              <Led size={14}>{formatUsdc(c.totalCostLamports)}</Led>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontFamily: T.mono,
-                fontSize: 13,
-                fontWeight: 600,
-                letterSpacing: '0.08em',
-                color: 'var(--sk-ink)',
-                marginTop: 6,
-              }}
-              className="vend-card-money-row"
-            >
-              <span>MAX WIN</span>
-              <Led size={14}>{formatUsdc(c.maxWinLamports)}</Led>
-            </div>
-          </Card>
-
-          {/* LAST VENDS — newest first, money first (F1), and viewport-aware
-              (F8): the card keeps its own scroll so the list START sits above
-              the desktop fold instead of running off the page.
-              R11 — a RESERVED CELL in the band, R12 — one row high. It used
-              to mount at settle, which grew column B by a whole card on the
-              very frame the player is reading their result: the same "the
-              layout moves at the one moment you are looking at it" fault the
-              disclosure slot was fixed for in fb-d. In the band the card is
-              always in the tree and always the same height, so nothing beside
-              or below it can move when the first round lands. Below
-              BAND_HISTORY_RESERVE_MIN_H of fold it is not rendered at all
-              (see that const): a landscape phone has no room for it. */}
-          {(compactLandscape || historyRows.length > 0) && (
-            <Card className={`vend-card-history${historyRows.length === 0 ? ' is-empty' : ''}`}>
-              {/* ONE ROW: legend left, newest vend right. R12 replaced the
-                  chip WELL with this. The reserved cell was right (nothing may
-                  move at settle) but it reserved 87px, which left column B
-                  hanging 46-61px below column A and read, in READY, as an
-                  empty titled cream panel with nothing in it. A 37px chip row
-                  cannot be trimmed enough to close that gap — the arithmetic
-                  is 87 - 46 - 15, i.e. the whole card has to fit in about 40px
-                  — so the card becomes a READOUT in the machine's own
-                  label-left / value-right vocabulary (the same shape TOTAL and
-                  MAX WIN already use), and the rest of the round history is a
-                  count. Empty, it says so in words instead of showing a hole.
-                  Same height in every state, so the r11 guarantee holds. */}
-              <div className="vend-history-row">
-                <span className="vend-history-legend">LAST VENDS</span>
-                {historyRows.length === 0 ? (
-                  <span className="vend-history-empty">no vends yet</span>
-                ) : (
-                  <span className="vend-history-last">
-                    <span
-                      className="vend-history-val"
-                      style={{
-                        // Outcome CLASS, never the value: gold ring colour for
-                        // a gold vend, amber for a win, dim for a loss — the
-                        // same three-way the chip well used (RG-C5).
-                        color:
-                          historyRows[0]!.goldCount > 0
-                            ? T.gold
-                            : historyRows[0]!.won
-                              ? T.amber
-                              : T.dim,
-                        textShadow:
-                          historyRows[0]!.won || historyRows[0]!.goldCount > 0
-                            ? `0 0 6px ${T.amberGlow}`
-                            : 'none',
-                      }}
-                    >
-                      {formatUsdc(historyRows[0]!.totalPayoutLamports)}
-                    </span>
-                    <span className="vend-history-mult">
-                      {formatMultiplier(historyRows[0]!.aggregateBps)}
-                      {historyRows[0]!.goldCount > 0 ? ` · ${historyRows[0]!.goldCount}G` : ''}
-                    </span>
-                    {historyRows.length > 1 && (
-                      <span className="vend-history-more">{`+${historyRows.length - 1}`}</span>
-                    )}
-                  </span>
-                )}
-              </div>
-            </Card>
-          )}
-          </div>
-
-        </div>
-        )}
+        ) : null}
         {/* ── BAND 4 (portrait): the money strip. A slim band pinned to the
             bottom edge, transparent at its top so it sits ON the room instead
             of becoming a plank: the round's two live numbers plus the

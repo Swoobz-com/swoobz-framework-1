@@ -1112,3 +1112,16 @@ band-CTA nowrap (13px stap <800w), 380-fold trimt marges → overflow 0/0/0, 0 b
 scrollbar)`, webkit 8px + buttons none → glyph weg (fixture-control bewijst dat de scan een knop kán zien). Marquee-gate herbouwd
 (t2300 was mid-dolly: crop raceerde de camera → nu t700 + t1600, identieke getallen = bewijs van de hold). Alle gates groen.
 **SUPERSEDED door Tims ruling (spec E): de band-layout gaat eruit → ronde 13 = herbouw "altijd aangebouwd".**
+
+### BOUWRONDE 13 = GECOMMIT — ALTIJD AANGEBOUWD (spec E), orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37, VIEWED)
+Band-modus voor landscape VERWIJDERD (486+/949−). Schaal = LENGTE `--vend-cab = min(cap, (100dvh−chrome)×.6842, (100vw−128)/
+1.3863)`, geen transform (44px-vloer verbiedt scale<1; canvas zou resamplen). Twee console-tiers op HOOGTE: FULL ≥768
+(chrome 250) · COMPACT <768 (chrome 148 gemeten; stack 397px; BALANCE·PRICE·PACKS (2-rij steppers)·TOTAL/MAX WIN·VEND; identiteit
++ 3 machine-keys + caption + CUTSCENE + legal + ? in een slimme topstrip). `CAB_TIER_CAP` 354.42 = maat van FULL op zijn
+drempel → pair-grootte CONTINU over de switch (alleen inhoud stapt). `ROTATE_MIN_H` 580: telefoon-landscape (852×393, 740×360,
+956×440) = rotate-gate, arithmetisch onvermijdelijk (console-breedte ≈ .356×hoogte; 440px koopt geen 174px plaat) → TIM-CALL (o):
+phone-landscape heeft geen spel. Tabel: console op 9/9 landscape-folds, flush ≤.02, alkoof-off ≤.46px, wandclearance 22-39px.
+Gates: r5-gates ALL PASS (15 folds×3 + help + rotate), r13-measure 0 fails/0 sub-11px, niche ≤.46, portrait 0 diffs/275 boxes
+(differentieel tegen HEAD), parity 0 + monotone 580→1080, no-pop 0.00 (incl. 1366×760), tierdiff 0.00, ease = HEAD, scrim pair
+≤.0094, headed scrollbars 15/15, journey 4/4, a11y FULL 45/45 + COMPACT 30/30, reduced-motion ok. Opening compact t2900 VIEWED:
+console fade-t in op zijn plek. Nit: VEND-label wrapt met hangende "·" op regel 1 (gate-literal, niet aangeraakt).
