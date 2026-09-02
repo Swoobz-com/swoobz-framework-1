@@ -898,3 +898,18 @@ voor alle 3 tiers · openfade-shield: TAP TO SKIP zichtbaar zolang de shield lee
 per pointer-type · 360×740 rail alleen reserveren wat nodig is.
 TIM-CALLS (a-e van eerder) + (f) "x" op de kaart vs samenvatting: aggregate labelen ("RETURNED 0.25 OF 3.00 STAKED") of
 weglaten? (g) CUTSCENE-chip hernoemen ("PACK OPENING · ON") en onder het saldo in gewicht?
+
+### BOUWRONDE 4 = GECOMMIT — hertest-fixes, orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37)
+Gefixt + gemeten (op `vite preview`): landscape plate min-cover (`k=max(1,…)` in computeRoomFrame, feather-bewust —
+alle hoeken + (840,385) = kamer-art; kost: cabinet-fill 360→.687, 852→.573, rest ongewijzigd) · rail 100px, over 0 op 4
+desktop-maten ready+vending · cold-load: stalls waren DECODE van de canvas-murals/pack-cuts (3 machines × 1.4-4.1MB), nu
+module-eval `Image.decode()` van de hele set + opening-klok wacht erop (max 2000ms) achter het zwart → cold worst ~80ms
+(fresh-browser outlier 430ms = Chrome warm-up), hint 606ms, opening 3.2s; hand-over eindigt op translateZ(0) · tier-badge
+zonder middennaam (`EASY · UP TO 100x`), scrollWidth ≤ clientWidth alle tiers 360/393/412 · openfade laat pointer-events
+synchroon los in finish() + hint krijgt donkere pill en blijft zolang de shield leeft (elementFromPoint-bewijs) · landscape
+widow via text-wrap · landscape ◀▶ naast het kabinet (clear 6px, 44×44) + latente `<select>` min-content bug gefixt ·
+help ✕ binnen padding · portrait nameplate krimpt zodat beide schroeven vrij zijn · CLICK/TAP TO SKIP per hover-media.
+Geweigerd met meting: 360×740 rail-reserve (vending-content 93px in 95px box; krimpen heropent B3). Gerouteerd: uitgiftebak
+is canvas-side (VendingMachineCanvas 1142-1167). Warm worst frame ~75ms = React mount, niet de opening.
+NIEUW pre-existing → TIM-CALL (h): desktop keypad verliest kolommen 4+5 op 1366×768 (460px nodig in 370) en 1280×800 (68px
+over) — elke fix ruilt een wet (44px-vloer / 337-canvasvloer / overlap met de controls-kolom).

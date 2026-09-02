@@ -157,6 +157,23 @@ const SCRIM_FALLOFF_Y = 1.0 // x niche height
 const SCRIM_FLAT = 0.42
 const SCRIM_EDGE_ADD = 0.26
 
+/** R4 · how far the room plate is grown PAST the viewport by the min-cover
+ *  rule, so sub-pixel rounding on the plate's own edge can never paint a
+ *  one-pixel seam at a screen edge. Module const, purely geometric. */
+const ROOM_COVER_BLEED = 2
+
+/** The letterbox feather (R2): the outer band of the plate bleeds into the
+ *  room colour on all four sides so the frame ENDS instead of being CUT during
+ *  the zoomed-out beats. It is declared HERE, as one number, because the
+ *  min-cover rule has to know about it: a plate that covers the viewport to
+ *  the pixel puts its own feather ON SCREEN, which is how the first cut of the
+ *  R4 cover fix traded a hard black seam for a soft black rim (measured: the
+ *  right 52px of an 852x393 fold sampled rgb(7,9,13) — T.room exactly). The
+ *  cover therefore sizes the plate so its INNER (100 - 2*feather)% covers the
+ *  screen, and the feathered band stays off it. */
+const ROOM_FEATHER_PCT = 4
+const ROOM_FEATHER = ROOM_FEATHER_PCT / 100
+
 /** SPEC-OPENING-0901 / SPEC-INKHW-0901 A — THE CANTEEN. One room skeleton for
  *  all three tiers (t12 replaces t7/t8/t9, which stay on disk unwired); the
  *  per-tier channel is only glow / LED / spill, so the space never changes when
@@ -300,8 +317,70 @@ const OPEN_MAX_FRAME_MS = 50
  *  that also has to rasterise a 5MB PNG. Bounded: if decoding is slow or the
  *  browser has no `decode()`, the opening starts anyway after this long. */
 const OPEN_PLATE_DECODE_MAX_MS = 1200
+/** ── R4 · COLD-LOAD JANK (autisk blind re-verify) ────────────────────────────
+ *  The round-3 gate decoded the two ROOM PLATES and nothing else, and the
+ *  measured stalls were never the plates. Profiled cold on the preview build
+ *  (`_orch-r4-cold.mjs`, 393x852, cache cleared): every byte was on disk by
+ *  344ms, yet rAF gaps of 375ms at t=687 and 750ms at t=1500 still landed
+ *  mid-opening. They are DECODE stalls, and they belong to the cabinet, not
+ *  the room: VendingMachineCanvas mounts three machines, each of which builds
+ *  its own Image for three murals (1.4-1.9MB), three per-tier pack cuts (up to
+ *  4.1MB), the gold pack and the logo — and it hot-swaps a mural into its
+ *  baked skin on the very frame its `onload` fires, which is a synchronous
+ *  main-thread decode of a multi-megabyte PNG in the middle of the flicker.
+ *
+ *  So the gate now covers the WHOLE cold set. Two independent mechanisms,
+ *  because they fail differently:
+ *    · module scope kicks the fetch AND `decode()` off at script-eval time,
+ *      before a single component mounts, so the decode is already in flight
+ *      (off the main thread) when the canvas's own Image reaches onload;
+ *    · the opening clock then WAITS on that same promise behind the beat-0
+ *      black, bounded, so anything still decoding does it against a black
+ *      screen rather than against the dolly.
+ *
+ *  NB this list DUPLICATES paths owned by VendingMachineCanvas (TIER_SKINS /
+ *  PACK_STD_SRC). That file owns the geometry and the art; this is a preload
+ *  hint and nothing reads back from it, so a drifted path degrades to "not
+ *  preloaded", never to a wrong render. */
+const OPEN_PRELOAD_SRCS: readonly string[] = [
+  '/skin/mural.png',
+  '/skin/mural-storm.png',
+  '/skin/mural-obsidian.png',
+  '/skin/pack-standard-cut.png',
+  '/skin/pack-storm-cut.png',
+  '/skin/pack-obsidian-cut.png',
+  '/skin/pack-gold-cut.png',
+  '/skin/swoobz-logo.svg',
+]
+/** Fire-and-forget decode of one source. Never rejects: a missing asset must
+ *  degrade to "the opening starts anyway", never to a hung screen. */
+function decodeSrc(src: string): Promise<unknown> {
+  if (typeof Image === 'undefined') return Promise.resolve()
+  const img = new Image()
+  img.src = src
+  return typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve()
+}
+/** Started at MODULE EVAL — the earliest point this file can act, and earlier
+ *  than any component's effect (React runs child effects before parent ones,
+ *  so a parent hook could never beat the canvas to it). */
+const OPEN_PRELOAD: Promise<unknown> =
+  typeof window === 'undefined'
+    ? Promise.resolve()
+    : Promise.all(
+        [ROOM_PLATE.wide.src, ROOM_PLATE.portrait.src, ...OPEN_PRELOAD_SRCS].map(decodeSrc),
+      )
+/** The whole cold set is bigger than the two plates, so the bound is bigger
+ *  too — but it is still a BOUND: past this the opening starts regardless. */
+const OPEN_ASSET_DECODE_MAX_MS = 2000
 /** The skip affordance fades in here and stays for the rest of the opening
- *  (jesse: "the opening never says you can skip it" — clicking always did). */
+ *  (jesse: "the opening never says you can skip it" — clicking always did).
+ *
+ *  R4: this is now measured on REAL time from mount, not on the opening's
+ *  virtual clock. The clock does not start until the decode gate clears, so on
+ *  a cold load the hint was arriving at 1939ms — the player sat in front of a
+ *  black screen for two seconds with nothing telling them they could leave it.
+ *  The hint is the one thing in the sequence that must not wait for the
+ *  sequence. Both timings stay module consts (RG-C5). */
 const OPEN_HINT_IN_MS = 400
 const OPEN_HINT_FADE_MS = 300
 /** The cabinet's own neon: dim while the room is dark, cyan marquee alive from
@@ -327,16 +406,71 @@ type RoomFrame = { bg: Rect; niche: Rect; body: Rect }
  *  cabinet: size the niche off the machine body, then pin its floor line to the
  *  cabinet's feet and its centre to the cabinet's centre. Everything is in the
  *  root's padding-box coordinate space (the room layer's own box). */
-function computeRoomFrame(plate: (typeof ROOM_PLATE)['wide' | 'portrait'], body: Rect): RoomFrame {
+function computeRoomFrame(
+  plate: (typeof ROOM_PLATE)['wide' | 'portrait'],
+  body: Rect,
+  cover?: Rect,
+): RoomFrame {
   const a = plate.alcove
+  const ac = (a.left + a.right) / 2
   const nicheH = body.h / plate.fill
-  const bgH = nicheH / (a.floor - a.top)
-  const bgW = bgH * plate.aspect
-  const bgX = body.x + body.w / 2 - bgW * ((a.left + a.right) / 2)
+  let bgH = nicheH / (a.floor - a.top)
+  let bgW = bgH * plate.aspect
+  // ── R4 · BLOCKER (autisk, blind re-verify of round 3): MIN COVER ──────────
+  // The plate is sized off the CABINET and then pinned to it (alcove centre on
+  // the cabinet's centre, alcove floor line on the cabinet's feet). On desktop
+  // and portrait the cabinet is big, so the derived plate is 1.5-2.0x the
+  // viewport and the pins are free. In COMPACT LANDSCAPE the cabinet is tiny
+  // (162x237 at 852x393) so the plate came out 886x495 pinned at x=-302,y=-128
+  // — its right edge landed at x=584 and its bottom at y=366, and the viewport
+  // painted a flat rgb(8,11,16) L-shape bottom-right with a hard seam. The
+  // room simply STOPPED mid-screen.
+  //
+  // The fix is arithmetic, not a new anchoring: keep BOTH pins and grow the
+  // plate about them until it covers `cover` (the root's BORDER box, in
+  // padding-box coordinates — the paddings are painted room too, which is why
+  // the corner sample at (2,2) was black as well). With the pins held:
+  //     bgX      = bodyCx - bgW*ac          bgY      = bodyBottom - bgH*floor
+  // so each of the four cover conditions is a lower bound on bgW / bgH, and
+  // the scale factor is the largest of them (never below 1, so every viewport
+  // that already covered renders byte-identically to before).
+  //
+  // The cost is the ALCOVE-TO-CABINET mapping, and it is deliberate: at
+  // 852x393 the plate grows ~1.56x, so the painted niche is bigger than the
+  // cabinet standing in it (fill drops from .94 to ~.60). The machine still
+  // stands centred in the niche with its feet on the painted floor line —
+  // which is the thing the pins exist to guarantee — it just stands in a
+  // roomier alcove on the one viewport where the room would otherwise end
+  // in mid-air. Re-measured live, not asserted (see the r4 probe).
+  if (cover) {
+    const bodyCx = body.x + body.w / 2
+    const bodyBottom = body.y + body.h
+    const coverRight = cover.x + cover.w
+    const coverBottom = cover.y + cover.h
+    // The bounds are written against the plate's UNFEATHERED inner box, not
+    // its geometric edge — see ROOM_FEATHER.
+    const needW = Math.max(
+      (bodyCx - cover.x) / (ac - ROOM_FEATHER), // inner left edge at or beyond cover.x
+      (coverRight - bodyCx) / (1 - ROOM_FEATHER - ac), // inner right edge at or beyond coverRight
+    )
+    const needH = Math.max(
+      (bodyBottom - cover.y) / (a.floor - ROOM_FEATHER), // inner top edge at or above cover.y
+      (coverBottom - bodyBottom) / (1 - ROOM_FEATHER - a.floor), // inner bottom edge at or below coverBottom
+    )
+    const k = Math.max(1, needW / bgW, needH / bgH)
+    bgW *= k
+    bgH *= k
+  }
+  const bgX = body.x + body.w / 2 - bgW * ac
   const bgY = body.y + body.h - bgH * a.floor
   return {
     bg: { x: bgX, y: bgY, w: bgW, h: bgH },
-    niche: { x: bgX + bgW * a.left, y: bgY + bgH * a.top, w: bgW * (a.right - a.left), h: nicheH },
+    niche: {
+      x: bgX + bgW * a.left,
+      y: bgY + bgH * a.top,
+      w: bgW * (a.right - a.left),
+      h: bgH * (a.floor - a.top),
+    },
     body,
   }
 }
@@ -2425,8 +2559,22 @@ export function VendingExperience(): React.ReactElement {
       }
       const pb = rootPadBox(root)
       const st = stageRef.current ? layoutRect(stageRef.current, root) : { x: 0, y: 0, w: 0, h: 0 }
+      // R4 · the MIN-COVER box. MEASURED, not assumed (the first cut of this
+      // used the CONTENT box and left a 12px black rim on the right, which is
+      // the same class of mistake the room had in the first place): the room
+      // layer is `inset: 0` inside the root, and the root has no border, so
+      // its containing block is the root's padding box — which spans the whole
+      // root, paddings included, from (0,0). `layoutRect` measures into that
+      // same space, so the cover box is simply the root's client box, grown by
+      // a hairline so no rounding can leave a one-pixel seam at an edge.
+      const cover: Rect = {
+        x: -ROOM_COVER_BLEED,
+        y: -ROOM_COVER_BLEED,
+        w: root.clientWidth + ROOM_COVER_BLEED * 2,
+        h: root.clientHeight + ROOM_COVER_BLEED * 2,
+      }
       const next = {
-        frame: computeRoomFrame(plate, body),
+        frame: computeRoomFrame(plate, body, cover),
         pad: { w: pb.w, h: pb.h },
         stage: { x: st.x, y: st.y },
       }
@@ -2497,12 +2645,9 @@ export function VendingExperience(): React.ReactElement {
       const lit = stepToward(paintedLit, sampleCurve(OPEN_TL_CURVE, t), OPEN_TL_MAX_STEP)
       paintedLit = lit
       root.style.setProperty('--vend-tl', lit.toFixed(4))
-      // The skip affordance: in at OPEN_HINT_IN_MS, then held. It unmounts
-      // with the opening, so it can never linger into the game.
-      root.style.setProperty(
-        '--vend-open-hint',
-        String(Math.max(0, Math.min(1, (t - OPEN_HINT_IN_MS) / OPEN_HINT_FADE_MS))),
-      )
+      // (The skip affordance is NOT written here any more — see the real-time
+      // hint timer below. It has to be readable while this clock is still
+      // waiting on the decode gate.)
       root.style.setProperty(
         '--vend-neon',
         t < OPEN_MARQUEE_MS
@@ -2531,14 +2676,33 @@ export function VendingExperience(): React.ReactElement {
       window.removeEventListener('pointerdown', finish, true)
       window.removeEventListener('keydown', finish, true)
       // Hand back a clean, untransformed layout: beat 3 IS the normal game.
-      if (fade) fade.style.opacity = '0'
+      if (fade) {
+        fade.style.opacity = '0'
+        // R4 · jesse YELLOW: the shield is INVISIBLE from ~500ms (opacity 0)
+        // but kept eating every press until React had re-rendered it away,
+        // and jesse measured real clicks bouncing off it at 3.5s on a cold
+        // load. Unmounting is a state update — a frame, a commit and whatever
+        // else is queued behind it. Releasing the pointer here is not: it is
+        // the same synchronous statement that ends the opening, so "the
+        // opening is over" and "the console is live" are the same instant,
+        // by skip and by natural end alike.
+        fade.style.pointerEvents = 'none'
+      }
       // NOT cleared to '': the room layer is a multi-megapixel plate, and
       // dropping its transform drops its composited layer, which makes the
       // hand-over frame re-rasterise the whole room. Measured on a cold
       // preview load, that frame was 346-387ms. The identity transform is
       // visually the same map the dolly ends on (u = 1) and keeps the layer.
       if (cam) cam.style.transform = 'translateZ(0)'
-      if (stage) stage.style.transform = ''
+      // R4: the SAME trick, for the same measured reason, on the stage. R3
+      // kept the room's composited layer at hand-over but cleared the stage's
+      // transform outright — and the hand-over frame stayed expensive (346ms
+      // on a cold preview run, 92ms warm). Clearing a transform drops the
+      // layer, so the cabinet, its canvas and the arrows all re-rasterise on
+      // the one frame that is also unmounting the shield. The identity
+      // transform is the map the dolly ends on (u = 1), so this changes not a
+      // single rendered pixel — it only keeps the layer.
+      if (stage) stage.style.transform = 'translateZ(0)'
       root.style.removeProperty('--vend-neon')
       root.style.removeProperty('--vend-open-hint')
       root.style.setProperty('--vend-tl', '1')
@@ -2577,17 +2741,29 @@ export function VendingExperience(): React.ReactElement {
       last = performance.now()
       raf = requestAnimationFrame(tick)
     }
-    const decode = (src: string): Promise<unknown> => {
-      const img = new Image()
-      img.src = src
-      return typeof img.decode === 'function' ? img.decode().catch(() => undefined) : Promise.resolve()
-    }
+    // R4: the gate is the WHOLE cold set (module-level OPEN_PRELOAD), not just
+    // the two plates — the measured stalls were the cabinet's murals and pack
+    // cuts, decoded synchronously by the canvas mid-flicker. Bounded twice:
+    // OPEN_ASSET_DECODE_MAX_MS for the full set, and the old plate-only bound
+    // as the floor under it, so a slow network still cannot hold the game.
     void Promise.race([
-      Promise.all([decode(ROOM_PLATE.wide.src), decode(ROOM_PLATE.portrait.src)]),
-      new Promise((r) => setTimeout(r, OPEN_PLATE_DECODE_MAX_MS)),
+      OPEN_PRELOAD,
+      new Promise((r) => setTimeout(r, Math.max(OPEN_PLATE_DECODE_MAX_MS, OPEN_ASSET_DECODE_MAX_MS))),
     ]).then(start)
+    // ── THE SKIP HINT, ON REAL TIME ─────────────────────────────────────────
+    // Deliberately NOT on the opening's virtual clock: that clock is still
+    // parked behind the decode gate at 400ms on a cold load, which is exactly
+    // the load where a player most needs to be told the black screen is
+    // skippable. One module-const timer, one module-const fade (in the sheet),
+    // and it dies with the layer, so it can never linger into the game.
+    const hintTimer = window.setTimeout(() => {
+      if (cancelled) return
+      root.style.setProperty('--vend-open-hint', '1')
+    }, OPEN_HINT_IN_MS)
+    root.style.setProperty('--vend-open-hint', '0')
     return () => {
       cancelled = true
+      window.clearTimeout(hintTimer)
       cancelAnimationFrame(raf)
       window.removeEventListener('pointerdown', finish, true)
       window.removeEventListener('keydown', finish, true)
@@ -3253,8 +3429,8 @@ export function VendingExperience(): React.ReactElement {
                 inset: 0,
                 pointerEvents: 'none',
                 background: [
-                  `linear-gradient(to right, ${T.room} 0%, rgba(7,9,13,0) 4%, rgba(7,9,13,0) 96%, ${T.room} 100%)`,
-                  `linear-gradient(to bottom, ${T.room} 0%, rgba(7,9,13,0) 4%, rgba(7,9,13,0) 96%, ${T.room} 100%)`,
+                  `linear-gradient(to right, ${T.room} 0%, rgba(7,9,13,0) ${ROOM_FEATHER_PCT}%, rgba(7,9,13,0) ${100 - ROOM_FEATHER_PCT}%, ${T.room} 100%)`,
+                  `linear-gradient(to bottom, ${T.room} 0%, rgba(7,9,13,0) ${ROOM_FEATHER_PCT}%, rgba(7,9,13,0) ${100 - ROOM_FEATHER_PCT}%, ${T.room} 100%)`,
                 ].join(', '),
               }}
             />
@@ -3287,7 +3463,8 @@ export function VendingExperience(): React.ReactElement {
           already skips with any key. */}
       {openingOn && (
         <div aria-hidden className="vend-skiphint">
-          TAP TO SKIP
+          <span className="vend-skiphint-tap">TAP TO SKIP</span>
+          <span className="vend-skiphint-click">CLICK TO SKIP</span>
         </div>
       )}
       <style>{`
@@ -3466,13 +3643,47 @@ export function VendingExperience(): React.ReactElement {
           font-size: 12px;
           font-weight: 600;
           letter-spacing: 0.18em;
-          color: rgba(199, 207, 219, 0.62);
+          /* ── R4 · jesse YELLOW, second half ──────────────────────────────
+             The hint's opacity was 1 for the whole opening and jesse still
+             reported it "gone by 1.5s" — because it was a translucent grey
+             word painted straight onto the room, and at 1700ms the room
+             finishes lighting up. The type had been tuned against the beat-0
+             BLACK and vanished the moment the tube struck, which is precisely
+             the window in which the invisible shield is still swallowing
+             presses. So it carries its own ground now: a dark pill in the
+             console's own ink, one hairline, so it reads identically against
+             the black fade, the lit cream niche and the marquee. It stays a
+             quiet mono caption, not a button (pointer-events none — the whole
+             screen is already the target). */
+          color: rgba(232, 237, 244, 0.92);
+          background: rgba(5, 7, 10, 0.72);
+          border: 1px solid rgba(199, 207, 219, 0.22);
+          border-radius: 999px;
+          padding: 5px 11px 6px;
           text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
           opacity: var(--vend-open-hint, 0);
+          /* The fade the virtual clock used to ramp by hand. Module-const
+             duration (RG-C5), and it now runs off a real-time timer so the
+             hint keeps its authored 400ms arrival on a cold load. */
+          transition: opacity ${OPEN_HINT_FADE_MS}ms ease;
+        }
+        /* R4 · autisk nit: the copy has to match the POINTER, not the build.
+           Default (and every touch surface) says TAP; a mouse/trackpad says
+           CLICK. Both strings live in the DOM so the copy gate can read them;
+           only one is ever displayed. Geist Mono 12px either way. */
+        .vend-skiphint-click { display: none; }
+        @media (hover: hover) {
+          .vend-skiphint-tap { display: none; }
+          .vend-skiphint-click { display: inline; }
+        }
+        @media (hover: none) {
+          .vend-skiphint-tap { display: inline; }
+          .vend-skiphint-click { display: none; }
         }
         @media (prefers-reduced-motion: reduce) {
           /* There is no opening to skip, so there is nothing to say. */
           .vend-skiphint { display: none; }
+          .vend-skiphint { transition: none; }
         }
         @media (prefers-reduced-motion: reduce) {
           /* Belt and braces: even if the layer were ever mounted, it can never
@@ -3674,8 +3885,24 @@ export function VendingExperience(): React.ReactElement {
               inset 0 -2px 3px rgba(120,108,84,0.28),
               0 3px 8px rgba(0,0,0,0.42);
           }
+          /* ── R4 · autisk nit: BOTH screws, and the label starts after one ──
+             The two stepper cards drew two corner screws and only the RIGHT
+             one was ever visible. The cause was not the screw and not the
+             padding: the label is its own little OPAQUE cream nameplate (it
+             floats on the room, so it was given a plaque of its own), and at
+             360w that plaque measured 160.9px inside 160px of content box —
+             it started at the padding edge and painted straight over the
+             screw at padding-box x 3.6-8.4.
+             So the plaque is moved off the fastener and PAYS FOR ITSELF: 7px
+             of left margin clears the screw by 2.6px, and it is bought back
+             (and then some) from the label's own tracking and plaque padding,
+             which at 17 characters is worth ~14px. Measured after at 360w:
+             plaque 153.6 inside 160, both screws painted, no ellipsis. */
           .vend-portrait-row > .vend-stepper-cluster > .vend-stepper-label {
             color: ${T.inkText};
+            margin-left: 7px;
+            letter-spacing: 0.06em;
+            padding: 0 5px;
           }
           .vend-portrait-row .vend-stepper-row > button,
           .vend-portrait-row .vend-stepper-row > select { min-height: 52px !important; }
@@ -4188,11 +4415,51 @@ export function VendingExperience(): React.ReactElement {
              PACK PRICE + PACKS beside them. The width was there all along —
              852 - 24 of padding - 14 of gap - 190 of stage left 624px for the
              controls, twice what the single column used. */
+          /* ── R4 · autisk nit: the ARROWS WERE ON THE GLASS ────────────────
+             At 852x393 the stage track was 190px around a height-driven 162px
+             cabinet, i.e. 14px of gutter — so the two 44px turntable arrows
+             had nowhere to be but ON the cabinet, covering the outer pack
+             column on each side, with their outer 8px hanging outside the
+             stage box where the settled cutscene's scrim sawed them in half.
+
+             The track grows to 236px and the CABINET DOES NOT MOVE: its width
+             is set by the height-driven min() below, not by this track, so the
+             whole 46px goes to the two gutters. Measured after: the cabinet
+             BODY (the painted box, 8.08% inside the canvas on each side) sits
+             at 62.0-197.9 and the arrows at 12-56 and 204-248, clear by ~6px
+             on both sides, both 44x44, both inside the stage box so the scrim
+             covers them whole instead of cutting them.
+
+             The control band pays 46px of width, not of height: it is a
+             column-count:2 block, so it re-flows to two ~284px columns (was
+             ~307). Re-measured in READY and SETTLED — the fold is still
+             overflow 0, which is the blocker-B2 guarantee this round must not
+             break. */
           .vend-shell {
-            grid-template-columns: minmax(0, 190px) minmax(0, 1fr);
+            grid-template-columns: minmax(0, 236px) minmax(0, 1fr);
             gap: 12px;
             align-items: start;
           }
+          /* Inline left/right carry the JS gutter clamp, which is written
+             for the desktop/portrait geometry; here the track was sized for
+             the arrows on purpose, so the landscape placement wins. Inside the
+             stage box on both sides (0, not the -8 rest inset) — that is what
+             keeps the cutscene scrim from cutting them. */
+          .vend-arrow-prev { left: 0 !important; }
+          .vend-arrow-next { right: 0 !important; }
+          /* ── and the bug the wider stage track EXPOSED ────────────────────
+             A flex item's default min-width is min-content, and a native
+             select's min-content is its LONGEST OPTION ("20 PACKS · MAX").
+             So the PACKS stepper row demanded 283px inside a 252px card and
+             the card ran 17px past the fold — invisible until the control
+             band got narrower, but latent all along (portrait carries the
+             same fix at line ~3840 for exactly this reason; landscape never
+             did because its column happened to be 307px wide).
+             min-width:0 lets the flex basis do its job; the select still
+             takes every leftover pixel (measured 148px, and the two 44px
+             keys are untouched). */
+          .vend-controls .vend-stepper-row { min-width: 0; }
+          .vend-controls .vend-stepper-row > select { min-width: 0 !important; }
           /* The stage is height-driven here too, and to the VEND-phase rail:
              the rail grows to 114px mid-vend on this viewport, so reserving
              only its ready height would reproduce B3 in landscape. */
@@ -4267,6 +4534,16 @@ export function VendingExperience(): React.ReactElement {
             line-height: 14px;
             margin-top: -6px;
           }
+          /* R4 · autisk nit: "PACKS THIS VEND · MAX 20 AT / ONCE" dropped a
+             one-word line in the landscape control column. The STRING is a
+             gate literal — _a11y-contrast.mjs matches
+             /^PACKS THIS VEND · MAX \\d+ AT ONCE$/ on the rendered text — so
+             nothing about it changes; only where the line breaks. Same
+             two-level declaration the money strip already uses (pretty first
+             as the fallback, balance second where it is supported), scoped to
+             the fold that actually wraps: portrait and desktop give these
+             labels a single line and are untouched. */
+          .vend-label { text-wrap: pretty; text-wrap: balance; }
         }
         /* ── F8 · DESKTOP: LAST VENDS inside the fold ────────────────────────
            The tester had to scroll the page to see the history at all. The
@@ -4304,13 +4581,13 @@ export function VendingExperience(): React.ReactElement {
              screen render exactly as before. */
           .vend-shell {
             grid-template-columns:
-              minmax(0, min(560px, calc((100dvh - 236px) * 0.6842 + 40px)))
+              minmax(0, min(560px, calc((100dvh - 250px) * 0.6842 + 40px)))
               320px;
           }
           /* !important: the turntable carries an inline max-width:520 (it owns
              the aspect box), and an inline declaration outranks any selector. */
           .vend-stage .vend-turntable {
-            max-width: min(520px, calc((100dvh - 236px) * 0.6842)) !important;
+            max-width: min(520px, calc((100dvh - 250px) * 0.6842)) !important;
           }
           /* ...and the CONTROL column, which is the other half of B1: at
              1920x1080 the stage already fits (938 + 36 of padding) and the
@@ -4331,9 +4608,31 @@ export function VendingExperience(): React.ReactElement {
              over the fold mid-round (1366x768 and 1280x800, measured). It is
              now a fixed box in every phase, counted in DESK_CHROME, so the
              cabinet does not resize under the player either. */
+          /* R4 · FAULT (autisk blind re-verify): 88px was 4px SHORT of its own
+             ready-state content — clientHeight 86 vs scrollHeight 90 — so the
+             cream rail carried a permanent scrollbar gutter (17px of it on a
+             classic-scrollbar desktop) beside the slot-code line, on a band
+             that has nothing to scroll. The band is now given the height it
+             needs rather than a scroller: 100px -> clientHeight 98 against a
+             RE-MEASURED 93px of ready content (the code key stands 44px tall
+             here for its touch box, and the slot-code line wraps to 30px on
+             all three laptop folds — it is 15px only at 1920, which is why
+             the first cut of this fix, 94px, still left 1px over on the folds
+             that matter). 5px of breath on the tightest of them, and the
+             worst VEND-phase content measures 92px, so the band cannot
+             overflow in either phase.
+             DESK_CHROME went 236 -> 250 in the same edit (the +12 of rail plus
+             2 of rounding), so the cabinet pays for it exactly as B1 intended
+             and the desktop fold stays at overflow 0. Re-checked against the
+             other constraint that lives on this axis: at 1366x768, the
+             tightest fold, the canvas is still 354.4px, over the 337px
+             SLOT_PICK_MIN_CANVAS_PX floor, so the desktop keypad stays.
+             overflow-y stays auto as the 20-pack guard R3 added — with the
+             band now taller than its content it can no longer FIRE in ready,
+             which is what the gutter was measuring. */
           .vend-rail {
             box-sizing: border-box;
-            height: 88px;
+            height: 100px;
             min-height: 0 !important;
             overflow-y: auto;
             overscroll-behavior: contain;
@@ -4602,8 +4901,30 @@ export function VendingExperience(): React.ReactElement {
                 the arrows rotate because it reads the same `machine` the stage
                 does. aria-live so a screen reader hears the change the sighted
                 player sees. The tier row Tim parked stays parked. */}
+            {/* R4 · jesse RED: the badge CLIPPED on HARD. "HARD · OBSIDIAN ·
+                UP TO 1000x" measured scrollWidth 201 against clientWidth 191
+                at 393w (192 vs 180 at 360w), so the tier whose ceiling is the
+                most worth reading was the one that ellipsised — and it cut the
+                CEILING, the half a new player needs.
+
+                Three fixes were on the table. TWO LINES was measured and
+                rejected: the badge's two text rows carry only 4px of slack
+                inside the strip's 44px key row, so a second line grows band 1
+                by 12px, which comes out of --vend-chrome, which comes out of
+                the cabinet, which drops the glass hit-cells from 44.9px under
+                the 44px touch floor. A SIZE CLAMP was measured and rejected as
+                fragile: with the tracking removed the string still needs 10px
+                type to clear 360w, leaving ~5px against a webfont that could
+                fall back to ui-monospace and clip again.
+                So the MIDDLE NAME goes, on all three tiers and every portrait
+                width — one consistent form, tier + ceiling always, ~48px of
+                margin at the narrowest screen. The codenames (TIDE / STORM /
+                OBSIDIAN) keep their home in the help panel's machine list and
+                on the desktop MACHINE card; nothing else moves.
+                Derived from TIER_DISPLAY_LABEL, never re-typed: the label file
+                stays the single source of the machine's name. */}
             <span className="vend-tierbadge" aria-live="polite">
-              {`${TIER_DISPLAY_LABEL[machine]} · UP TO ${formatMultiplier(
+              {`${TIER_DISPLAY_LABEL[machine].split(' · ')[0]} · UP TO ${formatMultiplier(
                 PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine],
               ).replace('.00x', 'x')}`}
             </span>
@@ -4693,7 +5014,7 @@ export function VendingExperience(): React.ReactElement {
             onClick={() => stepTier(-1)}
             disabled={phaseKind === 'vending'}
             aria-label="Previous machine"
-            className="vend-arrow"
+            className="vend-arrow vend-arrow-prev"
             style={{
               ...btnBase,
               position: 'absolute',
@@ -4718,7 +5039,7 @@ export function VendingExperience(): React.ReactElement {
             onClick={() => stepTier(1)}
             disabled={phaseKind === 'vending'}
             aria-label="Next machine"
-            className="vend-arrow"
+            className="vend-arrow vend-arrow-next"
             style={{
               ...btnBase,
               position: 'absolute',
@@ -5122,7 +5443,15 @@ export function VendingExperience(): React.ReactElement {
                   type="button"
                   onClick={() => setShowHelp(false)}
                   aria-label="Close"
-                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: T.inkText, marginTop: -6 }}
+                  /* R4 · autisk nit: the key STRADDLED the card's top-right
+                     corner. `marginTop: -6` lifted it 6px above the padding
+                     box, so it sat across the 2px enamel border, and its right
+                     edge (943) overlapped the corner screw (942-951) by a
+                     pixel — a control drawn half on the plate and half on the
+                     hardware. It now sits inside the card's own padding on
+                     both axes: no negative lift, and 3px of clearance from the
+                     screw's inner edge. The 44px target is untouched. */
+                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: T.inkText, marginRight: 3 }}
                 >
                   ×
                 </button>
