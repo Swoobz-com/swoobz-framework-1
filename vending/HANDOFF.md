@@ -963,3 +963,26 @@ A B C D | 1 2 3; glas + toetsenbord houden alle 20) — Tim-call (h) blijft (40p
 de naad (flank 161→138) zodat het "erachter" leest — Tim-call (k). (7) `_a11y-contrast.mjs` herkalibreerd naar Range-rect:
 45/45 pass, 33/36 rijen identiek aan r5-probe. Gates: 18/18 + portrait 9/9 + no-pop 0 + TL .024 + tierdiff 0 + census 0.
 Residu: 852×393 rail 114px leeg in ready (in de Tim-call-zone i).
+
+### QA NA RONDE 5+6 (blind)
+- **swoobz-brand-cohesion-qa: ATTESTED** (0 critical/high). Census 1741 nodes 100% Geist, 0 em-dash, 0 slop; product-reactive
+  9/10 + 1 n.v.t.; skeleton-rects byte-identiek over tiers; geldwells identiek; topstrip-finding van eerder GESLOTEN (pixels
+  234/175/38 per tier); settled-bon tier-invariant (Glass Box) = correct. MEDIUM: op OBSIDIAN krimpt de toon-scheiding
+  console-vs-bon van ~200 naar ~47 → koelere navy op de bon of sterkere naad (polish; hangt samen met Tim-call b).
+- **autisk r5+r6: geometrie CLOSED beter dan spec (flush ≤.02px, centring ≤.46px, tierdiff 0.00, alle 5 r4-residuen dicht met
+  marge, opening no-pop). Maar: BLOCKER 1 — de 700ms skin-ease bestaat niet in de paint: `background-image: linear-gradient(var())`
+  interpoleert niet → console-emaille snapt in 1 frame (stap 60/255) terwijl de kast nog 600ms draait = STORM-console op een
+  TIDE-kast; alleen `color` eased. Fix: `@property` kleur-registratie óf twee gestapelde gradient-lagen cross-faden op opacity,
+  gate op PIXEL-stap ≤8/255 en spanne 650-750ms. BLOCKER 2 — reveal-scrim dimt de KAST-kolom (.56) maar niet de console (1.00),
+  harde 3px stap over de hele hoogte (x=356/841) — zelfde kolom-verankeringsfout als de schaduw in r6 → scrim op de PAIR +
+  featheren of hele kamer uniform dimmen; gate: console-vs-kast ratio binnen .05, geen kolomstap >.05. FOUTEN: (3) tier-caption
+  `display:none` op ≤768 hoog én 1280×800 (identiteit + 1-in-N verdwijnt; twee verschillende drempels) → altijd tonen, korte
+  vorm; (4) naad kast/console = venster op de rechter ghost (chroma tot 40, tray-blok zichtbaar) → opaque chassis-slab
+  achter de pair (sluit Tim-call k); (5) LED-lampjes: op STORM inverteert de polariteit (lit = lichter/hol dan unlit), drie
+  hues (mint/periwinkle/amber) terwijl option-2 alle lampjes AMBER tekent → één amber + donkere bezel + glow; (6) landscape
+  labels over de hoekschroef ("P" doorsneden) → inset ≥ schroef; (7) 1366/1280 keypad toont 3 van 5 kolommen met 55px gat
+  (Tim-call h: ~36px key, of digitrij weg <1440). Nits: 1366 select 3.23px clearance; 9.5px type (SWOOBZ ORIGINALS + legal)
+  op desktop; help ✕ tegen amber rail; portrait 6px CTA-sprong in één frame onder de duim bij VEND (easen). Verdict: desktop
+  1440/1920 conditional · 1366/1280 FAIL · reveal FAIL · vending/opening/portrait/help PASS · landscape conditional.
+
+### BUNDEL → BOUWRONDE 7 (codotty): autisk-blockers 1+2, fouten 3-6, nits; (7) = Tim-call h
