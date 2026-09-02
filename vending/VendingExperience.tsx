@@ -235,6 +235,16 @@ const OPEN_DOLLY_MS = 1200
 const OPEN_TOTAL_MS = OPEN_LIGHT_END_MS + OPEN_DOLLY_MS
 /** The dashboard + money strip fade in over the LAST slice of the dolly. */
 const OPEN_UI_FADE_MS = 400
+/** R15 · F5. How long the stage takes to give its hero offset back, inside the
+ *  OPEN_UI_FADE_MS window the console's wipe runs in. It is deliberately SHORT
+ *  of the wipe: the opening's clock advances by at most OPEN_MAX_FRAME_MS per
+ *  frame, so a slide that finished exactly with the wipe could have its last
+ *  step painted on the same frame that hands over to the rest layout — and the
+ *  no-pop gate would (correctly) read that step as a hand-over delta. The tail
+ *  is longer than one clamped frame, so at least one opening frame is painted
+ *  with the pair already home and the hand-over is a true zero. It also reads
+ *  better: the machine settles, THEN the console finishes arriving. */
+const OPEN_SLIDE_MS = 340
 /** R14 · B3. How far OUTSIDE its border box the console's opening wipe is cut,
  *  so the clip never touches the plate's own bevel shadow and the hand-over
  *  frame (where the clip-path stops existing) renders zero changed pixels. */
@@ -574,15 +584,51 @@ function bezierEase(p: readonly number[], x: number): number {
  *  element under a transform — the inverse of learning 13: never read a
  *  transformed getBoundingClientRect and call it layout. */
 function layoutRect(el: HTMLElement, root: HTMLElement): Rect {
-  let x = 0
-  let y = 0
-  let node: HTMLElement | null = el
-  while (node && node !== root) {
-    x += node.offsetLeft
-    y += node.offsetTop
-    node = node.offsetParent as HTMLElement | null
+  /* ── R15 · C2 · THE SUB-PIXEL SOURCE, AND WHY IT WAS EXACTLY 1.01px ────────
+     The r14 residual — the pair 1.01px off the painted alcove centre at
+     1366x760 and 1280x720, and only there — was measured to this function.
+     `offsetLeft` and `offsetWidth` are INTEGERS: the spec rounds them. On the
+     two failing folds `--vend-cab` is CAB_TIER_CAP, i.e. 354.406px, so the
+     turntable reported 354 (0.406 lost) at an offsetLeft that had rounded the
+     other way. The room plate is pinned on
+         anchorCx = body.x + body.w * PAIR_ANCHOR_FRAC
+     and that is the ONLY consumer of this rect that is sub-pixel-sensitive, so
+     the lost fraction landed straight on the alcove centre: 0.406 * 0.774 of a
+     width error plus up to half a pixel of position error = the 1.01px the
+     niche gate reported. Every fold whose cabinet width happens to be integral
+     (1280x800, 940x800) read 0.00 — which is why it looked like a two-fold
+     bug rather than a rounding law.
+     `getBoundingClientRect` is sub-pixel but it is the PAINTED box, and the
+     opening camera puts a transform on `.vend-stage` — reading it mid-dolly
+     would place the room off the transformed cabinet (learning 13, the exact
+     trap `offsetLeft` was chosen to avoid). So the painted rect is taken and
+     every transformed ancestor between `el` and `root` is DIVIDED OUT. The
+     camera is a pure translate+scale with `transform-origin: 0 0`, so for such
+     an ancestor `nb.left = layoutLeft + m.e` and a descendant maps back as
+     `p_layout = (nb.left - m.e) + (p_painted - nb.left) / m.a`. At the identity
+     transform every term cancels and this returns the plain layout rect.
+     The loop starts at `el` itself, so an element carrying its own transform is
+     handled by the same arithmetic. */
+  const rootR = root.getBoundingClientRect()
+  const r = el.getBoundingClientRect()
+  let x = r.left
+  let y = r.top
+  let w = r.width
+  let h = r.height
+  for (let node: HTMLElement | null = el; node && node !== root; node = node.parentElement) {
+    const t = getComputedStyle(node).transform
+    if (!t || t === 'none') continue
+    const m = new DOMMatrixReadOnly(t)
+    if (!m.a || !m.d) continue
+    const nb = node.getBoundingClientRect()
+    x = nb.left - m.e + (x - nb.left) / m.a
+    y = nb.top - m.f + (y - nb.top) / m.d
+    w /= m.a
+    h /= m.d
   }
-  return { x, y, w: el.offsetWidth, h: el.offsetHeight }
+  // `offsetLeft` is measured from the offset parent's PADDING edge and the root
+  // has no border, so the root's border-box origin is that same point.
+  return { x: x - rootR.left, y: y - rootR.top, w, h }
 }
 
 /** The root's padding box in viewport coordinates (the root is never
@@ -610,9 +656,18 @@ function cameraAt(frame: RoomFrame, pad: { w: number; h: number }, u: number): {
   return { s, tx: t0x * (1 - u), ty: t0y * (1 - u) }
 }
 
-/** The camera as a transform for one element, given its LAYOUT origin. */
-function cameraTransform(cam: { s: number; tx: number; ty: number }, ox: number, oy: number): string {
-  const dx = (cam.s - 1) * ox + cam.tx
+/** The camera as a transform for one element, given its LAYOUT origin.
+ *  `slide` is an extra LAYOUT-space displacement of that element only (R15 ·
+ *  F5, the opening's hero offset): it is multiplied by the camera scale so it
+ *  is the same distance in the room whatever the dolly is doing, and it is 0
+ *  for the room plate, which must not move. */
+function cameraTransform(
+  cam: { s: number; tx: number; ty: number },
+  ox: number,
+  oy: number,
+  slide = 0,
+): string {
+  const dx = (cam.s - 1) * ox + cam.tx + cam.s * slide
   const dy = (cam.s - 1) * oy + cam.ty
   return `translate(${dx.toFixed(2)}px, ${dy.toFixed(2)}px) scale(${cam.s.toFixed(4)})`
 }
@@ -1069,6 +1124,19 @@ const CONSOLE_LEFT = CONSOLE_GEOM.bodyRight + CONSOLE_SEAM
  *  so the pair clears the painted alcove walls by ~0.073 of a cabinet width on
  *  each side (about 32px at 1440x900, 26px at 1366x768). Measured after. */
 const PAIR_ANCHOR_FRAC = (1 + (CONSOLE_SEAM + CONSOLE_GEOM.w) / MACHINE_BODY.width) / 2
+/** How far RIGHT of the cabinet canvas' own centre the PAIR's centre sits,
+ *  x --vend-cab. It is half the reserved console (seam + plate), and it is the
+ *  one number three separate things in this file are the same distance about:
+ *    · the stage's `margin-right` shifts the cabinet column LEFT by it, which
+ *      is what centres the pair rather than the cabinet (r5);
+ *    · everything mounted UNDER the stage — the status band and the code panel
+ *      — has to be pushed back RIGHT by it, or it is centred on the cabinet
+ *      while the object on screen is the pair (R15 · F4);
+ *    · the opening's hero framing offsets the stage by it while the console is
+ *      still invisible, so the CABINET is what stands in the painted alcove
+ *      until the console wipes in (R15 · F5).
+ *  Written once, read by all three, so they cannot drift. */
+const PAIR_MID_SHIFT = (CONSOLE_SEAM + CONSOLE_GEOM.w) / 2
 /** The console layout goes two-row on its steppers below this inner width:
  *  44 + 44 of key, 10 of gaps and a 60px LED value is the narrowest a single
  *  row can be and still show "20 PACKS". Measured, not guessed. */
@@ -1170,6 +1238,15 @@ const PAIR_W_RATIO = CONSOLE_LEFT + CONSOLE_GEOM.w - MACHINE_BODY.left
  *  TOTAL/MAX WIN · VEND with the help key beside it · the reserved disclosure
  *  line). Both re-measured live by `_orch-r13-measure.mjs`; the height one
  *  binds, and it is the number the rotate gate is derived from. */
+/** R15 · N2. The gap between the last digit of a money readout and the coin
+ *  slot bolted beside it, in CSS px. A margin on a flex item, so it is the
+ *  distance that is guaranteed rather than the padding that used to be
+ *  reserved for it (autisk measured 2.67px of it left at 1024x600). */
+const COIN_AIR_PX = 8
+/** R15 · N1. The receipt chip grid's gap. Module-const (RG-C5) and shared by
+ *  the row's own `gap` and the column arithmetic that balances it, so the two
+ *  can never disagree about how wide a column is. */
+const SETTLED_CHIP_GAP_PX = 8
 const CONSOLE_PLATE_CHROME_PX = 24
 const CONSOLE_MIN_INNER_W = ARROW_BTN_PX * 2 + 6
 const COMPACT_STACK_PX = 397
@@ -2762,6 +2839,58 @@ function SettledPanel({
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  /* ── R15 · N1 · THE CHIP GRID IS BALANCED, NEVER 2 + 1 ────────────────────
+     The receipt's chips were loose children of a wrapping, centred row, so the
+     last row held whatever was left over: at 1024x600 the row is 226px of
+     inner width and a chip is 78px, which is two columns — and a three-pack
+     round rendered 2 + 1, a lone chip centred under a full row (autisk's nit).
+     Balancing needs the COLUMN COUNT, which is a measurement, so it is
+     measured: the row's own inner width and the widest chip actually rendered
+     (never a guessed 78, which a font fallback or a five-figure payout would
+     make wrong). A row that cannot hold two columns is left alone — one chip
+     per line is a column, not an orphan.
+     What closes the defect is the PAD: when the last row would hold exactly
+     one chip, invisible chips of the same box are appended until the grid is
+     rectangular (3 -> 2+2, 7 -> 3+3+3). They are aria-hidden and carry no
+     text, so nothing reaches the census, the slop gate or a screen reader. */
+  const chipRowRef = useRef<HTMLDivElement | null>(null)
+  const [chipGrid, setChipGrid] = useState({ cols: 0, w: 0 })
+  const chipCount = outcome.packs.length
+  useEffect(() => {
+    const el = chipRowRef.current
+    if (!el) return
+    const read = (): void => {
+      const cs = getComputedStyle(el)
+      const inner =
+        el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+      let widest = 0
+      // REAL chips only: the pads take their width FROM this number, so
+      // measuring them too would be a loop measuring its own output.
+      // offsetWidth, NOT getBoundingClientRect: a chip mounts under
+      // `vendChipPop`, whose first keyframe is `scale(0.85)`, and this effect
+      // runs on exactly that frame. The painted rect read 66.3px instead of 78,
+      // which bought a phantom third column and silently disabled the balancer
+      // (learning 13, the transform-scale trap, caught by the gate rather than
+      // by the code). A transform does not move the layout box and does not
+      // notify the observer, so the layout box is the only honest number here.
+      for (const kid of Array.from(el.querySelectorAll('.vend-chip'))) {
+        widest = Math.max(widest, (kid as HTMLElement).offsetWidth)
+      }
+      if (inner <= 0 || widest <= 0) return
+      setChipGrid({
+        cols: Math.max(1, Math.floor((inner + SETTLED_CHIP_GAP_PX) / (widest + SETTLED_CHIP_GAP_PX))),
+        w: widest,
+      })
+    }
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [chipCount])
+  const chipPad =
+    chipGrid.cols > 1 && chipCount > chipGrid.cols && chipCount % chipGrid.cols === 1
+      ? chipGrid.cols - 1
+      : 0
   // A NET WIN is payout >= stake — never "payout > 0" (RG-C2: a partial return
   // is a loss and must not wear win styling).
   const netWin = outcome.totalPayoutLamports >= outcome.totalWagerLamports
@@ -3014,16 +3143,26 @@ function SettledPanel({
           </span>
         </div>
         <div
+          ref={chipRowRef}
+          className="vend-chiprow"
           style={{
             display: 'flex',
             flexWrap: 'wrap',
-            gap: 8,
+            gap: SETTLED_CHIP_GAP_PX,
             justifyContent: 'center',
             margin: '14px 0',
           }}
         >
           {outcome.packs.map((p) => (
             <PackChip key={p.packIndex} pack={p} />
+          ))}
+          {Array.from({ length: chipPad }, (_, i) => (
+            <span
+              key={`pad${i}`}
+              aria-hidden
+              className="vend-chip-pad"
+              style={{ width: chipGrid.w }}
+            />
           ))}
         </div>
         <details ref={verifyRef} style={{ marginTop: 12 }}>
@@ -3371,6 +3510,12 @@ export function VendingExperience(): React.ReactElement {
     frame: RoomFrame
     pad: { w: number; h: number }
     stage: { x: number; y: number }
+    /** R15 · F5. The opening's hero offset, in LAYOUT px: how far right the
+     *  stage has to be pushed for the CABINET (not the pair) to stand centred
+     *  in the painted alcove. It is exactly `anchorCx - cabinetCx`, i.e. the
+     *  half of the pair the invisible console is reserving, and it is 0 in
+     *  portrait for free because there the alcove is anchored on the cabinet. */
+    hero: number
   } | null>(null)
   const roomGeomRef = useRef(roomGeom)
   roomGeomRef.current = roomGeom
@@ -3411,6 +3556,7 @@ export function VendingExperience(): React.ReactElement {
         frame: computeRoomFrame(plate, body, cover, anchorCx),
         pad: { w: pb.w, h: pb.h },
         stage: { x: st.x, y: st.y },
+        hero: anchorCx - (body.x + body.w / 2),
       }
       const prev = roomGeomRef.current
       const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.5
@@ -3493,15 +3639,36 @@ export function VendingExperience(): React.ReactElement {
         t <= OPEN_LIGHT_END_MS
           ? 0
           : bezierEase(OPEN_DOLLY_EASE, Math.min(1, (t - OPEN_LIGHT_END_MS) / OPEN_DOLLY_MS))
+      // Last slice of the dolly: the console and the money strip arrive.
+      const uiT = t - (OPEN_TOTAL_MS - OPEN_UI_FADE_MS)
+      const ui = Math.max(0, Math.min(1, uiT / OPEN_UI_FADE_MS))
+      root.style.setProperty('--vend-open-ui', String(ui))
       const g = roomGeomRef.current
       if (g) {
         const c2 = cameraAt(g.frame, g.pad, u)
         if (cam) cam.style.transform = cameraTransform(c2, 0, 0)
-        if (stage) stage.style.transform = cameraTransform(c2, g.stage.x, g.stage.y)
+        // ── R15 · F5 · THE HERO FRAME IS THE CABINET, THE REST FRAME IS THE
+        //    PAIR, AND THE STAGE MOVES BETWEEN THEM ──────────────────────────
+        // The painted alcove is centred on the PAIR (PAIR_ANCHOR_FRAC), and it
+        // is IN THE PLATE — there is no camera pan that can re-centre it,
+        // because panning moves the alcove with the machine. So through the
+        // whole establishing shot the cabinet stood `hero` px left of the
+        // niche it is supposed to be standing in (measured 121.8px at
+        // 1440x900, 142.4px at 1920x1080), with the reserved-but-invisible
+        // console holding the other half of the frame.
+        // The stage — cabinet AND its reserved console, one box — is offset by
+        // exactly that half-width for as long as the console is not painted,
+        // and gives it back on the console's OWN wipe: the same clock, the
+        // same (linear, module-const) ramp that reveals the plate, so at every
+        // frame the pair is as centred as the console is visible. It lands
+        // OPEN_SLIDE_MS into that 400ms window rather than at the end of it,
+        // which is what keeps the no-pop hand-over at a true 0.00 — see the
+        // const for the frame-clamp arithmetic behind that 60ms.
+        // Reduced motion never runs this loop at all: it lands on the rest
+        // layout, where the slide does not exist.
+        const slide = 1 - Math.max(0, Math.min(1, uiT / OPEN_SLIDE_MS))
+        if (stage) stage.style.transform = cameraTransform(c2, g.stage.x, g.stage.y, g.hero * slide)
       }
-      // Last slice of the dolly: the console and the money strip arrive.
-      const uiT = t - (OPEN_TOTAL_MS - OPEN_UI_FADE_MS)
-      root.style.setProperty('--vend-open-ui', String(Math.max(0, Math.min(1, uiT / OPEN_UI_FADE_MS))))
     }
     const finish = (): void => {
       if (done) return
@@ -3906,9 +4073,36 @@ export function VendingExperience(): React.ReactElement {
           candidates are DESIGN calls, not build calls — a wider caption plate,
           a shorter wording, or a caption that is one line at every fold.
           Escalated with the measurements rather than forced. */}
-      {`${TIER_DISPLAY_LABEL[machine]} · 1 IN ${GOLD_ONE_IN_BY_TIER[machine]}`}
-      <span className="vend-cap-long">{' VENDS GOLD'}</span>
-      {` · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
+      {/* ── R15 · C1 · THE CAPTION IS TWO AUTHORED LINES ────────────────────
+          The orchestrator's call closes the r14 escalation: ` VENDS GOLD` is
+          hidden on EVERY fold, not only under 820px, so the caption is the
+          same four facts everywhere. That alone does NOT make it one line, and
+          the arithmetic says nothing can: at 12px Geist Mono the longest form
+          ("HARD · OBSIDIAN · 1 IN 40 · UP TO 1000x") measures 280.8px against a
+          console plate of 164px at 1366x768, 176 at 1280x800, 207 at 1440x900
+          and 246 at 1920x1080. One line would need 7.0-8.4px type on three of
+          the four folds, i.e. below the 11px floor this machine holds
+          everywhere else. Reported, not forced.
+          What IS achievable — and what the three gates actually ask for — is a
+          caption that BREAKS THE SAME WAY on every machine and never on a
+          separator. So the break is authored, exactly as F2 did it on the legal
+          line and the CTA: two halves, each `display:block` and nowrap, with
+          the joining separator in textContent and out of the paint.
+          Why blocks rather than the nowrap SPANS r14 measured and rejected: a
+          block-level half is the full width of the caption box, so its rect is
+          identical on all three machines (the r14 rejection was an INLINE span
+          whose x moved with the per-machine prefix in front of it), and a
+          forced one-line-each half makes the line COUNT two for every machine
+          (the other half of that rejection, where OBSIDIAN took three lines and
+          TIDE two). The widest half is 151.2px against the narrowest 164px
+          plate, measured on all three machines at every FULL fold. */}
+      <span className="vend-cap-line">{TIER_DISPLAY_LABEL[machine]}</span>
+      <span className="vend-sep-vh">{' · '}</span>
+      <span className="vend-cap-line">
+        {`1 IN ${GOLD_ONE_IN_BY_TIER[machine]}`}
+        <span className="vend-cap-long">{' VENDS GOLD'}</span>
+        {` · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
+      </span>
     </>
   )
   const cutsceneToggle = (
@@ -4808,15 +5002,31 @@ export function VendingExperience(): React.ReactElement {
            a character in it: it gets its own gap and sits outside the well's
            dark face, so at 15px the pair reads "digits, then a slot" instead
            of "digits, then a broken glyph" (caught on the first render). */
-        .vend-ledwell.has-coin { padding-right: 26px; }
+        /* ── R15 · N2 · THE AIR AROUND THE COIN SLOT IS STRUCTURAL NOW ──────
+           The slot used to be absolutely positioned against the well's right
+           edge with 26px of padding reserved for it, and that reservation is
+           only a promise: the readout is white-space:nowrap inside a
+           a flex: 1 1 auto; min-width: 0 well, so a balance too wide for the
+           plate simply overflowed INTO the reserved strip. Measured at
+           1024x600, "1000.00" ran 5.8px past its content box and left 2.67px
+           between the last digit and the slot — under the 4px floor, and a
+           bigger balance would have painted digits underneath the hardware.
+           In FLOW the gap is a fact instead of a reservation: the slot is a
+           flex item with a fixed margin, so the distance from the last digit is
+           COIN_AIR_PX whatever the number is. Giving the 26px reservation back
+           to the readout also buys the digits 18px, which is what turns the
+           tightest fold from 5.8px of overflow into 12.2px of slack.
+           The well's padding is now the plate's standard 8px on both sides, so
+           BALANCE is spaced like TOTAL and MAX WIN (autisk's second half of the
+           nit) instead of carrying a 26px hole nothing else has. */
+        .vend-ledwell.has-coin { padding-right: 8px; }
         /* The BALANCE well's coin slot (the detail from the option-2 board):
            a milled cream plate with a dark mouth, seated in the well's right
            edge. Purely a material tell; it is not a control. */
         .vend-coinslot {
-          position: absolute;
-          right: 3px;
-          top: 50%;
-          transform: translateY(-50%);
+          position: relative;
+          flex: 0 0 15px;
+          margin-left: ${COIN_AIR_PX}px;
           width: 15px;
           height: 17px;
           border-radius: 3px;
@@ -4983,6 +5193,11 @@ export function VendingExperience(): React.ReactElement {
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
         .vend-chip { opacity: 0; animation: vendChipPop 320ms cubic-bezier(0.22, 1.2, 0.36, 1) forwards; }
+        /* R15 · N1. The balancing cell: a chip-shaped hole, never painted and
+           never in the accessibility tree. flex-basis is the measured chip
+           width (inline), and it may not grow or shrink or the row it balances
+           would stop being rectangular. */
+        .vend-chip-pad { flex: 0 0 auto; height: 0; visibility: hidden; }
         @media (prefers-reduced-motion: reduce) {
           .vend-chip { animation: none; opacity: 1; }
         }
@@ -5019,6 +5234,29 @@ export function VendingExperience(): React.ReactElement {
              a right margin shifts left by half of it, which lands the pair's
              centre on the viewport centre. */
           margin-right: calc(var(--vend-cab) * ${(CONSOLE_SEAM + CONSOLE_GEOM.w).toFixed(5)});
+        }
+        /* ── R15 · F4 · WHAT IS MOUNTED UNDER THE STAGE IS MOUNTED UNDER THE
+           PAIR ────────────────────────────────────────────────────────────
+           The margin-right above is what centres the PAIR: it shifts the
+           cabinet COLUMN left by half the reserved console. Everything that
+           sits in that column's normal flow inherited the shift — the status
+           band with the ENTER CODE readout in it, and the SLOT CODE panel with
+           the keypad — so both were centred on the cabinet while the object on
+           screen is the pair: measured 121.82px off at 1440x900 and 142.43px at
+           1920x1080, which is exactly --vend-cab x PAIR_MID_SHIFT and is the
+           number autisk reported as 122/142.
+           position:relative + left moves the PAINT and not the layout, so
+           the stage box, the canvas width the slot-pick floor is measured
+           against and the panel's own inner width are all untouched — this
+           cannot cost the keypad a column or the cabinet a pixel. Both surfaces
+           take the same declaration from the same const, so the band and the
+           panel can never disagree about which object they belong to.
+           The band stays inside the pair's painted span on every fold: its
+           right edge lands at cab*1.2739 + 20 against a pair edge of
+           cab*1.4671, i.e. clear for any cabinet above 104px. */
+        .vend-attached .vend-rail,
+        .vend-attached .vend-codepanel {
+          left: calc(var(--vend-cab) * ${PAIR_MID_SHIFT.toFixed(6)});
         }
         /* ── R8 · N2: THE REVEAL OVERLAYS BELONG TO THE PAIR ────────────────
            The FOURTH column-anchoring fault, and the last one: the settled
@@ -5244,6 +5482,14 @@ export function VendingExperience(): React.ReactElement {
           color: var(--sk-ink);
         }
         .vend-console-balrow .vend-ledwell { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+        /* R15 · N2. The console's BALANCE well is the one that is WIDER than
+           its digits, so with the slot in flow it would float in the middle of
+           the readout instead of being seated in the plate's edge, which is
+           where the board draws it. space-between puts the digits at the left
+           and the hardware at the right — and when a long balance closes that
+           gap, the slot's own margin is what is left, so the 8px of air is a
+           floor rather than a coincidence. */
+        .vend-console-balrow .vend-ledwell.has-coin { justify-content: space-between; }
         /* The three machine keys with the board's lamps ABOVE them, not inside:
            on a console this narrow a 7px dot plus a word does not fit one 52px
            cap, and the board draws the lamp on the plate anyway. Lit on the
@@ -5906,8 +6152,17 @@ export function VendingExperience(): React.ReactElement {
            padding are exactly the 17-15 of leading the span was already
            carrying. */
         .vend-topstrip-balval { font-size: 15px; line-height: 15px; padding: 0 7px; border-radius: 5px; }
-        .vend-topstrip-balval.has-coin { padding-right: 20px; }
-        .vend-topstrip-balval .vend-coinslot { right: 2px; width: 12px; height: 14px; }
+        /* R15 · N2, the strip's smaller slot: the same flow rule, one size
+           down (the strip's row is 44px), and — this is the constraint that
+           fixes the numbers — the flow chain has to add up to the 20px the
+           absolute version RESERVED, or portrait moves. 6 + 12 + 2 = 20, so
+           every box in the portrait tree keeps the rect it had on HEAD
+           (proved differentially by _orch-r13-portrait) while the air becomes
+           a margin instead of a promise. */
+        .vend-topstrip-balval.has-coin { padding-right: 2px; }
+        .vend-topstrip-balval .vend-coinslot {
+          flex-basis: 12px; width: 12px; height: 14px; margin-left: 6px;
+        }
         .vend-topstrip-balval .vend-coinslot::after { height: 9px; width: 2.5px; }
         /* SMALL PHONES (<=380px): the four-item strip measured 381.8px of
            content at 360px wide, which pushed the help "?" right off the
@@ -5980,22 +6235,59 @@ export function VendingExperience(): React.ReactElement {
           position: relative;
           z-index: 2;
           margin-top: 8px;
+          /* PADDING UNCHANGED, deliberately. The plate's inner width is what
+             keypadColumns divides into 44px keys, so taking 8px a side for
+             the fasteners would have dropped a whole column at 1440x900 (a key
+             that is not painted is a slot that has to be punched on the
+             keyboard instead). The screws are seated in the padding itself and
+             it is the LABEL that steps around them. */
           padding: 9px 10px 10px;
-          border: 2px solid rgba(13, 15, 21, 0.95);
+          /* ── R15 · F4 · THE PANEL IS CONSOLE HARDWARE ─────────────────────
+             It was the last surface on the machine still drawn from the old
+             --tier-plaque-* channel: a plate with a hardcoded ink border, no
+             fasteners, no lip and no seat — which is why it read as a card laid
+             ON the machine rather than a panel bolted INTO it, and why it did
+             not answer the OBSIDIAN lacquer the console beside it wears. It is
+             the console's own material now, declaration for declaration: the
+             same three-stop enamel face, the same --sk-line ink edge, the same
+             SKIN_LIP top lip, the same --sk-shade underside and the same seat
+             shadow. Per skin it changes with everything else on the pair,
+             through the one registered-colour ease (SKIN_COLOR_VARS), so the
+             turntable cannot leave a TIDE keypad under an OBSIDIAN console.
+             The LED readout in the band and the cyan code well keep their dark
+             faces: the wells are the money/state anchor and are CONSTANT across
+             skins by law (SPEC-INKHW D2). */
+          border: 2px solid var(--sk-line);
           border-radius: 12px;
-          background: linear-gradient(180deg, var(--tier-plaque-top, #191d25) 0%, var(--tier-plaque-bottom, #10141a) 100%);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.10), inset 0 -1px 0 rgba(0,0,0,0.4), 0 8px 18px rgba(0,0,0,0.35);
+          background: ${CARD_FACE_BG};
+          box-shadow:
+            inset 0 2px 0 ${SKIN_LIP},
+            inset 0 -3px 4px var(--sk-shade),
+            0 6px 16px rgba(0,0,0,0.45);
           display: flex;
           flex-direction: column;
           gap: 7px;
         }
+        /* TWO fasteners, the Card idiom rather than the console's four: the
+           bottom corners of this plate are where the keypad's outer keys sit,
+           and a screw there would be a 9px decoration inside a 44px touch
+           target. Top corners only, in the plate's own padding. */
+        .vend-codepanel > .vend-screw { position: absolute; }
+        .vend-codepanel > .vend-screw.is-tl { top: 6px; left: 6px; }
+        .vend-codepanel > .vend-screw.is-tr { top: 6px; right: 6px; }
         .vend-codepanel-label {
           font-family: "Geist Mono", ui-monospace, monospace;
           font-size: 12px;
           font-weight: 600;
           letter-spacing: 0.12em;
-          color: var(--tier-label, rgba(240, 181, 66, 0.78));
+          /* Ink on enamel, the console's own legend colour — the amber
+             --tier-label was tuned for the dark plaque this plate used to be
+             and measures under 4.5:1 on cream. */
+          color: var(--sk-ink);
           flex: 0 0 auto;
+          /* Clear of the two corner fasteners (6px in, 9px across) without
+             costing the keypad row a pixel of plate. */
+          padding: 0 12px;
         }
         /* The LED well: a recessed dark readout on the plaque. Cyan is the
            player's own state (same accent the picked slot wears on the glass);
@@ -6452,7 +6744,19 @@ export function VendingExperience(): React.ReactElement {
            in textContent (so every probe that finds this caption by its text
            keeps finding it, which a CSS content property would have broken), and
            and display:none at the threshold still removes them. */
-        .vend-cap-long { display: contents; }
+        /* R15 · C1. UNCONDITIONAL. The removable run used to hang off the
+           820px height threshold, which is what made the caption a different
+           sentence on a 900px fold than on a 768px one — and, with the
+           authored break, a THREE-line caption at 1440x900 (the odds half
+           measures 223.2px in a 207px plate with the words in). One caption,
+           one length, every fold. The words stay in textContent (display:none
+           does not remove them), so the help panel and every probe that reads
+           this element still read the full sentence. */
+        .vend-cap-long { display: none; }
+        /* The two authored halves. Block, so the rect is the caption box on
+           every machine (tier-diff 0.00); nowrap, so neither half can break on
+           its own separators. */
+        .vend-cap-line { display: block; white-space: nowrap; }
         .vend-flexbreak { flex: 0 0 100%; height: 0; }
         /* R14 · F9 · the badge's removable run and ITS OWN threshold. 602px:
            one pixel under the 603px fold at which --vend-cab reaches the 311px
@@ -6463,7 +6767,8 @@ export function VendingExperience(): React.ReactElement {
           .vend-badge-long { display: none; }
         }
         @media (orientation: landscape) and (max-height: 820px) {
-          .vend-cap-long { display: none; }
+          /* .vend-cap-long left this query in R15 (it is hidden everywhere
+             now); the wordmark's own short-fold threshold stays. */
           .vend-console-brand { display: none; }
         }
         @media ${mqAttached('(max-height: 900px)')} {
@@ -6527,6 +6832,21 @@ export function VendingExperience(): React.ReactElement {
              cabinet off the 600px fold. The strip carries its own 6px skirt,
              so the gap is not replaced, it is removed. */
           .vend-attached .vend-shell { flex-wrap: wrap; align-content: center; row-gap: 0; }
+          /* ── R15 · N2 · THE COIN SLOT IS FULL-TIER HARDWARE ───────────────
+             Arithmetic, at the tier that cannot carry it. The compact console
+             is 139px of inner plate; the BALANCE row spends 31.7 of that on the
+             USDC unit and 5 on its gap, so the well is 102.1px, and the readout
+             at its widest is 80.4px of digits + 16 of padding + 3 of border =
+             99.4. There is no room for a 15px slot and its 8px of air: with
+             them the content measured 122.4px in a 102.1px well, i.e. the slot
+             painted 1.33px OUTSIDE its own plate and 3.67px from the word USDC
+             — under the same 4px floor this fix exists to hold. The detail
+             leaves on the tier that cannot seat it (as the nameplate, the three
+             keys, the caption and the legal line already do) and stays on FULL
+             and on the portrait strip, where it is measured at 8px of air on
+             both sides. The well keeps its 8px padding, so BALANCE is still
+             spaced exactly like TOTAL and MAX WIN. */
+          .vend-console .vend-coinslot { display: none; }
           .vend-topstrip-land::after {
             content: '';
             position: absolute;
@@ -7695,6 +8015,10 @@ export function VendingExperience(): React.ReactElement {
               the glass cells ARE the keypad. */}
           {!isPortrait && slotPickOffered && (
             <div className="vend-codepanel" ref={codePanelRef}>
+              {/* R15 · F4. The plate's own fasteners, the same aria-hidden
+                  rivet the console and every Card carry. */}
+              <span aria-hidden className="vend-screw is-tl" />
+              <span aria-hidden className="vend-screw is-tr" />
               <span className="vend-codepanel-label">SLOT CODE · OPTIONAL · SHELF THEN COLUMN</span>
               {keypad}
             </div>

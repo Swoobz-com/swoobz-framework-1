@@ -1167,3 +1167,17 @@ plate → stage/plate-offset restructure), nits (chip-grid 2+1, munt-lucht, BALA
 1366×760/1280×720 (shrink-to-fit shell sub-pixel). Gate-blindheid ×3 gevangen door must-fail controls (ghost/marquee/overflow).
 ORCHESTRATOR-CALL caption-conflict: FULL-caption paint altijd één regel via het r7-mechanisme (`.vend-cap-long` hide op ELKE fold
 = `EASY · TIDE · 1 IN 20 · UP TO 100x`), textContent intact → geen wrap, tierdiff 0.
+
+### BOUWRONDE 15 = GECOMMIT — orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37, hero t1600 + settled VIEWED)
+F4: stage-`margin-right` (pair-centrering) werd geërfd door de code-panelen → `PAIR_MID_SHIFT` als `position:relative; left`
+(paint, geen layout) → −122/−142 → ≤.01px; panelen op console-tokens (CARD_FACE_BG, --sk-line, lip, seat, 2 fasteners), contrast
+8.65-14.57:1 op 3 skins; h90 in alle fasen. F5: STAGE-offset `hero = anchorCx − cabinetCx` tijdens de hero, teruggegeven over
+de wipe met `OPEN_SLIDE_MS 340` (< 400 wipe, anders landde de laatste stap op het hand-over-frame: −2.4/−3.5px) → kast op
+alkoof-midden ≤.04px t.m. t1600, pair in rust ≤.02px, no-pop 0.00, wipe-gate 0. C1: ÉÉN regel is arithmetisch onmogelijk boven
+11px (280.8px "HARD · OBSIDIAN · 1 IN 40 · UP TO 1000x" in 164-246px plaat) → geauthorde 2 block-halves, separator in textContent
+uit de paint → 0 orphans, caption-hoogte identiek per machine, tierdiff 0.00. C2: bron was integer `offsetLeft/Width` in
+`layoutRect()` (alleen zichtbaar bij fractionele `--vend-cab`) → painted rect ÷ ancestor-transforms → ≤.02px op 9/9. N1: chip-
+grid gepad → nooit een lone chip (1-20 packs). N2: munt-gleuf als flex-item met `COIN_AIR_PX 8`, well-padding 8; compact-tier
+laat de gleuf weg (122px content in 102px well). Alle gates groen; portrait 0 UI-diffs (21 sub-px diffs in roomcam = C2).
+Open/design: ENTER CODE-readout blijft in de donkere statusband (crème-plaat kost 34-44px stage op 1366×768 → slot-pick weg);
+munt-gleuf op compact vereist "USDC" droppen (copy). Learning LROUNDING-0902: integer offset-API's verbergen sub-pixel drift.
