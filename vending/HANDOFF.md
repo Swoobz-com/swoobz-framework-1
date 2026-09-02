@@ -1082,3 +1082,12 @@ vreemde poorten (waarvan één 5283 = Tim) → nu `process.env.URL`.
   10px (enige sub-11px); 900×700 machine wint maar 5% op de grootste kaart (compositie); root clipt 47px met help open op
   1366×768 → help-open state in de standing gate. Methode-les: same-instant A/B (scrim aan/uit) + ratio-histogram = meting
   van record voor overlay-effecten. Retest-teller band-klasse: 2 van 3 volgt.
+
+### BOUWRONDE 11 = GECOMMIT — orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37)
+(1) 853-stap: `max(200px, 100vw−690px)` in de min → 1px-sweep 850-856 en 888-892 op h=650/700/760 monotoon, eerste groei op
+891, 852×393 byte-identiek. (2) 1024×600 masonry: `column-count:2`-balancer verving door twee DOM-kolommen met vaste
+membership (A: identity·machine·VEND·disclosure; B: CUTSCENE·price·packs·LAST VENDS-gereserveerde cel 40px) → 23 boxes,
+0 bewogen tussen ready/vending/settled op 6 folds; bonus: 12.86px CTA-breedte-sprong onder de duim weg. Cel collapsed
+onder 480px fold (852×393) by design. (3) Help top-fade alleen bij `is-scrolled` (A/B 0.0 delta op scrollTop 0). (4) slot-tags
+11px, 0 geclipt, cellen ≥44.55. (5) help-open rijen in `_orch-r5-gates` (ready-fase; rootOv 47 = plate-bleed onder clip, docOv 0).
+BONUS: band-STORM caption 3.75→5.27:1 op alle laptop-folds; alleen 852×393 nog 3.75 (register, Tim-call n). Alle gates groen.

@@ -1132,6 +1132,25 @@ const BAND_WIDE_CAB_MAX = 460
  *  12 of gap - 236 of stage track = 580), i.e. the widest the two columns have
  *  ever had to be proven at. The cabinet's width term is whatever is left. */
 const BAND_CTRL_MIN_W = 580
+/** The cabinet cap on a PHONE band fold, and — since R11 — the FLOOR of the
+ *  wide band's width term, so the two cannot step across the join. */
+const BAND_PHONE_CAB_MAX = 200
+/** R11: the height of the band's LAST VENDS list window. Fixed, so the card is
+ *  the same size empty (ready) as it is with the round in it (settled) and
+ *  nothing in the column can move at settle. One chip row is 37px at this
+ *  band's type scale (12px value + 12px sub-line + 8 of padding + 3 of
+ *  border); 40 gives it a pixel of air and still scrolls the rest. */
+const BAND_HISTORY_WINDOW_PX = 40
+/** ...and the fold height that can AFFORD that reservation. A landscape phone
+ *  is 393px tall: column B already measures 320px there, and an empty LAST
+ *  VENDS card is another 93px, which puts it 36px under the fold in READY —
+ *  i.e. the reservation would hide a control that is visible today. Under this
+ *  height the empty card collapses instead, and nothing is lost by it: the
+ *  card is the LAST item in its column, so it still cannot move anything when
+ *  it appears at settle (that is what the fixed columns buy). Any landscape
+ *  fold under this height is a band fold by construction — the attached
+ *  console needs 768. */
+const BAND_HISTORY_RESERVE_MIN_H = 480
 /** Root left+right padding in the band (6px 12px), plus the shell's column
  *  gap. Written once so the width term cannot drift from the box it divides. */
 const BAND_ROOT_PAD_X = 24
@@ -3033,11 +3052,15 @@ export function VendingExperience(): React.ReactElement {
      reporting usually disappears with it. */
   const helpScrollRef = useRef<HTMLDivElement | null>(null)
   const [helpScrolls, setHelpScrolls] = useState(true)
+  /** R11: whether the help scroller has anything ABOVE its top cut edge. Drives
+   *  the top fade, which otherwise washed the first heading on open. */
+  const [helpScrolled, setHelpScrolled] = useState(false)
   // Pack-rip cutscene: player-toggleable; reduced-motion always skips it.
   const [cutsceneOn, setCutsceneOn] = useState(true)
   const [ripDone, setRipDone] = useState(false)
   useEffect(() => {
     if (!showHelp) return
+    setHelpScrolled(false)
     const measure = (): void => {
       const el = helpScrollRef.current
       if (!el) return
@@ -4488,6 +4511,18 @@ export function VendingExperience(): React.ReactElement {
              that did not belong to the machine. */
           scrollbar-width: thin;
           scrollbar-color: var(--sk-line) transparent;
+          /* R11 — the TOP fade is CONDITIONAL. A fade exists to say "the
+             text is cut here, there is more above/below it". At scrollTop 0
+             nothing is cut at the top, so the fade was washing out the panel's
+             first heading for no reason — autisk caught it on open, which is
+             the one frame every player sees. The bottom fade is unconditional
+             because the bottom edge really is a cut until you reach the end,
+             and the last line is protected by ${HELP_PAD_BOTTOM_PX}px of
+             padding rather than by the mask. */
+          -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
+          mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
+        }
+        .vend-help-scroll.is-scrolled {
           -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, #000 ${HELP_FADE_TOP_PX}px, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
           mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, #000 ${HELP_FADE_TOP_PX}px, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
         }
@@ -5891,7 +5926,7 @@ export function VendingExperience(): React.ReactElement {
              393px fold while every control keeps its true >=44px height. */
           .vend-root {
             padding: 6px 12px 10px !important;
-            --vend-cab: min(200px, calc((100dvh - 156px) * 0.6842));
+            --vend-cab: min(${BAND_PHONE_CAB_MAX}px, calc((100dvh - 156px) * 0.6842));
           }
           /* ── R3 · BLOCKER B2: 852x393 is a TWO-COLUMN console ─────────────
              The single 300px control column stacked 667.5px into a 377px fold:
@@ -5983,10 +6018,21 @@ export function VendingExperience(): React.ReactElement {
 
              break-inside: avoid is what keeps a card from being sawn in half
              across the gutter. */
+          /* R11 — the two columns are DOM columns now (see the JSX). What
+             stays true from the multicol build is everything the comment above
+             argues for: independent flow, no shared rows, document order. What
+             goes is the BALANCER, which was free to re-decide the break point
+             on any content change and did exactly that at settle. */
           .vend-controls {
-            display: block !important;
-            column-count: 2;
-            column-gap: 12px;
+            display: flex !important;
+            /* !important on the DIRECTION too: the element carries an inline
+               flex-direction:column for the portrait/desktop stack, and an
+               inline declaration beats a stylesheet one. Without this the two
+               columns stacked vertically and the band became one 750px column
+               inside a 377px fold (measured, first cut of r11). */
+            flex-direction: row !important;
+            gap: 12px;
+            align-items: flex-start;
             max-height: calc(100dvh - 16px);
             /* The guarantee, not the plan: the columns fit, but a longer
                compliance wrap or a larger system font must never make a
@@ -5994,11 +6040,25 @@ export function VendingExperience(): React.ReactElement {
             overflow-y: auto;
             overscroll-behavior: contain;
           }
-          .vend-controls > * {
-            break-inside: avoid;
-            -webkit-column-break-inside: avoid;
+          /* Equal columns that can actually shrink: flex-basis 0 so the two
+             split the band evenly whatever their content is, min-width 0 so a
+             native select's min-content cannot blow the track (the r3 fault
+             two rules below). */
+          .vend-bandcol {
+            flex: 1 1 0;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+          }
+          .vend-bandcol > * {
             margin-bottom: 6px;
           }
+          /* The primary key spans its column. It used to be content-width, so
+             pressing VEND (label "VEND 3 PACKS · 0.00") and getting SKIP · SHOW
+             ALL PACKS RESIZED the button by 12.86px under the thumb that was
+             still on it — the width half of the r7 nit-(d) fault whose height
+             half was pinned then. A key that spans its column cannot resize. */
+          .vend-bandcol > .vend-cta { width: 100%; }
           /* Every pixel in these three cards is decorative padding, not a
              target, and the fold counts all of them. */
           .vend-card { padding: 5px 14px 5px !important; }
@@ -6057,6 +6117,20 @@ export function VendingExperience(): React.ReactElement {
              the fold that actually wraps: portrait and desktop give these
              labels a single line and are untouched. */
           .vend-label { text-wrap: pretty; text-wrap: balance; }
+          /* The reserved LAST VENDS window (see the JSX). A FIXED height, not a
+             max-height: an empty window and a full one have to measure the
+             same or the reservation reserves nothing. Sized to one row of
+             chips at this band's type scale; the rest scrolls. */
+          .vend-bandcol .vend-history-scroll {
+            height: ${BAND_HISTORY_WINDOW_PX}px;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            align-content: flex-start;
+          }
+        }
+        /* See BAND_HISTORY_RESERVE_MIN_H. */
+        @media (orientation: landscape) and (max-height: ${BAND_HISTORY_RESERVE_MIN_H - 0.02}px) {
+          .vend-bandcol > .vend-card-history.is-empty { display: none; }
           /* ── R10 · BLOCKER: THE BAND NEVER TOOK THE REVEAL DIM ───────────
              RevealScrim is an absolute child of .vend-stage (z 4 inside a
              stage that is z 1). In the ATTACHED layout that is the whole
@@ -6089,12 +6163,12 @@ export function VendingExperience(): React.ReactElement {
              twice (measured: effective alpha 0.709 against a nominal 0.46,
              which is exactly 1-(1-a)^2). Caught by colouring each selector's
              pseudo separately and reading the pixel. */
-          .vend-controls > .vend-card,
-          .vend-controls > .vend-cta,
-          .vend-controls > .vend-band-chiprow > .vend-hwkey { position: relative; }
-          .vend-controls > .vend-card::after,
-          .vend-controls > .vend-cta::after,
-          .vend-controls > .vend-band-chiprow > .vend-hwkey::after {
+          .vend-bandcol > .vend-card,
+          .vend-bandcol > .vend-cta,
+          .vend-bandcol > .vend-band-chiprow > .vend-hwkey { position: relative; }
+          .vend-bandcol > .vend-card::after,
+          .vend-bandcol > .vend-cta::after,
+          .vend-bandcol > .vend-band-chiprow > .vend-hwkey::after {
             content: '';
             position: absolute;
             inset: 0;
@@ -6135,14 +6209,24 @@ export function VendingExperience(): React.ReactElement {
           .vend-root {
             /* THREE terms, one min(): the cap, the height the fold has for a
                520/760 cabinet, and the width left over once the two control
-               columns have their guaranteed ${BAND_CTRL_MIN_W}px. The width
-               term is what 940x800 was missing — it yields 200px at
-               ${BAND_PHONE_MAX_W + 1}px (exactly the phone cap it takes over
-               from) and grows from there, so nothing steps at the join. */
+               columns have their guaranteed ${BAND_CTRL_MIN_W}px.
+               R11 · REGRESSION FIXED. r10 wrote the width term as a bare
+               100vw minus ${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W}px
+               and claimed it "yields 200px at ${BAND_PHONE_MAX_W + 1}px". It
+               does not: it yields ${BAND_PHONE_MAX_W + 1 - (BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W)}px,
+               i.e. the cabinet SHRANK 18.5% crossing from ${BAND_PHONE_MAX_W}
+               to ${BAND_PHONE_MAX_W + 1}px wide, and only crossed 200 again at
+               ~890px. The arithmetic was done against the wrong reserve
+               (${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_ARROW_GUTTERS + BAND_CTRL_MIN_W}, before the
+               gutter reserve went from ${BAND_ARROW_GUTTERS} to ${BAND_GUTTER_RESERVE})
+               and never swept. The term is FLOORED at the phone cap it takes
+               over from, so the cabinet is monotone non-decreasing in width at
+               every height: 200px flat until the free width can pay for more,
+               then continuous growth. */
             --vend-cab: min(
               ${BAND_WIDE_CAB_MAX}px,
               calc((100dvh - 156px) * 0.6842),
-              calc(100vw - ${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W}px)
+              max(${BAND_PHONE_CAB_MAX}px, calc(100vw - ${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W}px))
             );
           }
           .vend-shell {
@@ -6589,6 +6673,15 @@ export function VendingExperience(): React.ReactElement {
           .vend-select { transition: none; }
         }
         .vend-slot-cell { font-family: ${T.mono}; }
+        /* R11 — the punch-code tags (A1..D5) were the last sub-11px string
+           on the machine; r8 set 11px as the floor for every small always-on
+           legend and r10 lifted the eyebrow and the tier badge to it. The size
+           is an INLINE style on the canvas overlay (that file is not this
+           round's to edit), so it is raised from here, where the overlay's
+           other type already lives. Measured: the tag is an absolutely
+           positioned label in the corner of its cell, so nothing about the
+           44px hit target moves with it. */
+        .vend-slot-tag { font-size: 11px !important; }
         /* Secondary turntable arrows sit in the neutral register (no cyan);
            keyboard/hover only lifts them subtly, never cyan-active (brand-QA). */
         .vend-arrow:hover:not(:disabled), .vend-arrow:focus-visible {
@@ -7071,6 +7164,27 @@ export function VendingExperience(): React.ReactElement {
             ['--vend-reveal-dim' as string]: String(consoleRevealDim),
           }}
         >
+          {/* — R11 . TWO REAL COLUMNS, NOT A BALANCER —
+              r3 built this band as `column-count: 2` and wrote down why: a
+              GRID row is shared by both columns, so the tallest card sets the
+              height of whatever sits beside it. That reasoning still holds
+              against a grid — but multicol pays for it with a balancer, and
+              a balancer re-decides the break point whenever the CONTENT
+              changes. autisk measured the cost at 1024x600: at settle the LAST
+              VENDS card enters the flow, the balancer moves the break up by
+              one item, and CUTSCENE jumps out of the right column to sit
+              directly under the greyed-out VEND key — i.e. into the primary
+              control's slot, at the exact moment the player is looking for
+              what to press next. Every other card shifted ~30px with it.
+              Two FLEX columns are neither: independent flow like multicol (no
+              shared rows), fixed membership like a grid (nothing can move
+              between columns, ever). Column A is the machine's own controls
+              (identity, machine picker, the VEND key, and the disclosure line
+              that hangs off it); column B is the round's settings and history.
+              The disclosure slot moves with this: the balancer used to float
+              it to the TOP of column B, a column away from the CTA whose
+              caption it is. */}
+          <div className="vend-bandcol vend-bandcol-a">
           <Card className="vend-card-id">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <div>
@@ -7182,7 +7296,9 @@ export function VendingExperience(): React.ReactElement {
           <div className="vend-disclosure-slot vend-disclosure-slot-desk">
             {overBalance ? <span>{disclosureCopy}</span> : ''}
           </div>
+          </div>
 
+          <div className="vend-bandcol vend-bandcol-b">
           <div className="vend-band-chiprow" style={{ display: 'flex', gap: 8 }}>{cutsceneToggle}</div>
 
           <Card>
@@ -7231,9 +7347,17 @@ export function VendingExperience(): React.ReactElement {
 
           {/* LAST VENDS — newest first, money first (F1), and viewport-aware
               (F8): the card keeps its own scroll so the list START sits above
-              the desktop fold instead of running off the page. */}
-          {historyRows.length > 0 && (
-            <Card className="vend-card-history">
+              the desktop fold instead of running off the page.
+              R11 — a RESERVED CELL in the band. It used to mount at settle,
+              which grew column B by a whole card on the very frame the player
+              is reading their result: the same "the layout moves at the one
+              moment you are looking at it" fault the disclosure slot was fixed
+              for in fb-d. In the band the card is always in the tree, its list
+              window is a FIXED height (BAND_HISTORY_WINDOW_PX), and an empty
+              window is simply an empty window — so nothing beside or
+              below it can move when the first round lands. */}
+          {(compactLandscape || historyRows.length > 0) && (
+            <Card className={`vend-card-history${historyRows.length === 0 ? ' is-empty' : ''}`}>
               <Label>LAST VENDS</Label>{/* money-machine history */}
               <div className="vend-history-scroll" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                 {historyRows.slice(0, 8).map((h, i) => (
@@ -7268,6 +7392,7 @@ export function VendingExperience(): React.ReactElement {
               </div>
             </Card>
           )}
+          </div>
 
         </div>
         )}
@@ -7357,7 +7482,13 @@ export function VendingExperience(): React.ReactElement {
                   ×
                 </button>
               </div>
-              <div className={`vend-help-scroll${helpScrolls ? '' : ' is-static'}`} ref={helpScrollRef}>
+              <div
+                className={`vend-help-scroll${helpScrolls ? '' : ' is-static'}${helpScrolled ? ' is-scrolled' : ''}`}
+                ref={helpScrollRef}
+                /* See the .is-scrolled rule: the top fade is only true once
+                   there is something above the cut edge. */
+                onScroll={(e) => setHelpScrolled(e.currentTarget.scrollTop > 0)}
+              >
               {/* R3 · jesse red NO 3. This card became CREAM enamel in the
                   INKHW round but its type stayed tuned for the dark plaque it
                   used to be: the section headings rendered #e8ecf1 on #EAE3D0
