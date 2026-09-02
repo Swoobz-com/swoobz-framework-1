@@ -1091,3 +1091,13 @@ membership (A: identity·machine·VEND·disclosure; B: CUTSCENE·price·packs·L
 onder 480px fold (852×393) by design. (3) Help top-fade alleen bij `is-scrolled` (A/B 0.0 delta op scrollTop 0). (4) slot-tags
 11px, 0 geclipt, cellen ≥44.55. (5) help-open rijen in `_orch-r5-gates` (ready-fase; rootOv 47 = plate-bleed onder clip, docOv 0).
 BONUS: band-STORM caption 3.75→5.27:1 op alle laptop-folds; alleen 852×393 nog 3.75 (register, Tim-call n). Alle gates groen.
+- **autisk re-gate r11 (differentieel tegen herbouwde r10 op 5296): 853-stap CLOSED (200 flat 850-890, +1 op 891), 1024×600/
+  1280×720/1366×760 rects 12/12 Δ0.00 (r10: CUTSCENE Δ322), help CLOSED, slot-tags 11px, attached+portrait rects identiek aan r10
+  tot 2 decimalen, marquee heel. NO-GO (nipt, 2 nieuwe): BLOCKER 852×393 settled — `.vend-controls` overflow-y:auto krijgt
+  content 413 > 377 → witte native scrollbar over de art + 15px gutter verschuift 11/12 boxes → LAST VENDS daar helemaal
+  weglaten (<480 fold) of `scrollbar-width:thin` + `scrollbar-gutter:stable`. FOUT: gereserveerde LAST VENDS-cel = leeg
+  crème paneel in READY op 1024×600/1366×760, kolombodems 75/60px uit balans → placeholder in inkt-register + reserve
+  trimmen (bodems binnen 15px). Nits: pijl-glyph boven de help-scrollbar-thumb; LAST VENDS geclipt op 852×393. Retest-teller
+  band: 2/3 gedaan.
+
+### BUNDEL → BOUWRONDE 12 (codotty, laatste vóór escalatie): 852×393 scrollbar/reflow · LAST VENDS-cel · scrollbar-glyph
