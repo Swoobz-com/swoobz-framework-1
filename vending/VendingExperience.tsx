@@ -1062,6 +1062,55 @@ const CONSOLE_COMPACT_W = 190
  *  "10.00" — the widest option on the ladder — stops clearing the chevron by
  *  4.4px at 13px. Measured over 760-800 in 4px steps at 1366 and 1280. */
 const CONSOLE_WELL_STEP_H = 790
+/** ── R9 · THE BAND IS CHOSEN BY HEIGHT, NOT BY WIDTH ──────────────────────
+ *  The attached console's height IS the cabinet body's height, and the cabinet
+ *  is driven by --vend-cab, a dvh expression. So whether the console fits its
+ *  own content is a pure function of VIEWPORT HEIGHT: measured at 1024, 1280,
+ *  1366 and 1440 over heights 600-800, the console box is identical to the
+ *  tenth of a pixel at a given height, and the overflow is identical with it.
+ *  Until r9 the compact two-column band was chosen by WIDTH alone
+ *  (max-width: 940px), so every landscape viewport wider than 940 and shorter
+ *  than a laptop fold got the attached console at a size it does not fit:
+ *  at 1024x600 the console is 124.5x322.4 and its content needs 527.1px, so
+ *  204.7px is clipped away and the VEND key - the primary action - is not on
+ *  screen at all. 1024x640 loses VEND too; 1024x700 and 1280x720 lose the
+ *  compliance line.
+ *  MEASURED THRESHOLD. A 1px sweep at 1366 puts the first height at which the
+ *  attached console fits at 754px, with 0.17px of slack - which is not a
+ *  margin, it is a rounding accident, and one font metric would eat it. The
+ *  console only stops being the binding constraint at 763px, where the
+ *  overflow settles at a constant -8px (its own bottom padding) and stays
+ *  there. 768 is the first standard fold above that plateau, it is the fold
+ *  every r5/r7/r8 gate is already pinned at, and it leaves the compliance line
+ *  12.53px of clearance instead of 0.17. So: >= 768 attached, < 768 band. */
+const BAND_MAX_W = 940
+const ATTACHED_MIN_H = 768
+/** ONE query string for the band, consumed by the React predicate AND by the
+ *  CSS block, so the DOM tree and the layout can never disagree about which
+ *  mode a viewport is in (the comma is an OR). The 0.02px is the standard
+ *  fractional-viewport guard: a 767.5px-tall window must land in the band and
+ *  not in the gap between two integer breakpoints. */
+const MQ_BAND_LANDSCAPE =
+  `(max-width: ${BAND_MAX_W}px) and (orientation: landscape), ` +
+  `(orientation: landscape) and (max-height: ${ATTACHED_MIN_H - 0.02}px)`
+/** Its exact complement for a landscape viewport: the folds that keep the
+ *  attached side console. Every rule that used to say `min-width: 941px` now
+ *  says this, because width alone no longer decides. */
+const MQ_ATTACHED = `(min-width: ${BAND_MAX_W + 1}px) and (min-height: ${ATTACHED_MIN_H}px)`
+/** The band folds that r9 hands over from the attached console: landscape,
+ *  SHORT, but as wide as a laptop. They need the band's arrangement and NOT
+ *  its phone-sized cabinet - see the wide-band block in the sheet. */
+const MQ_BAND_WIDE = `(min-width: ${BAND_MAX_W + 1}px) and (orientation: landscape) and (max-height: ${ATTACHED_MIN_H - 0.02}px)`
+/** The band caps the cabinet at 200px because a 393px-tall phone fold has
+ *  nowhere to put more. A 1366x760 laptop has 760px, and the same cap there
+ *  drew a 200px toy machine in the corner of an empty room. This is the cap
+ *  for those folds; the height term in front of it still does the work, so it
+ *  only binds from ~712px of viewport height up. */
+const BAND_WIDE_CAB_MAX = 380
+/** Track = cabinet + the band's own two 18px arrow gutters (236 - 200), kept
+ *  as one number so the cabinet can grow without the arrows landing on the
+ *  glass again (r4's finding). */
+const BAND_ARROW_GUTTERS = 36
 /** R8 · N2. How much clear room the reveal overlays (settled receipt, rip
  *  cutscene) leave between their right edge and the console's left edge. The
  *  overlays are absolute children of `.vend-stage`, which is the cabinet
@@ -2922,9 +2971,16 @@ export function VendingExperience(): React.ReactElement {
   // enhancement, so on compact landscape it is NOT OFFERED (overlay + hint
   // hidden, selection cleared); portrait + desktop keep the full feature.
   // (mobile-touch QA CRITICAL, 2026-07-22)
-  const [compactLandscape, setCompactLandscape] = useState(false)
+  // R9: read EAGERLY, the way isPortrait already does. This used to be a
+  // post-mount effect, which was harmless while the band was a phone-only
+  // layout; now that it also owns every short landscape fold, a lazy read
+  // would paint the attached console for one frame at 1366x760 and then flip
+  // the whole tree. Same query object as the CSS block (MQ_BAND_LANDSCAPE).
+  const [compactLandscape, setCompactLandscape] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia(MQ_BAND_LANDSCAPE).matches,
+  )
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 940px) and (orientation: landscape)')
+    const mq = window.matchMedia(MQ_BAND_LANDSCAPE)
     const apply = (): void => setCompactLandscape(mq.matches)
     apply()
     mq.addEventListener('change', apply)
@@ -4829,7 +4885,7 @@ export function VendingExperience(): React.ReactElement {
         /* Declared AFTER the block above on purpose: a media query adds no
            specificity, so the unconditional display declaration has to lose on source
            order (the trap this file has been bitten by before). */
-        @media (min-width: 941px) and (min-height: 1000px) {
+        @media ${MQ_ATTACHED} and (min-height: 1000px) {
           .vend-console-history { display: flex; }
         }
         .vend-console-legal {
@@ -5632,7 +5688,7 @@ export function VendingExperience(): React.ReactElement {
            stage (with the settled/COLLECT overlay) sits left and the control
            panel — BALANCE, machine picker, VEND — sits right, all reachable at
            first paint. The machine is capped so it fits the low height. */
-        @media (max-width: 940px) and (orientation: landscape) {
+        @media ${MQ_BAND_LANDSCAPE} {
           /* Fixed stage track (a flexible 1fr collapses to min-content in an
              auto-width grid). NO transform-scale: a down-scale shrank every
              touch target below the 44px floor (CUTSCENE / picker chips / COLLECT
@@ -5810,6 +5866,45 @@ export function VendingExperience(): React.ReactElement {
              labels a single line and are untouched. */
           .vend-label { text-wrap: pretty; text-wrap: balance; }
         }
+        /* ── R9 · THE BAND ON A LAPTOP-WIDE, LAPTOP-SHORT FOLD ─────────────
+           r9 sends every landscape viewport under 768px tall to the band,
+           because the attached console physically does not fit there. The
+           ARRANGEMENT is right for those folds - stage left, controls beside
+           it, everything at first paint - but two of the band's numbers are
+           phone numbers and had to stop being applied to a laptop:
+
+             · the cabinet cap. min(200px, ...) exists because a 393px-tall
+               phone fold has nowhere to put more machine. At 1366x760 the same
+               cap drew a 200px cabinet in the top-left corner of an otherwise
+               empty room, with the whole game crammed into the top 330px and
+               two thirds of the screen bare floor. The cap becomes
+               ${BAND_WIDE_CAB_MAX}px here; the height term in front of it is
+               unchanged, so it still shrinks the machine on the way down and
+               only binds from about 712px of viewport height up.
+             · the stage track. It is 236px in the band = a 200px cabinet plus
+               the two 18px gutters the arrows were given in r4 so they stopped
+               sitting ON the glass. Written as cabinet + ${BAND_ARROW_GUTTERS}px
+               it keeps that clearance at any cabinet size.
+
+           and one thing is added rather than changed: the two columns are
+           centred against each other and the whole shell is centred in the
+           room, so a 1440px-wide frame reads as a composed scene instead of a
+           phone layout pinned to the top-left. NOTHING here reaches the phone
+           band: the query carries min-width 941, so 852x393 and 740x360 - the
+           two folds the band's own gates are pinned at - render byte for byte
+           as they did before this round. */
+        @media ${MQ_BAND_WIDE} {
+          .vend-root {
+            --vend-cab: min(${BAND_WIDE_CAB_MAX}px, calc((100dvh - 156px) * 0.6842));
+          }
+          .vend-shell {
+            grid-template-columns: minmax(0, calc(var(--vend-cab) + ${BAND_ARROW_GUTTERS}px)) minmax(0, 1fr);
+            align-items: center;
+            max-width: 1180px;
+            margin-left: auto;
+            margin-right: auto;
+          }
+        }
         /* ── F8 · DESKTOP: LAST VENDS inside the fold ────────────────────────
            The tester had to scroll the page to see the history at all. The
            control column is now viewport-aware: trimmed page padding, tighter
@@ -5818,7 +5913,7 @@ export function VendingExperience(): React.ReactElement {
            reachable inside the card instead of down the page. Complement of
            the two max-width:940px blocks, so portrait and compact landscape
            are untouched. */
-        @media (min-width: 941px) {
+        @media ${MQ_ATTACHED} {
           .vend-root {
             padding-top: 16px !important;
             padding-bottom: 20px !important;
@@ -5943,7 +6038,7 @@ export function VendingExperience(): React.ReactElement {
            and the room glow still say which machine is armed, and the odds
            live in the help panel) and a couple of pixels of rhythm. Above
            820px of viewport the caption is back. */
-        @media (min-width: 941px) and (max-height: 880px) {
+        @media ${MQ_ATTACHED} and (max-height: 880px) {
           .vend-console { gap: 3px; padding: 8px 8px 8px; }
           .vend-console .vend-disclosure-slot-desk { min-height: 14px; line-height: 14px; }
           .vend-console .vend-cta { padding-top: 8px !important; padding-bottom: 8px !important; }
@@ -5951,20 +6046,14 @@ export function VendingExperience(): React.ReactElement {
           .vend-console-key { gap: 2px; }
           .vend-console-legal { line-height: 12px; }
         }
-        /* ── R8 · N4: THE MARK COMES OFF THE TOP FASTENERS ─────────────────
-           At 1024x600 the console is only 124.5px wide and the plate is nearly
-           as wide as it is, so the centred AUTOMAT started 3.53px from the
-           top-left screw's edge — under the 4px bezel the rest of the machine
-           holds. Same answer as r7 finding 6 and r7 nit (b): the HARDWARE does
-           not move, the TYPE pays. Four hundredths of an em off the tracking
-           is worth 3.9px on a 7-character mark, which the centring splits
-           evenly, so the gap goes to 5.4px without the mark losing a pixel of
-           size. Scoped to the folds where the console is under 700px of
-           viewport height — at 1366x768 the same gap is already 24.44px and
-           nothing changes there. */
-        @media (min-width: 941px) and (orientation: landscape) and (max-height: 700px) {
-          .vend-console-mark { letter-spacing: 0.10em; }
-        }
+        /* R8 · N4 tracked the AUTOMAT mark off the top fasteners below 700px of
+           viewport height, because at 1024x600 the console was 124.5px wide and
+           the centred mark started 3.53px from the top-left screw. That rule is
+           GONE, not moved: r9 gives every landscape fold under 768px the
+           two-column band, so there is no attached console below 700 for it to
+           correct. Deleted rather than left dead — an unreachable media query
+           is a lie about which folds the file supports. The screw clearance it
+           bought is now measured in the band instead. */
         /* The SECOND rhythm tier, for the 768/780 laptop folds. Measured on the
            live console, not guessed: at 1366x768 the stack was 27px over its
            plate once the caption came back, and the four declarations below buy
@@ -5975,7 +6064,7 @@ export function VendingExperience(): React.ReactElement {
            Rhythm is a budget; identity is a decision; they are allowed to be
            different numbers as long as only one of them is a number a player
            can read. */
-        @media (min-width: 941px) and (max-height: 800px) {
+        @media ${MQ_ATTACHED} and (max-height: 800px) {
           .vend-console { gap: 1px; padding: 6px 8px 6px; }
           .vend-console .vend-disclosure-slot-desk { min-height: 12px; line-height: 12px; }
           .vend-console-block { gap: 1px; }
@@ -6027,7 +6116,7 @@ export function VendingExperience(): React.ReactElement {
           .vend-cap-long { display: none; }
           .vend-console-brand { display: none; }
         }
-        @media (min-width: 941px) and (max-height: 900px) {
+        @media ${MQ_ATTACHED} and (max-height: 900px) {
           /* The control column gives back its decorative pixels so the
              WHOLE history card clears the fold, not just its first row: the
              tagline (already dropped in compact landscape for the same

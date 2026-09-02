@@ -1030,3 +1030,16 @@ niet — eerlijk gevlagd). Kamer-scrim/glow: `@property`-vars op dezelfde 700ms 
 **NIEUWE BLOCKER (nooit gegate band): landscape ≥941 breed én <768 hoog (1024×600/640/700, 1280×720): attached console 124-
 167px breed, content +30…+205px over, VEND ONZICHTBAAR op 1024×600/640.** Fix = hoogte-term in het `compactLandscape`-predicaat
 (<768 hoog → de al gegate 2-koloms band). Geautoriseerd door orchestrator → ronde 9.
+
+### BOUWRONDE 9 = GECOMMIT — landscape <768 hoog → band (orchestrator-geverifieerd: hashes identiek, tsc 0, 37/37, frames VIEWED)
+Console-box is een functie van HOOGTE alleen (dvh); eerste fit op 754 met 0.17px marge, plateau vanaf 763 → drempel
+`ATTACHED_MIN_H = 768`. Eén const-blok: `MQ_BAND_LANDSCAPE` = `(max-width:940px) and (landscape), (landscape) and
+(max-height:767.98px)` voor JS matchMedia ÉN CSS; `MQ_ATTACHED` = `(min-width:941px) and (min-height:768px)` vervangt 5
+queries; `compactLandscape` leest nu eager (geen 1-frame flip). Extra `MQ_BAND_WIDE` (band ∧ ≥941 breed): kast-cap 200→380px,
+stage-track = cab + 36px pijl-gutters, gecentreerd max 1180px — want het predicaat alleen gaf een 200px speelgoedmachine
+linksboven (band-1366x760 eerste pass, niet geshipt). Telefoon-band byte-identiek (852/740). Pariteit JS↔CSS 0 verschillen op
+1px-sweeps (768-lijn, 941-lijn). Band-folds 1024×600/640, 1280×720, 1366×760, 1440×767: overflow 0, 0 <44px, VEND in fold,
+plate dekt (geen zwarte L), skin live, schroef ≥6px (sluit N4). Echte ronde (VEND→rip→SKIP→COLLECT met page.mouse) PASS op 4
+folds. Alle standing gates groen; r8-werk ongeregresseerd. r8-N4 tracking-regel verwijderd (onbereikbaar). Open: `_orch-r5-gates`
+kent de nieuwe folds nog niet (r9-band/journey dekken ze) → in de standing gate opnemen; ~200px vloer onder de machine op de
+brede band = compositie-call.
