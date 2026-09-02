@@ -1005,3 +1005,15 @@ Gevlagd: kamer-scrim + tier-glow declareren nog `transition: background 700ms` o
 erachter) · reveal-blur weg (mechanisme nodig als gewenst) · 3× 9.5px strings resteren (LAST VENDS-subregel, SEED-subregel,
 landscape legal) · portrait heeft nergens de 1-in-N (Tim-call m).
 Learning (codotty, gebankt LPAINTGATE-0902): een gedeclareerde transition is geen bewijs — gate op geverfde pixels per frame.
+- **autisk re-gate r7: blockers 1+2 CLOSED (ease span 702-720ms op de curve, start op turntable-frame; scrim Δ .0014 settled /
+  .0153 cutscene, geen kolomstap; blur-verlies is géén gemis), seam/lampjes/caption 64/64/landscape 852+740 PASS, reduced-motion
+  en opening schoon.** NIEUW: N1 REGRESSIE — pack-price `10.00` op 1366×768 gesneden (42.9px tekst in 38.2px box, −4.67px;
+  codotty's "6.33px" was op 800 hoog gemeten — console schaalt met HOOGTE); fix: letter-spacing weg in de well / chevron-gutter
+  10-12px / 12px font <790 hoog. N2 (pre-existing sinds r5, DERDE kolom-verankering): settled-bon gecentreerd op de kastkolom
+  (462px breed in 430px vrije kolom) → 32px (1440) / 50.6px (1366) achter de console, COLLECT 16-23px afgesneden, "no g[old]"
+  afgekapt → bon op de PAIR centreren of breedte clampen. N3: help-panel snijdt onderste tekstregel op 1366×768 (padding +
+  fade). N4: 1024×600 landscape schroef over "+"-label (−6.23px). N5: index.html laadt Google-Fonts-link vóór de inline
+  achtergrondstijl → witte eerste paint bij trage font-fetch. Residuen bevestigd: kamer-scrim/glow snapt in 1 frame (stap 10-28)
+  · 9.5px legal in landscape + SEED-subregel · portrait zonder 1-in-N (Tim-call m).
+
+### BUNDEL → BOUWRONDE 8 (codotty): N1-N5 + kamer-scrim/glow-ease + 9.5px-strings
