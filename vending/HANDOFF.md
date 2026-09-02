@@ -1101,3 +1101,14 @@ BONUS: band-STORM caption 3.75→5.27:1 op alle laptop-folds; alleen 852×393 no
   band: 2/3 gedaan.
 
 ### BUNDEL → BOUWRONDE 12 (codotty, laatste vóór escalatie): 852×393 scrollbar/reflow · LAST VENDS-cel · scrollbar-glyph
+
+### BOUWRONDE 12 = GECOMMIT — orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37)
+LAW ontdekt: **headless Chrome rendert hier GEEN scrollbar** (alle flags → 0px gutter; headed: 15px platform / 10px thin /
+8px webkit) → scrollbar-gates altijd `headless:false`. (1) 852×393 + 740×360: LAST VENDS niet in de band <480 fold in ELKE fase,
+band-CTA nowrap (13px stap <800w), 380-fold trimt marges → overflow 0/0/0, 0 boxes bewogen, geen scrollbar-pixels;
+`scrollbar-gutter:stable` gebouwd en VERWIJDERD (kostte 43px kolom op 740×360 en caption-contrast 5.27→3.75 op 1366×760).
+(2) LAST VENDS-cel → readout-rij (legend links, laatste vend + `+N` rechts, "no vends yet" leeg), 87→36px, kolombodems 11/6/6px.
+(3) Help-scrollbar: `scrollbar-width` wint van de webkit-suite → standaard-props achter `@supports not selector(::-webkit-
+scrollbar)`, webkit 8px + buttons none → glyph weg (fixture-control bewijst dat de scan een knop kán zien). Marquee-gate herbouwd
+(t2300 was mid-dolly: crop raceerde de camera → nu t700 + t1600, identieke getallen = bewijs van de hold). Alle gates groen.
+**SUPERSEDED door Tims ruling (spec E): de band-layout gaat eruit → ronde 13 = herbouw "altijd aangebouwd".**

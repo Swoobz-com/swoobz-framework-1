@@ -1135,12 +1135,12 @@ const BAND_CTRL_MIN_W = 580
 /** The cabinet cap on a PHONE band fold, and — since R11 — the FLOOR of the
  *  wide band's width term, so the two cannot step across the join. */
 const BAND_PHONE_CAB_MAX = 200
-/** R11: the height of the band's LAST VENDS list window. Fixed, so the card is
- *  the same size empty (ready) as it is with the round in it (settled) and
- *  nothing in the column can move at settle. One chip row is 37px at this
- *  band's type scale (12px value + 12px sub-line + 8 of padding + 3 of
- *  border); 40 gives it a pixel of air and still scrolls the rest. */
-const BAND_HISTORY_WINDOW_PX = 40
+/** The height of the band's LAST VENDS readout row. Fixed, so the card is the
+ *  same size empty (ready) as it is with the round in it (settled) and nothing
+ *  in the column can move at settle. R12: this was a 40px chip WINDOW; it is
+ *  now one 18px baseline row, because 87px of card left column B hanging 46-61px
+ *  below column A (autisk) and no trim of a 37px chip could close that. */
+const BAND_HISTORY_WINDOW_PX = 18
 /** ...and the fold height that can AFFORD that reservation. A landscape phone
  *  is 393px tall: column B already measures 320px there, and an empty LAST
  *  VENDS card is another 93px, which puts it 36px under the fold in READY —
@@ -1151,6 +1151,13 @@ const BAND_HISTORY_WINDOW_PX = 40
  *  fold under this height is a band fold by construction — the attached
  *  console needs 768. */
 const BAND_HISTORY_RESERVE_MIN_H = 480
+/** ...and the width below which the CTA's longest label (its vending state)
+ *  no longer fits one line at 16px in half a band. Measured, not guessed. */
+const BAND_CTA_SMALL_MAX_W = 800
+const BAND_CTA_SMALL_PX = 13
+/** The fold under which the band trims its own rhythm to fit its box: the
+ *  740x360 class, and nothing above it. */
+const BAND_TIGHT_MAX_H = 380
 /** Root left+right padding in the band (6px 12px), plus the shell's column
  *  gap. Written once so the width term cannot drift from the box it divides. */
 const BAND_ROOT_PAD_X = 24
@@ -1224,6 +1231,9 @@ const HELP_FADE_TOP_PX = 18
  *  the `helpScrolls` measurement — a 1px residual is not content, it is
  *  rounding, and Windows answers it with a full scrollbar track. */
 const HELP_OVERFLOW_ROUND_PX = 2
+/** The help panel's own scrollbar width, painted by the ::-webkit-scrollbar
+ *  suite rather than by the platform (see the rule and R12 item 3). */
+const HELP_SCROLLBAR_PX = 8
 
 /** Turntable geometry: machines stand on a circle of this radius (px) and the
  *  plateau rotates 120° per step — the two background machines stay visible. */
@@ -4509,8 +4519,16 @@ export function VendingExperience(): React.ReactElement {
              palette instead of the Windows system chrome — a grey native
              scrollbar down a cream enamel plate was the one piece of the panel
              that did not belong to the machine. */
-          scrollbar-width: thin;
-          scrollbar-color: var(--sk-line) transparent;
+          /* R12: NO scrollbar-width here. Chrome's rule is that a non-auto
+             scrollbar-width (or scrollbar-color) makes it IGNORE the whole
+             ::-webkit-scrollbar suite - so r11's thin bar was the platform's
+             own thin bar, arrow BUTTONS and all, and one of those glyphs sat
+             on the cream plate above the thumb (autisk). Measured both ways:
+             with scrollbar-width the ::-webkit-scrollbar-button rule below has
+             no effect; without it, the button boxes collapse to 0 and the
+             track is ours. The standard properties are kept for engines that
+             have no ::-webkit-scrollbar at all (Firefox), where there are no
+             buttons to remove in the first place. */
           /* R11 — the TOP fade is CONDITIONAL. A fade exists to say "the
              text is cut here, there is more above/below it". At scrollTop 0
              nothing is cut at the top, so the fade was washing out the panel's
@@ -4528,11 +4546,24 @@ export function VendingExperience(): React.ReactElement {
         }
         /* Rounded away: see HELP_OVERFLOW_ROUND_PX. */
         .vend-help-scroll.is-static { overflow-y: hidden; }
-        .vend-help-scroll::-webkit-scrollbar { width: 8px; }
+        .vend-help-scroll::-webkit-scrollbar { width: ${HELP_SCROLLBAR_PX}px; }
         .vend-help-scroll::-webkit-scrollbar-track { background: transparent; }
         .vend-help-scroll::-webkit-scrollbar-thumb {
           background: var(--sk-line);
-          border-radius: 4px;
+          border-radius: ${HELP_SCROLLBAR_PX / 2}px;
+        }
+        /* The arrow buttons. A stepper glyph belongs to an OS chrome, not to
+           an enamel plate on a vending machine. */
+        .vend-help-scroll::-webkit-scrollbar-button {
+          display: none;
+          width: 0;
+          height: 0;
+        }
+        @supports not selector(::-webkit-scrollbar) {
+          .vend-help-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: var(--sk-line) transparent;
+          }
         }
         /* The header the ✕ hangs on: chrome above the scroller, on the card's
            own plate, with the same 18px the card's top padding gives it. */
@@ -6039,6 +6070,41 @@ export function VendingExperience(): React.ReactElement {
                control unreachable. The page itself still never scrolls. */
             overflow-y: auto;
             overscroll-behavior: contain;
+            /* R12 belt-and-braces. The guarantee above is allowed to be USED
+               one day (a 200% system font, a longer compliance wrap), and on
+               Windows that means a classic scrollbar appearing mid-round and
+               taking its gutter out of the columns' width - i.e. the whole
+               band reflowing at the moment it starts scrolling. A thin bar in
+               a gutter that is ALWAYS reserved cannot do that: it costs the
+               same pixels in every phase, so nothing can move. */
+            scrollbar-width: thin;
+          }
+          /* NO scrollbar-gutter: stable, and that is a measured decision, not
+             an omission. Reserving the gutter costs 10px of column width at
+             every band fold, and those 10px are not free:
+               . 740x360: the identity plate re-wraps and column A grows 43px,
+                 on the one fold that had no slack to begin with;
+               . 1366x760: the machine caption's second line drops onto the
+                 plate's dark --sk-lo stop and its measured contrast falls from
+                 5.27:1 to 3.75:1.
+             It insures against a scrollbar appearing mid-round - and after the
+             fix above there is no phase at any band fold where this box
+             overflows at all (0/0/0, gated in _orch-r12-scrollbar.mjs, headed,
+             where a real Windows scrollbar would take 10-15px). Buying a 10px
+             tax on every fold against an event that can no longer happen is
+             the wrong trade; scrollbar-width: thin stays because it costs
+             nothing and makes the bar quiet if the guarantee is ever used. */
+          /* Nothing in this band may change SIZE between phases. The CTA's
+             vending label is the longest string it ever carries, and in a
+             narrow column it wrapped to a second line - the button grew 27px
+             under the thumb at 740x360 and pushed the disclosure line 26px
+             down with it. One line, always; the size step below is what makes
+             that fit rather than clip. */
+          .vend-bandcol > .vend-cta { white-space: nowrap; }
+          @media (max-width: ${BAND_CTA_SMALL_MAX_W}px) {
+            /* !important: the key carries its 16px inline, and an inline
+               declaration beats a stylesheet one. */
+            .vend-bandcol > .vend-cta { font-size: ${BAND_CTA_SMALL_PX}px !important; }
           }
           /* Equal columns that can actually shrink: flex-basis 0 so the two
              split the band evenly whatever their content is, min-width 0 so a
@@ -6121,16 +6187,80 @@ export function VendingExperience(): React.ReactElement {
              max-height: an empty window and a full one have to measure the
              same or the reservation reserves nothing. Sized to one row of
              chips at this band's type scale; the rest scrolls. */
-          .vend-bandcol .vend-history-scroll {
+          /* The one-row LAST VENDS readout (see the JSX). Fixed height in
+             every state - that IS the reservation - and the legend keeps the
+             same stamped register as every other card label, at the same size,
+             so the row reads as a label with a value rather than as a title
+             with a hole under it. */
+          .vend-bandcol > .vend-card-history { padding-top: 7px !important; padding-bottom: 7px !important; }
+          .vend-history-row {
+            /* The same 8px the band gives every card LABEL, for the same
+               reason (r7 finding 6): the corner screws are hardware at
+               left/right 7 with a 9px disc, so a legend starting at the card's
+               own 14px padding lands ON one. This row is a legend and a value,
+               not a .vend-label, so it needs the inset in its own right - the
+               r9 band gate caught it at -2px, i.e. 2px of overlap. */
+            padding-left: 8px;
+            padding-right: 8px;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
             height: ${BAND_HISTORY_WINDOW_PX}px;
-            overflow-y: auto;
-            overscroll-behavior: contain;
-            align-content: flex-start;
+            font-family: "Geist Mono", ui-monospace, monospace;
+          }
+          .vend-history-legend {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            color: var(--sk-ink-soft);
+            white-space: nowrap;
+          }
+          /* The empty state says so, in the ink register, at the legend's own
+             size - a quiet line, not a headline. */
+          .vend-history-empty {
+            font-size: 11px;
+            letter-spacing: 0.04em;
+            color: var(--sk-ink-soft);
+            opacity: 0.75;
+            white-space: nowrap;
+          }
+          .vend-history-last { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+          .vend-history-val { font-size: 13px; font-weight: 700; letter-spacing: 0.06em; }
+          .vend-history-mult { font-size: 11px; font-weight: 600; color: var(--sk-ink-soft); }
+          /* "+2" = the rounds before this one, still in the receipt history. */
+          .vend-history-more {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            color: var(--sk-ink-soft);
+            opacity: 0.8;
+          }
+          /* THE SMALLEST FOLD IN THE SET (740x360). The band has been 21px
+             over its own box here since the two columns were built - reachable
+             (the column scrolls) but never actually FITTING. With the history
+             card gone and the CTA on one line, the last 21px are bought with
+             rhythm: 4px off each inter-card margin and 2px off each card's
+             vertical padding, which is 32px, on the one fold that needs it.
+             393px-tall folds and up are untouched. */
+          @media (orientation: landscape) and (max-height: ${BAND_TIGHT_MAX_H - 0.02}px) {
+            .vend-bandcol > * { margin-bottom: 2px; }
+            .vend-card { padding-top: 3px !important; padding-bottom: 3px !important; }
           }
         }
-        /* See BAND_HISTORY_RESERVE_MIN_H. */
+        /* See BAND_HISTORY_RESERVE_MIN_H. R12: it is the CARD that goes, not
+           just the empty one. r11 collapsed the reserved cell while it was
+           empty and let the real card mount at settle, which grew column B to
+           413px inside a 377px box: .vend-controls turned into a scrollport,
+           Windows painted a white classic scrollbar across the art, and its
+           gutter moved 11 of 12 control boxes sideways. (Measured headless as
+           the overflow CONDITION - 36px at settle - because headless uses
+           overlay scrollbars and cannot show the gutter.) Below this fold the
+           band therefore has no history card in ANY phase, exactly as portrait
+           already does; the round's own result is on the receipt in front of
+           the player, and LAST VENDS returns the moment the fold can hold it. */
         @media (orientation: landscape) and (max-height: ${BAND_HISTORY_RESERVE_MIN_H - 0.02}px) {
-          .vend-bandcol > .vend-card-history.is-empty { display: none; }
+          .vend-bandcol > .vend-card-history { display: none; }
           /* ── R10 · BLOCKER: THE BAND NEVER TOOK THE REVEAL DIM ───────────
              RevealScrim is an absolute child of .vend-stage (z 4 inside a
              stage that is z 1). In the ATTACHED layout that is the whole
@@ -7348,47 +7478,64 @@ export function VendingExperience(): React.ReactElement {
           {/* LAST VENDS — newest first, money first (F1), and viewport-aware
               (F8): the card keeps its own scroll so the list START sits above
               the desktop fold instead of running off the page.
-              R11 — a RESERVED CELL in the band. It used to mount at settle,
-              which grew column B by a whole card on the very frame the player
-              is reading their result: the same "the layout moves at the one
-              moment you are looking at it" fault the disclosure slot was fixed
-              for in fb-d. In the band the card is always in the tree, its list
-              window is a FIXED height (BAND_HISTORY_WINDOW_PX), and an empty
-              window is simply an empty window — so nothing beside or
-              below it can move when the first round lands. */}
+              R11 — a RESERVED CELL in the band, R12 — one row high. It used
+              to mount at settle, which grew column B by a whole card on the
+              very frame the player is reading their result: the same "the
+              layout moves at the one moment you are looking at it" fault the
+              disclosure slot was fixed for in fb-d. In the band the card is
+              always in the tree and always the same height, so nothing beside
+              or below it can move when the first round lands. Below
+              BAND_HISTORY_RESERVE_MIN_H of fold it is not rendered at all
+              (see that const): a landscape phone has no room for it. */}
           {(compactLandscape || historyRows.length > 0) && (
             <Card className={`vend-card-history${historyRows.length === 0 ? ' is-empty' : ''}`}>
-              <Label>LAST VENDS</Label>{/* money-machine history */}
-              <div className="vend-history-scroll" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                {historyRows.slice(0, 8).map((h, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      fontFamily: T.mono,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      lineHeight: '14px',
-                      textAlign: 'center',
-                      padding: '4px 8px',
-                      borderRadius: 8,
-                      // The receipt chips are LED tickets in the same well
-                      // material as every other money digit; the GOLD class
-                      // still gets its own ring (outcome class, not value).
-                      border: `1.5px solid ${h.goldCount > 0 ? T.gold : T.inkLine}`,
-                      background: `linear-gradient(180deg, #090b0e 0%, ${T.well} 100%)`,
-                      boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.5)',
-                      letterSpacing: '0.06em',
-                      color: h.goldCount > 0 ? T.gold : h.won ? T.amber : T.dim,
-                      textShadow: h.won || h.goldCount > 0 ? `0 0 6px ${T.amberGlow}` : 'none',
-                    }}
-                  >
-                    {formatUsdc(h.totalPayoutLamports)}
-                    <div style={{ fontSize: 10, lineHeight: '12px', fontWeight: 600, opacity: 0.8 }}>
-                      {formatMultiplier(h.aggregateBps)}
-                      {h.goldCount > 0 ? ` · ${h.goldCount}G` : ''}
-                    </div>
-                  </div>
-                ))}
+              {/* ONE ROW: legend left, newest vend right. R12 replaced the
+                  chip WELL with this. The reserved cell was right (nothing may
+                  move at settle) but it reserved 87px, which left column B
+                  hanging 46-61px below column A and read, in READY, as an
+                  empty titled cream panel with nothing in it. A 37px chip row
+                  cannot be trimmed enough to close that gap — the arithmetic
+                  is 87 - 46 - 15, i.e. the whole card has to fit in about 40px
+                  — so the card becomes a READOUT in the machine's own
+                  label-left / value-right vocabulary (the same shape TOTAL and
+                  MAX WIN already use), and the rest of the round history is a
+                  count. Empty, it says so in words instead of showing a hole.
+                  Same height in every state, so the r11 guarantee holds. */}
+              <div className="vend-history-row">
+                <span className="vend-history-legend">LAST VENDS</span>
+                {historyRows.length === 0 ? (
+                  <span className="vend-history-empty">no vends yet</span>
+                ) : (
+                  <span className="vend-history-last">
+                    <span
+                      className="vend-history-val"
+                      style={{
+                        // Outcome CLASS, never the value: gold ring colour for
+                        // a gold vend, amber for a win, dim for a loss — the
+                        // same three-way the chip well used (RG-C5).
+                        color:
+                          historyRows[0]!.goldCount > 0
+                            ? T.gold
+                            : historyRows[0]!.won
+                              ? T.amber
+                              : T.dim,
+                        textShadow:
+                          historyRows[0]!.won || historyRows[0]!.goldCount > 0
+                            ? `0 0 6px ${T.amberGlow}`
+                            : 'none',
+                      }}
+                    >
+                      {formatUsdc(historyRows[0]!.totalPayoutLamports)}
+                    </span>
+                    <span className="vend-history-mult">
+                      {formatMultiplier(historyRows[0]!.aggregateBps)}
+                      {historyRows[0]!.goldCount > 0 ? ` · ${historyRows[0]!.goldCount}G` : ''}
+                    </span>
+                    {historyRows.length > 1 && (
+                      <span className="vend-history-more">{`+${historyRows.length - 1}`}</span>
+                    )}
+                  </span>
+                )}
               </div>
             </Card>
           )}
