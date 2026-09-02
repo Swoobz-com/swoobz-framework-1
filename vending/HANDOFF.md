@@ -1071,3 +1071,14 @@ in 10 rondes): wordmark heel en gecentreerd tijdens de opening, scroll start van
 (gap 8.0/8.0), band-pijlen 6px van het glas (waren erop); bon via `--vend-clear-l` op het geschilderde machine-midden (0-2px);
 eyebrow + portrait-badge 11px. Standing gate `_orch-r5-gates` nu 27/27 incl. 1024×600/1366×760/940×800. Twee probes wezen naar
 vreemde poorten (waarvan één 5283 = Tim) → nu `process.env.URL`.
+- **autisk re-gate r10: band-scrim CLOSED (één α .460/.400, spread 0.0000, geen dubbel-dim, bon boven de dim), help CLOSED,
+  rip-caption 5.6-8.7:1, wide band 1366×760 = machine rangeert 4.5× eerst, marquee heel, pijlen Δ0.34px, bon Δ0.9px, tierdiff 0.00,
+  portrait onaangeraakt, gates 27/27. Verdict: attached/portrait/opening/wide band/telefoon-band SHIP · smalle band 853-890
+  NO-SHIP · 1024×600 NO-SHIP → OVERALL NO-GO (nipt, 2 nieuwe).** (1) REGRESSIE r10-item 4: breedte-term start op 853 bij
+  `100vw−690 = 163` < de oude 200 → kast krimpt 200→163 (−18.5%) bij 852→853 → `max(200, 100vw−690)` of starten waar hij 200
+  kruist (~890); 1px-sweep bewijzen. (2) 1024×600: kolom-masonry herbalanceert bij settled → CUTSCENE springt van rechtsboven
+  naar onder de grijze VEND (leest als primaire knop), alle kaarten ~30px omhoog → CUTSCENE op vaste grid-slot, LAST VENDS in
+  gereserveerde cel. Nits: top-fade van help ook op scrollTop 0 (eerste kop gewassen) → conditioneel; `.vend-slot-tag` A1..D5
+  10px (enige sub-11px); 900×700 machine wint maar 5% op de grootste kaart (compositie); root clipt 47px met help open op
+  1366×768 → help-open state in de standing gate. Methode-les: same-instant A/B (scrim aan/uit) + ratio-histogram = meting
+  van record voor overlay-effecten. Retest-teller band-klasse: 2 van 3 volgt.
