@@ -868,3 +868,33 @@ dekt viewport niet meer (rechtsonder onverlicht — hoort bij Tims kamer-calls H
 smaller (hit-cells 44.5px, 0.5px marge — geen portrait-band mag nog hoogte van het kabinet nemen) ·
 jesse-geel (CUTSCENE-chip, flikker zonder zichtbare bron, COLLECT, spread) onaangeraakt.
 Shots `vending-run/shots-r3/`, probes `_orch-r3-*`.
+
+### HERTEST NA RONDE 3 (blind)
+- **swoobz-rg-c5-qa: PASS 0/0/0.** Curve-segmenten ≤.40, wissels exact 300ms, commentaar klopt; live max painted step
+  0.0388 (ook onder een 594ms stall), reversals 2; load-time assert bewezen te gooien op de oude curve (scratch-repro) en
+  `vite build` slaagt; idle dip ≤.13, reduced-motion 0; badge/hint/slotcode-copy niet waarde-gekeyd, "same odds" structureel
+  waar (derivePackRoll heeft geen slot-parameter); hashes identiek, 10 zero-param cues.
+- **autisk hertest: alle 3 vorige blockers CLOSED (overflow 0 op 4 desktop-maten + 852×393 ready/settled; rail→CTA gap 20px
+  op 3 portraits), jesse-1..4 CLOSED, census/letterbox/schroeven/marquee/klok CLOSED. Verdict: PASS desktop+portrait, FAIL
+  landscape.** NIEUW: BLOCKER landscape 852×393 — plate dekt de viewport niet (zwarte L-vorm rechtsonder met harde naad,
+  rgb(8,11,16) onder de crème kolom) → cover-regel op de compact-landscape query. FAULT: 17px scrollbar-goot in de crème
+  code-rail op desktop (clientHeight 86 vs scrollHeight 90, `overflow-y:auto`) → +6px of hidden. FAULT: cold-load opening
+  jank portrait (rAF 433/554ms op 562/1287ms, opening rekt tot 4.07s, TAP TO SKIP pas 1604ms) → decode-gate dekt de
+  stallende plate niet. Nits: 360×740 lege 95px rail; landscape ◀▶ over het kabinetglas; help ✕ over hoek/schroef; portrait
+  alleen rechter schroef zichtbaar; uitgiftebak = plat crème vlak zonder inner shadow; "TAP" op desktop; hit-targets exact
+  44.00 (nul marge). Bewijs `vending-run/shots-autisk-r3/`.
+- **jesse hertest: FAIL met één rode.** Fixes 1-4 begrepen ✅; RED: tier-badge CLIPT op HARD ("HARD · OBSIDIAN · UP TO 10…",
+  scrollWidth 201>191 op 393, 192>180 op 360). GEEL: `.vend-openfade` (opacity 0, pointer-events auto, z 40) eet taps tot
+  ~3.5s terwijl de UI er vanaf ~0.8s klaar uitziet en TAP TO SKIP al na 1.5s weg is; COLLECT collect niets (bewezen: saldo
+  gelijk vóór/na); twee "x"-betekenissen naast elkaar (kaart 0.25x = per pack, samenvatting 0.08x = vs inzet); CUTSCENE-chip
+  luider dan het saldo + jargon. Flikker-zonder-bron: reproduceert niet meer (60fps). Spread 5×4: opgelost.
+  Methode-les gebankt: DOM zei opacity 0 terwijl de hint rendert, DOM .click() slaagde waar echte klik geblokkeerd was →
+  alleen pixels + elementFromPoint vertellen de waarheid.
+
+### BUNDEL → BOUWRONDE 4 (codotty) · TIM-CALLS uitgebreid
+Codotty: landscape plate-cover · rail scrollbar-goot · cold-load decode-gate (562/1287ms stalls) · tier-badge past op 360/393
+voor alle 3 tiers · openfade-shield: TAP TO SKIP zichtbaar zolang de shield leeft + shield weg zodra UI live · landscape widow
+· landscape ◀▶ van het glas af · help ✕ binnen de hoek · portrait linker schroef · uitgiftebak inner shadow · CLICK/TAP TO SKIP
+per pointer-type · 360×740 rail alleen reserveren wat nodig is.
+TIM-CALLS (a-e van eerder) + (f) "x" op de kaart vs samenvatting: aggregate labelen ("RETURNED 0.25 OF 3.00 STAKED") of
+weglaten? (g) CUTSCENE-chip hernoemen ("PACK OPENING · ON") en onder het saldo in gewicht?
