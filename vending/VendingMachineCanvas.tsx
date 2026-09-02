@@ -596,6 +596,16 @@ export interface VendingMachineCanvasProps {
   /** Tier LED color for the steady selection glow (difficulty identity color,
    *  never value/streak keyed — RG-C5). */
   ledColor?: string
+  /** R10 · autisk: HOLD THE MARQUEE AT PHASE 0. The opening's hero frame is a
+   *  held shot of the machine, and the scrolling wordmark happened to be
+   *  halfway through its cycle there — the marquee read `Z ... SW`, a split
+   *  logo, in the one frame the game uses to introduce itself. While this is
+   *  true the wordmark is drawn CENTRED and WHOLE (the same draw the reduced-
+   *  motion and backdrop machines already use), and the scroll starts from
+   *  that exact position when it is released, so the hand-over has no jump.
+   *  Presentation only: a boolean the caller already has (`openingOn`), never
+   *  a value, a streak or a session (RG-C5). */
+  marqueeHold?: boolean
 }
 
 /** Per-machine shells (Tim: each machine is its OWN machine). */
@@ -719,6 +729,7 @@ export function VendingMachineCanvas({
   onToggleSlot,
   slotSelectEnabled = false,
   ledColor = COL.neon,
+  marqueeHold = false,
 }: VendingMachineCanvasProps): React.ReactElement {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   // slotOrder mirrored into a ref so the dispense effect reads the value frozen
@@ -726,8 +737,12 @@ export function VendingMachineCanvas({
   const slotOrderRef = useRef(slotOrder)
   slotOrderRef.current = slotOrder
   // Props mirrored into refs so the single rAF loop reads current values.
-  const propsRef = useRef({ phaseKind, packCount, reducedMotion, tier, backdrop })
-  propsRef.current = { phaseKind, packCount, reducedMotion, tier, backdrop }
+  const propsRef = useRef({ phaseKind, packCount, reducedMotion, tier, backdrop, marqueeHold })
+  propsRef.current = { phaseKind, packCount, reducedMotion, tier, backdrop, marqueeHold }
+  /** When the hold was released, so the scroll can start from the centred
+   *  wordmark instead of jumping to wherever the global clock happened to be.
+   *  null while held; set on the first drawn frame after the release. */
+  const marqueeStartRef = useRef<number | null>(null)
   const dropsRef = useRef<DropAnim[]>([])
   const seenRef = useRef(0)
   const flapRef = useRef(0) // 0..1 flap swing amount, decays per frame
@@ -820,7 +835,7 @@ export function VendingMachineCanvas({
     let frame = 0
     const draw = (now: number): void => {
       raf = requestAnimationFrame(draw)
-      const { phaseKind: phase, packCount: count, reducedMotion: reduced, tier: tierNow, backdrop: bg } = propsRef.current
+      const { phaseKind: phase, packCount: count, reducedMotion: reduced, tier: tierNow, backdrop: bg, marqueeHold: hold } = propsRef.current
       // Background turntable machines idle at ~3fps (first frame always draws).
       frame++
       if (bg && frame > 1 && frame % 24 !== 0) return
@@ -917,11 +932,18 @@ export function VendingMachineCanvas({
         g.shadowBlur = 5 + 5 * neonPulse
         const lw = LOGO_H * LOGO_AR
         const ly = HEAD.y + (HEAD.h - LOGO_H) / 2
-        if (still) {
+        // See marqueeHold: the opening holds phase 0, and the scroll picks up
+        // FROM that position rather than from the global clock.
+        if (hold) marqueeStartRef.current = null
+        if (still || hold) {
           g.drawImage(logoImg, HEAD.x + (HEAD.w - lw) / 2, ly, lw, LOGO_H)
         } else {
+          if (marqueeStartRef.current === null) marqueeStartRef.current = now
           const cycle = lw + LOGO_GAP
-          const offset = ((now / 1000) * MARQUEE_PX_S) % cycle
+          // The offset that puts the wordmark exactly where the held frame
+          // drew it, so frame 1 of the scroll is frame 0 of the hold.
+          const centred = (HEAD.w + lw) / 2
+          const offset = (centred + ((now - marqueeStartRef.current) / 1000) * MARQUEE_PX_S) % cycle
           const xBase = HEAD.x + HEAD.w - offset
           for (let k = 0; k >= -2; k--) {
             g.drawImage(logoImg, xBase + k * cycle, ly, lw, LOGO_H)

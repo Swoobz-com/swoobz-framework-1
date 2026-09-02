@@ -1100,17 +1100,89 @@ const MQ_ATTACHED = `(min-width: ${BAND_MAX_W + 1}px) and (min-height: ${ATTACHE
 /** The band folds that r9 hands over from the attached console: landscape,
  *  SHORT, but as wide as a laptop. They need the band's arrangement and NOT
  *  its phone-sized cabinet - see the wide-band block in the sheet. */
-const MQ_BAND_WIDE = `(min-width: ${BAND_MAX_W + 1}px) and (orientation: landscape) and (max-height: ${ATTACHED_MIN_H - 0.02}px)`
+/** R10 · autisk: r9 gated this on ${BAND_MAX_W + 1}px of WIDTH, which is the
+ *  boundary between "phone band" and "laptop band" — but 940x800 is neither.
+ *  It is a landscape window one pixel inside the phone gate, so it got the
+ *  phone's 200px cabinet with 58% of the screen left as bare floor.
+ *
+ *  The cabinet's size is not a question about width classes: it is a question
+ *  about FREE AREA, and the band already knows both terms. The block now
+ *  starts one pixel above the widest PHONE fold in the gate set
+ *  (${BAND_PHONE_MAX_W}x393 and 740x360 render byte for byte as they did) and
+ *  the cabinet takes a WIDTH term alongside its height term, so it grows
+ *  continuously with the room instead of stepping at a breakpoint. At
+ *  ${BAND_PHONE_MAX_W + 1}px the width term yields the phone cap it replaces,
+ *  so there is no cliff at the join. */
+const BAND_PHONE_MAX_W = 852
+const MQ_BAND_WIDE =
+  `(min-width: ${BAND_PHONE_MAX_W + 1}px) and (orientation: landscape) and ` +
+  `(max-height: ${ATTACHED_MIN_H - 0.02}px), ` +
+  `(min-width: ${BAND_PHONE_MAX_W + 1}px) and (max-width: ${BAND_MAX_W}px) and (orientation: landscape)`
 /** The band caps the cabinet at 200px because a 393px-tall phone fold has
  *  nowhere to put more. A 1366x760 laptop has 760px, and the same cap there
  *  drew a 200px toy machine in the corner of an empty room. This is the cap
- *  for those folds; the height term in front of it still does the work, so it
- *  only binds from ~712px of viewport height up. */
-const BAND_WIDE_CAB_MAX = 380
+ *  for those folds; the two terms in front of it still do the work — height
+ *  binds on a short laptop fold (386px at 1280x720, 413 at 1366x760, 418 at
+ *  1440x767), width binds on a narrow one (940x800). R10 raises it from 380
+ *  so the machine, not the control column, is the first thing the eye ranks. */
+const BAND_WIDE_CAB_MAX = 460
+/** The width the two-column control band is guaranteed, whatever the cabinet
+ *  does. It is not a preference: it is the EXACT width the band's own gate
+ *  fold gives those columns today (${BAND_PHONE_MAX_W} - 24 of root padding -
+ *  12 of gap - 236 of stage track = 580), i.e. the widest the two columns have
+ *  ever had to be proven at. The cabinet's width term is whatever is left. */
+const BAND_CTRL_MIN_W = 580
+/** Root left+right padding in the band (6px 12px), plus the shell's column
+ *  gap. Written once so the width term cannot drift from the box it divides. */
+const BAND_ROOT_PAD_X = 24
+const BAND_COL_GAP = 12
+/* R10 · autisk (FOCUS, not FIT) asked for the passive control plates to rest
+   one notch darker on the wide band so the cabinet ranks first. It was BUILT
+   (a 6% wash as the plate's first background layer, under the ink so no text
+   was washed) and then REMOVED on the measurement: the machine caption on the
+   EASY plate reads 4.88:1 without it and 4.31:1 with it, i.e. the wash spends
+   a WCAG AA margin that this plate does not have. The hierarchy is bought with
+   SIZE instead, which costs no contrast: the cabinet cap goes 380 -> 460 and
+   the machine now stands 604px tall at 1366x760 against a 159px card.
+   NB the same measurement turned up a PRE-EXISTING defect, unrelated to this
+   round and not fixable without touching the colour register: on the band the
+   caption sits on the plate's --sk-lo stop rather than --sk-face, and on STORM
+   that reads 3.75:1 against the register's documented 5.10:1. Reported, not
+   patched. */
+/** The enamel plate's face, declared once. (It was extracted for the band's
+ *  shaded variant above; the variant went, the single source of the plate's
+ *  gradient stays, because that is worth having either way.) */
+const CARD_FACE_BG =
+  'linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 46%, var(--sk-lo) 100%)'
 /** Track = cabinet + the band's own two 18px arrow gutters (236 - 200), kept
  *  as one number so the cabinet can grow without the arrows landing on the
  *  glass again (r4's finding). */
 const BAND_ARROW_GUTTERS = 36
+/** R10 · the gutter as a CLEARANCE instead of a constant. 36px was derived at
+ *  852x393, where the cabinet is height-bound to 162px inside a 236px track —
+ *  i.e. the gutters were really 37px each and the arrows cleared the painted
+ *  body by 6px. On a band fold where the cabinet is bigger the same 36 leaves
+ *  18px a side, and since the painted body starts ${(MACHINE_BODY.left * 100).toFixed(1)}%
+ *  inside the canvas, a 44px arrow then lands ON the glass (measured -1.5px at
+ *  1024x600, -6.0px at 900x700). The gutter is written as the clearance it is
+ *  meant to be: arrow width + clear, less whatever inset the canvas already
+ *  gives, floored at the value the phone band proved. */
+const ARROW_BTN_PX = 44
+const BAND_ARROW_GLASS_CLEAR = 6
+/** The gap each turntable arrow keeps from the PAIR's painted edge in the
+ *  attached layout: the ▶'s measured distance from the console's right edge,
+ *  now shared by the ◀ against the cabinet's left edge. */
+const PAIR_ARROW_GAP_PX = 8
+/** Both gutters, as a CSS expression in --vend-cab. */
+const BAND_GUTTERS_CSS =
+  `max(${BAND_ARROW_GUTTERS}px, calc(${(ARROW_BTN_PX + BAND_ARROW_GLASS_CLEAR) * 2}px - var(--vend-cab) * ${(MACHINE_BODY.left * 2).toFixed(6)}))`
+/** What the cabinet's WIDTH term must set aside for those gutters. A constant,
+ *  because the gutter depends on the cabinet and the cabinet on the gutter:
+ *  74 is the largest gutter pair the width term can ever be asked for once it
+ *  binds (at ${BAND_PHONE_MAX_W + 1}px wide the cabinet is 163px and the pair
+ *  is 73.7px), so the control columns keep their guaranteed width at every
+ *  width in the range instead of only at the ends. */
+const BAND_GUTTER_RESERVE = 74
 /** R8 · N2. How much clear room the reveal overlays (settled receipt, rip
  *  cutscene) leave between their right edge and the console's left edge. The
  *  overlays are absolute children of `.vend-stage`, which is the cabinet
@@ -1123,6 +1195,16 @@ const REVEAL_CONSOLE_GAP_PX = 10
  *  fade so the last line is fully opaque once the player reaches the end. */
 const HELP_FADE_PX = 18
 const HELP_PAD_BOTTOM_PX = 26
+/** R10 · the TOP fade, mirroring the bottom one: with the header lifted out of
+ *  the scroller the first line now passes under a hard cut edge instead of
+ *  under the card's own padding, and an un-faded cut edge is the same glyph-
+ *  slicing defect r8 fixed at the bottom. Same size, so the box reads
+ *  symmetrical. */
+const HELP_FADE_TOP_PX = 18
+/** At or under this much overflow the scroller stops being a scrollport. See
+ *  the `helpScrolls` measurement — a 1px residual is not content, it is
+ *  rounding, and Windows answers it with a full scrollbar track. */
+const HELP_OVERFLOW_ROUND_PX = 2
 
 /** Turntable geometry: machines stand on a circle of this radius (px) and the
  *  plateau rotates 120° per step — the two background machines stay visible. */
@@ -1321,7 +1403,7 @@ function Card({
         // enamel plate bolted to a machine does not let the wall through.
         // The generated per-tier panel ART is deliberately gone — it was dark
         // mural work, and the panel is now the machine's own cream body.
-        background: 'linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 46%, var(--sk-lo) 100%)',
+        background: CARD_FACE_BG,
         border: '2px solid var(--sk-line)',
         borderRadius: 12,
         padding: '16px 16px 14px',
@@ -1671,6 +1753,10 @@ const RIP_RIBBON_H_FALLBACK = 84
 // rather than a constant that has to assume the worst case everywhere.
 const RIP_HEADER_TOP = 14
 const RIP_HEADER_CLEAR = 10
+/** The caption's ink pill (R10). Padding only — the header is MEASURED, so the
+ *  card grid's top floor absorbs the extra height on its own. */
+const RIP_HEADER_PILL_PAD_Y = 3
+const RIP_HEADER_PILL_PAD_X = 12
 // Two-line worst case, so the first frame errs toward too much clearance.
 const RIP_HEADER_H_FALLBACK = 30
 // The card FACE paints marginally larger than the modelled card box (its
@@ -2063,10 +2149,30 @@ function PackRipCutscene({
           lineHeight: '15px',
         }}
       >
-        <span style={{ whiteSpace: 'nowrap' }}>
-          {n === 1 ? 'YOUR PACK' : `YOUR ${n} PACKS`}
-        </span>{' '}
-        <span style={{ whiteSpace: 'nowrap' }}>· {outcome.tierLabel}</span>
+        {/* R10 · autisk: this caption is the one UI line the rip paints
+            straight onto the cabinet's CREAM enamel, and T.dim on cream
+            measured about 2:1 — a legend you cannot read on the exact frame
+            it is naming. Everything else the rip draws over the machine is
+            on its own dark ground, so the caption gets one too: an ink pill
+            in the same material as the SKIP key below it, sized to the text
+            (inline-block inside the centred row, so it still centres and
+            still wraps at the separator on a narrow stage). The type goes to
+            T.dimLift, the size the rest of the machine uses for a small
+            always-on label on a dark ground. */}
+        <span
+          style={{
+            display: 'inline-block',
+            padding: `${RIP_HEADER_PILL_PAD_Y}px ${RIP_HEADER_PILL_PAD_X}px`,
+            borderRadius: 999,
+            background: 'rgba(4,6,9,0.86)',
+            color: T.dimLift,
+          }}
+        >
+          <span style={{ whiteSpace: 'nowrap' }}>
+            {n === 1 ? 'YOUR PACK' : `YOUR ${n} PACKS`}
+          </span>{' '}
+          <span style={{ whiteSpace: 'nowrap' }}>· {outcome.tierLabel}</span>
+        </span>
       </div>
       <button
         type="button"
@@ -2697,7 +2803,11 @@ function SettledPanel({
         style={{
           position: 'absolute',
           top: 0,
-          left: 0,
+          // R10 · autisk nit: start at the cabinet's painted LEFT edge, the
+          // mirror of the right-hand clamp below, so the card centres on the
+          // machine instead of on the stage column. 0 everywhere the console
+          // is not bolted on, so portrait and the band are untouched.
+          left: 'var(--vend-clear-l, 0px)',
           // R8 · N2: stop at the console, never under it. See --vend-clear-r.
           right: 'var(--vend-clear-r, 0px)',
           bottom: 'var(--vend-panel-h, 0px)',
@@ -2914,9 +3024,40 @@ export function VendingExperience(): React.ReactElement {
   const c = useVendingController()
   const reduced = useReducedMotion()
   const [showHelp, setShowHelp] = useState(false)
+  /* R10 · autisk: the help scroller only scrolls when it has something worth
+     scrolling. A sub-pixel layout leaves 1px of scrollHeight on some folds,
+     and Windows answers a 1px overflow with a full classic scrollbar track
+     down a cream enamel plate. Measured, not guessed: at or under
+     HELP_OVERFLOW_ROUND_PX the box stops being a scrollport, which also gives
+     the content back the ~15px the track was taking, so the "overflow" it was
+     reporting usually disappears with it. */
+  const helpScrollRef = useRef<HTMLDivElement | null>(null)
+  const [helpScrolls, setHelpScrolls] = useState(true)
   // Pack-rip cutscene: player-toggleable; reduced-motion always skips it.
   const [cutsceneOn, setCutsceneOn] = useState(true)
   const [ripDone, setRipDone] = useState(false)
+  useEffect(() => {
+    if (!showHelp) return
+    const measure = (): void => {
+      const el = helpScrollRef.current
+      if (!el) return
+      // Measured in the mode it is CURRENTLY in, and the switch is stable in
+      // both directions: a vertical scrollbar costs WIDTH, so dropping it can
+      // only make the content shorter, never taller.
+      setHelpScrolls(el.scrollHeight - el.clientHeight > HELP_OVERFLOW_ROUND_PX)
+    }
+    measure()
+    window.addEventListener('resize', measure)
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined' && helpScrollRef.current) {
+      ro = new ResizeObserver(measure)
+      ro.observe(helpScrollRef.current)
+    }
+    return () => {
+      window.removeEventListener('resize', measure)
+      ro?.disconnect()
+    }
+  }, [showHelp, helpScrolls])
   const { state } = c
   // The ARMED machine on the turntable.
   const [machine, setMachine] = useState<VendingTierId>(state.selectedTier)
@@ -4340,9 +4481,27 @@ export function VendingExperience(): React.ReactElement {
           overflow-y: auto;
           overscroll-behavior: contain;
           padding-bottom: ${HELP_PAD_BOTTOM_PX}px;
-          -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
-          mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
+          /* R10: faded at BOTH cut edges now (the header left the scroller, so
+             the top edge is a real cut too), and the track is the card's own
+             palette instead of the Windows system chrome — a grey native
+             scrollbar down a cream enamel plate was the one piece of the panel
+             that did not belong to the machine. */
+          scrollbar-width: thin;
+          scrollbar-color: var(--sk-line) transparent;
+          -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, #000 ${HELP_FADE_TOP_PX}px, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
+          mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, #000 ${HELP_FADE_TOP_PX}px, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
         }
+        /* Rounded away: see HELP_OVERFLOW_ROUND_PX. */
+        .vend-help-scroll.is-static { overflow-y: hidden; }
+        .vend-help-scroll::-webkit-scrollbar { width: 8px; }
+        .vend-help-scroll::-webkit-scrollbar-track { background: transparent; }
+        .vend-help-scroll::-webkit-scrollbar-thumb {
+          background: var(--sk-line);
+          border-radius: 4px;
+        }
+        /* The header the ✕ hangs on: chrome above the scroller, on the card's
+           own plate, with the same 18px the card's top padding gives it. */
+        .vend-help-head { padding-bottom: 6px; }
         /* ── THE LED WELL: every money digit on the console ─────────────── */
         .vend-ledwell {
           position: relative;
@@ -4570,8 +4729,19 @@ export function VendingExperience(): React.ReactElement {
            value is 0 so portrait and compact landscape (no attached console)
            are untouched. The rip reads its own clientWidth for the card grid,
            so the spread re-lays itself inside the clear column for free. */
-        .vend-stage { --vend-clear-r: 0px; }
+        .vend-stage { --vend-clear-r: 0px; --vend-clear-l: 0px; }
+        /* R10 · autisk nit: THE RECEIPT WAS CENTRED ON THE BOX, NOT ON THE
+           MACHINE. --vend-clear-r already stops the overlay at the cabinet's
+           painted RIGHT edge (the console's left, less the seam), but the
+           overlay still started at the stage box's left edge — and the painted
+           body starts ${(MACHINE_BODY.left * 100).toFixed(1)}% of the canvas
+           further in. Half of that inset is exactly how far off centre the
+           card sat: measured 24.3px at 1366x768, 26.8 at 1440x900, 28.8 at
+           1920x1080. Giving the overlay the same inset on the LEFT makes its
+           box the painted machine itself, so a centred card is centred on the
+           machine, at every fold, with no measurement round-trip. */
         .vend-attached .vend-stage {
+          --vend-clear-l: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${MACHINE_BODY.left.toFixed(6)});
           --vend-clear-r: max(
             0px,
             calc((100% + var(--vend-cab)) / 2 - var(--vend-cab) * ${CONSOLE_LEFT.toFixed(5)} + ${REVEAL_CONSOLE_GAP_PX}px)
@@ -4592,7 +4762,25 @@ export function VendingExperience(): React.ReactElement {
            the console. */
         .vend-attached .vend-arrow-next {
           right: auto !important;
-          left: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${(CONSOLE_LEFT + CONSOLE_GEOM.w).toFixed(5)} + 8px) !important;
+          left: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${(CONSOLE_LEFT + CONSOLE_GEOM.w).toFixed(5)} + ${PAIR_ARROW_GAP_PX}px) !important;
+        }
+        /* R10 · autisk nit: MIRRORED AROUND THE PAIR. The ▶ was placed against
+           the console's right edge (a measured ${PAIR_ARROW_GAP_PX}px) while
+           the ◀ still sat at the stage box's rest inset, which is a different
+           distance from the CABINET's painted left edge at every fold: 12.6px
+           at 1366x768, 19.9 at 1440x900, 26.0 at 1920x1080 against the ▶'s
+           constant 8. The pair is the object, so both arrows are placed
+           against the object's painted edges with the same gap.
+           max() keeps the r4 viewport-edge clamp as a FLOOR: the mirrored
+           position is always further from the screen edge than the rest inset
+           (the attached console only exists from 354px of cabinet up, where
+           the expression is >= -3.4px against a -8px rest), so the clamp only
+           ever wins when it genuinely has to. */
+        .vend-attached .vend-arrow-prev {
+          left: max(
+            var(--vend-arrow-inset),
+            calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${MACHINE_BODY.left.toFixed(6)} - ${PAIR_ARROW_GAP_PX + ARROW_BTN_PX}px)
+          ) !important;
         }
         /* R7 · finding 4: the CHASSIS SLAB behind the joint. See
            SEAM_SLAB_* for why a cast shadow was not enough. z-index 6 is above
@@ -5325,7 +5513,11 @@ export function VendingExperience(): React.ReactElement {
           grid-column: 1 / span 2;
           grid-row: 2;
           font-family: ${T.mono};
-          font-size: 10.5px;
+          /* R10 · autisk nit: 11px, the floor r8 set for every small always-on
+             string on this machine. The row-2 span is 195px at 393w and 180 at
+             360w against a string that measures 174/164 at this size, so the
+             ellipsis the badge exists to avoid stays 20px away. */
+          font-size: 11px;
           font-weight: 700;
           letter-spacing: 0.06em;
           line-height: 12px;
@@ -5865,6 +6057,52 @@ export function VendingExperience(): React.ReactElement {
              the fold that actually wraps: portrait and desktop give these
              labels a single line and are untouched. */
           .vend-label { text-wrap: pretty; text-wrap: balance; }
+          /* ── R10 · BLOCKER: THE BAND NEVER TOOK THE REVEAL DIM ───────────
+             RevealScrim is an absolute child of .vend-stage (z 4 inside a
+             stage that is z 1). In the ATTACHED layout that is the whole
+             frame, because the console lives inside the stage and dims itself
+             through .vend-console::after. In the BAND — which since r9 is the
+             layout every laptop-short fold gets — the controls are a SIBLING
+             column at z 3, i.e. above the stage and therefore above the scrim
+             by construction: autisk measured the cream cards at .81-.98 while
+             the cabinet went to .52 (spread .463 against .066 attached).
+
+             Raising the scrim over the controls was rejected for the same
+             reason it was rejected in r7 (see REVEAL_SCRIM_Z): a scrim above
+             z 3 is also above the receipt and the rip, which are z 5/6 inside
+             a z-1 stage — it would dim the very cards the reveal exists to
+             show. So the band's controls take the SAME dim the console takes,
+             as their own ::after, at the same alpha over the same colour,
+             pointer-transparent so every control under it stays live.
+
+             DIRECT children only, and only the ones with a PAINTED face: the
+             room behind the column is already dimmed by the scrim, so a layer
+             over the gaps between cards would dim that room twice and paint a
+             visible rectangle around the column. The disclosure slot (no
+             face) and the money strip (a translucent gradient over the
+             already-dimmed room) are deliberately not in the list. */
+          /* Every one of these is given position: relative first. The VEND
+             key is not positioned by default, and an inset-0 pseudo on an
+             unpositioned element resolves against the nearest positioned
+             ANCESTOR — which here is .vend-controls itself, i.e. the key's dim
+             covered the entire control block and every card took the dim
+             twice (measured: effective alpha 0.709 against a nominal 0.46,
+             which is exactly 1-(1-a)^2). Caught by colouring each selector's
+             pseudo separately and reading the pixel. */
+          .vend-controls > .vend-card,
+          .vend-controls > .vend-cta,
+          .vend-controls > .vend-band-chiprow > .vend-hwkey { position: relative; }
+          .vend-controls > .vend-card::after,
+          .vend-controls > .vend-cta::after,
+          .vend-controls > .vend-band-chiprow > .vend-hwkey::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            z-index: 3;
+            pointer-events: none;
+            background: rgba(${REVEAL_SCRIM_RGB}, var(--vend-reveal-dim, 0));
+          }
         }
         /* ── R9 · THE BAND ON A LAPTOP-WIDE, LAPTOP-SHORT FOLD ─────────────
            r9 sends every landscape viewport under 768px tall to the band,
@@ -5895,11 +6133,30 @@ export function VendingExperience(): React.ReactElement {
            as they did before this round. */
         @media ${MQ_BAND_WIDE} {
           .vend-root {
-            --vend-cab: min(${BAND_WIDE_CAB_MAX}px, calc((100dvh - 156px) * 0.6842));
+            /* THREE terms, one min(): the cap, the height the fold has for a
+               520/760 cabinet, and the width left over once the two control
+               columns have their guaranteed ${BAND_CTRL_MIN_W}px. The width
+               term is what 940x800 was missing — it yields 200px at
+               ${BAND_PHONE_MAX_W + 1}px (exactly the phone cap it takes over
+               from) and grows from there, so nothing steps at the join. */
+            --vend-cab: min(
+              ${BAND_WIDE_CAB_MAX}px,
+              calc((100dvh - 156px) * 0.6842),
+              calc(100vw - ${BAND_ROOT_PAD_X + BAND_COL_GAP + BAND_GUTTER_RESERVE + BAND_CTRL_MIN_W}px)
+            );
           }
           .vend-shell {
-            grid-template-columns: minmax(0, calc(var(--vend-cab) + ${BAND_ARROW_GUTTERS}px)) minmax(0, 1fr);
+            /* The track is the cabinet plus the arrows' measured clearance
+               (BAND_GUTTERS_CSS), not a constant 36 — see that const. */
+            grid-template-columns: minmax(0, calc(var(--vend-cab) + ${BAND_GUTTERS_CSS})) minmax(0, 1fr);
             align-items: center;
+            /* R10 · autisk: the band was TOP-HEAVY (38px of head room against
+               166px of floor at 1366x760). The row hugged the top because a
+               grid's default align-content is start and the shell is stretched
+               to the viewport by the root's flex. Centring the row is the whole
+               fix: the machine stands in the middle of its room instead of
+               hanging off the ceiling, and head and foot come out level. */
+            align-content: center;
             max-width: 1180px;
             margin-left: auto;
             margin-right: auto;
@@ -6478,6 +6735,11 @@ export function VendingExperience(): React.ReactElement {
                     // Swoobz accent (Tim): selection glow is the brand cyan on
                     // every machine, not the per-tier LED color.
                     ledColor={T.cyan}
+                    /* R10 · autisk: the opening's hero frame caught the
+                       marquee mid-cycle and introduced the game with a split
+                       wordmark. Held at phase 0 for the whole opening, then
+                       released into the scroll from that same position. */
+                    marqueeHold={openingOn}
                   />
                 </div>
               )
@@ -6795,11 +7057,29 @@ export function VendingExperience(): React.ReactElement {
             else, because that half of Tim's correction applies everywhere.
             Own stacking layer: the 3D turntable's side machines must never
             paint over the controls. ── */
-        <div className="vend-controls" style={{ display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', zIndex: 3 }}>
+        <div
+          className="vend-controls"
+          /* R10 · blocker: the band's half of the uniform reveal dim. Same
+             value the attached console reads, so the two layouts cannot drift
+             apart; the per-card ::after that consumes it is in the band block. */
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+            position: 'relative',
+            zIndex: 3,
+            ['--vend-reveal-dim' as string]: String(consoleRevealDim),
+          }}
+        >
           <Card className="vend-card-id">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <div>
-                <div style={{ fontFamily: T.mono, fontSize: 10, letterSpacing: '0.22em', color: 'var(--sk-ink-soft)' }}>
+                {/* R10 · autisk nit: 10px was the last sub-11px string on the
+                    band's plates (r8 lifted the legal and seed lines to 11 for
+                    the same reason). The eyebrow is the brand line; it does not
+                    get to be the one thing on the machine you have to lean in
+                    for. Measured for fit at the narrowest band fold. */}
+                <div style={{ fontFamily: T.mono, fontSize: 11, letterSpacing: '0.22em', color: 'var(--sk-ink-soft)' }}>
                   SWOOBZ ORIGINALS
                 </div>
                 <div
@@ -6903,7 +7183,7 @@ export function VendingExperience(): React.ReactElement {
             {overBalance ? <span>{disclosureCopy}</span> : ''}
           </div>
 
-          <div style={{ display: 'flex', gap: 8 }}>{cutsceneToggle}</div>
+          <div className="vend-band-chiprow" style={{ display: 'flex', gap: 8 }}>{cutsceneToggle}</div>
 
           <Card>
             <Label>PACK PRICE · USDC</Label>
@@ -7042,8 +7322,18 @@ export function VendingExperience(): React.ReactElement {
                   containing block's CONTENT box, so the fade parked one whole
                   line above the cut edge and the last line was still sliced.
                   Measured, then replaced.) */}
-              <div className="vend-help-scroll">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              {/* R10 · autisk: THE CLOSE CONTROL LEFT THE SCROLLER.
+                  r8 put the header INSIDE .vend-help-scroll, so on every short
+                  fold the ✕ scrolled off the top with the text (-44px at
+                  1366x768, -90 at 1024x600, -198 at 393x852) and portrait has
+                  no Escape key. A modal's close control is chrome, not
+                  content: it is a flex sibling ABOVE the scroller now, so it
+                  is pinned at every scroll position by construction rather
+                  than by a sticky rule that a scroll container can defeat. */}
+              <div
+                className="vend-help-head"
+                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flex: '0 0 auto' }}
+              >
                 <Label>HOW IT WORKS</Label>
                 <button
                   type="button"
@@ -7067,6 +7357,7 @@ export function VendingExperience(): React.ReactElement {
                   ×
                 </button>
               </div>
+              <div className={`vend-help-scroll${helpScrolls ? '' : ' is-static'}`} ref={helpScrollRef}>
               {/* R3 · jesse red NO 3. This card became CREAM enamel in the
                   INKHW round but its type stayed tuned for the dark plaque it
                   used to be: the section headings rendered #e8ecf1 on #EAE3D0

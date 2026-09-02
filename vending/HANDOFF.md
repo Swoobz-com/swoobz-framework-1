@@ -1056,3 +1056,18 @@ brede band = compositie-call.
   166 onder) → cap 440-470 op ≥1280 + kolommen iets donkerder in rust (compositie-call autisk: band FIT ok, FOCUS niet).
 
 ### BUNDEL → BOUWRONDE 10 (codotty): band-scrim (blocker) · help-header · rip-caption · <941-band · marquee-hold · nits
+
+### BOUWRONDE 10 = GECOMMIT — orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37, cutscene-1366x760 + marquee VIEWED)
+(1) Band-scrim: kaarten krijgen dezelfde `::after`-dim als de console (`--vend-reveal-dim`); Δα kaart-vs-kast ≤ .014 op 1366×760/
+1024×600/1280×720 (was .463); onderliggende bug: `inset:0` pseudo op NIET-gepositioneerde `.vend-cta` dekte het hele blok → dubbel
+gedimd (α .709 = 1−(1−.46)²) → `position:relative`. 852×393 settled: bon dekt de hele kast, geen referentie (eerlijk gemeld).
+(2) Help: ✕ + rail in card-header (flex-sibling, geen sticky), ✕ constant y op 5 folds; thin scrollbar in palette; top-fade;
+≤2px overflow weggerond. (3) Rip-caption op inkt-pill: 7.96-8.40:1 alle tiers. (4) Smalle band: kast-cap krijgt een BREEDTE-
+term `min(460, (100dvh−156)×.6842, 100vw−690)` vanaf 853px → 940×800: 250px, 900×700: 210px, telefoon-band byte-identiek.
+(5) Wide-band cap 380→460 (413px op 1366×760), kolom gecentreerd; luminantie-wash op kaarten GEBOUWD EN VERWIJDERD (caption
+4.88→4.31 contrast). Pre-existing gevonden: band-mode STORM-caption 3.75:1 (caption op `--sk-lo`, register berekend op
+`--sk-face`) → Tim/artotty kleurregister-call (n). (6) `marqueeHold` prop in VendingMachineCanvas (32 regels, enige canvas-edit
+in 10 rondes): wordmark heel en gecentreerd tijdens de opening, scroll start vanaf die offset. (7) ◀▶ gespiegeld om de PAIR
+(gap 8.0/8.0), band-pijlen 6px van het glas (waren erop); bon via `--vend-clear-l` op het geschilderde machine-midden (0-2px);
+eyebrow + portrait-badge 11px. Standing gate `_orch-r5-gates` nu 27/27 incl. 1024×600/1366×760/940×800. Twee probes wezen naar
+vreemde poorten (waarvan één 5283 = Tim) → nu `process.env.URL`.
