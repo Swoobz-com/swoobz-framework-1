@@ -1125,3 +1125,26 @@ Gates: r5-gates ALL PASS (15 folds×3 + help + rotate), r13-measure 0 fails/0 su
 (differentieel tegen HEAD), parity 0 + monotone 580→1080, no-pop 0.00 (incl. 1366×760), tierdiff 0.00, ease = HEAD, scrim pair
 ≤.0094, headed scrollbars 15/15, journey 4/4, a11y FULL 45/45 + COMPACT 30/30, reduced-motion ok. Opening compact t2900 VIEWED:
 console fade-t in op zijn plek. Nit: VEND-label wrapt met hangende "·" op regel 1 (gate-literal, niet aangeraakt).
+- **jesse r13: comprehension PASS** (compact console = "genuine success": geld/kosten/steppers/wisselen/top prize/help allemaal
+  ✅, VEND-wrap leest als één knop). Premium-look FAIL op 1 item: **R1 reveal-payout-ribbon zonder backing over de doodle +
+  glazen tray op de COMPACT tier** (1366×760, 1024×600) — op FULL/portrait staat hij op de donkere vloer → ribbon onder de kast of
+  dezelfde donkere scrim als de MULTIPLIER-strip (codotty). GEEL: help-copy "or the buttons" op compact zonder tier-keys
+  (themotty/codotty; tweede keer dit patroon); tier-badge 350px van de pijlen → puls bij rotate; rotate-gate leest als error-scherm
+  (geen crème/amber/cyaan/wordmark, phone-icoon in de verkeerde oriëntatie, geen pijl) → artotty→codotty; topstrip leest als
+  app-header, niet als kast (geen comprehension-fail). Standing yellows (COLLECT, CUTSCENE, drie "x") staan.
+- **autisk r13: NO-GO.** CLOSED: console 9/9 flush ≤.013, alkoof ≤1px, geen bandcol, 44px 0, tierdiff 0.00 (52 FULL/34 COMPACT),
+  ease op curve, scrim strip=console=.554, naad ≤15.7/chroma 9, lampen, bon+COLLECT 9/9, help, reduced-motion, rotate-gate,
+  portrait 0.80% (=marquee), pair-continuïteit 767↔768 = 0.00. BLOCKERS (alle COMPACT): B1 `.vend-rail` overflow:auto 29px over →
+  native scrollbar in de VENDING-band (r11/12-blocker terug in nieuwe container) → hidden + hash truncaten/hoogte; B2 CTA
+  "SKIP · SHOW ALL PACKS" 180px in 160px box → "CP · SHOW ALL PAC" → 12px in COMPACT; B3 buurmachine schijnt tijdens de opening-fade
+  door de translucente console op de PRICE-well → console als OPAAK object infaden (backing plate/wipe). FOUTEN: VEND-wrap
+  hangende "·" (3px overshoot) + systemisch: 4 andere wraps breken op een separator → nowrap-groepen; sub-11px in SETTLED (10px
+  multiplier-sublabel, 9.5px gold-chip, 360 legal 9.5) — r13-gate mat alleen READY; ENTER CODE/keypad gecentreerd op de KAST
+  (122/142px van de pair-as) én nog los donker glas → op pair-as + console-tokens; opening-hero: kast 122px links van
+  alkoof-midden (console reserveert) → camera op kast tijdens dolly, settle op pair bij fade; topstrip = browser-toolbar
+  (viewport-breed, drop-shadow) → op pair-breedte met chassis-vocabulaire (jesse zei hetzelfde); OBSIDIAN wells lezen niet als
+  inzet → lichte inner-bevel; marquee-wordmark meestal fragment → wordmark vast + message-strip; COMPACT toont naam noch
+  gold-rate (spec E2 staat dat toe, HANDOFF zei "keys in strip") → badge `EASY · TIDE · 1 IN 20 · UP TO 100x` als het past.
+  Nits: rotate-icoon liggend zonder pijl; chip-grid 2+1; code-panel verdwijnt bij settled (gat); munt-glyph zonder lucht.
+
+### BUNDEL → BOUWRONDE 14 (codotty): autisk B1-B3 + F1-F9 + jesse R1-R4 + nits
