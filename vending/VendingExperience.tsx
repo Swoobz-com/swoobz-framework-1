@@ -779,6 +779,193 @@ function skinUi(s: ConsoleSkin): {
   return { plaqueTop: s.hi, plaqueBottom: s.lo, keyTop: s.hi, keyBottom: s.lo, frame: s.frame, label: s.ink }
 }
 
+/* ── R7 · BLOCKER 1: THE SKIN EASE HAD TO BECOME A PAINT ──────────────────────
+   Round 5 declared `transition: background 700ms` on every skinned surface and
+   called the ease done. It never existed. The console face is
+   `linear-gradient(180deg, var(--sk-hi), var(--sk-face), var(--sk-lo))`, i.e. a
+   background-IMAGE, and a background-image is not an interpolable type: the
+   browser swaps the whole gradient on the frame the variable changes. autisk
+   measured the result as a single 60/255 channel step on the console face while
+   the cabinet was still 600ms from finishing its rotation — a STORM console
+   bolted to a TIDE cabinet for most of a second. Only bare `color` eased,
+   because colour IS interpolable.
+
+   The fix is to move the ease off the PROPERTY and onto the VARIABLE. An
+   unregistered custom property has the syntax `*`, so it can only ever be
+   swapped discretely. Registering each colour var with `syntax: '<color>'`
+   makes it a real colour to the animation engine, so the browser interpolates
+   the VARIABLE and every gradient stop, border, shadow and legend that reads it
+   repaints from the interpolated value — one ease, one clock, on the same frame
+   the turntable's transform starts, because both are driven by the same style
+   change on the same element.
+
+   Consequence, and the reason the old per-element declarations are deleted
+   below: if the variable eases AND the element also declares
+   `transition: color 700ms`, the element restarts a 700ms colour transition on
+   EVERY frame the variable moves, which drags the visible change far past
+   700ms. The variable owns the clock now; the elements own nothing but their
+   60ms press. */
+/* ── R7 · FINDING 5: ONE LAMP COLOUR, ONE POLARITY ───────────────────────────
+   The key lamps took their lit colour from TIER_ROOMS[t].led, so the row drew
+   three different hues (mint / periwinkle / amber) and, on STORM, INVERTED:
+   the periwinkle lit dot read lighter and hollower than the ink-line seat the
+   two unlit dots sat in, so the armed machine looked like the disabled one.
+   The approved board (`shots-dashboard-options/option-2.png`) draws all three
+   lamps as the SAME amber bulb in the same dark bezel; only one of them is
+   burning. That is what a real panel does, and it is the only polarity a
+   player can read at a glance.
+   The bezel is the LED well's own dark (#0E1116) rather than var(--sk-line),
+   because --sk-line is a per-tier ink and on TIDE it is warm enough that a
+   cream plate made the seat read as a smudge. Constant bezel, constant bulb,
+   the ONLY thing keyed to state is which one is lit. The per-tier accent stays
+   where it belongs: on the key RING (var(--sk-accent)), untouched. */
+/* ── R7 · BLOCKER 2: THE REVEAL SCRIM WAS ANCHORED TO A COLUMN ───────────────
+   Same fault class as the r6 contact shadow, one layer up. The settled
+   receipt and the rip cutscene each painted their own dim as the BACKGROUND of
+   an overlay that is an absolute child of the stage COLUMN. The column is the
+   cabinet plus its rail and code panel — it is not the machine, and since r5
+   it is not even the whole machine: the side console is a separate absolute
+   box at z-index 7, OUTSIDE that overlay and above it. autisk measured the
+   result: the cabinet face dimmed to a luminance ratio of .56, the console
+   face bolted to it stayed at 1.00, and the boundary was a hard 3px step down
+   the full height at x=356 and x=841 — a spotlight cut in the shape of a DIV.
+
+   The room does not have a column in it. So the dim stops being a background
+   on a box that happens to be that shape and becomes its own layer that dims
+   EVERYTHING uniformly — room plate, cabinet, seam, console, rail, panel — at
+   one alpha, with no edges inside the frame to step across. The overlays keep
+   only what is genuinely theirs: the receipt keeps its card, the rip keeps its
+   gold RAY tint (a soft radial that already reaches zero before the box edge,
+   so it cannot cut). Contrast for the cards comes from the cards, which is
+   what the brief asks for and what a lightbox does.
+
+   Alpha: .46 lands the whole frame at a .56-.57 luminance ratio, i.e. exactly
+   the depth the cabinet already had, now shared. The cutscene keeps its
+   lighter veil (Tim: geen zwart panel in de cutscene).
+   z-order inside the stage: scrim 8 (over the console's 7), content 9. The
+   scrim is pointer-events:none, so every control it dims is still live —
+   the property the r5 z-index 7 was protecting. */
+const REVEAL_DIM_SETTLED = 0.46
+const REVEAL_DIM_CUTSCENE = 0.4
+/* Z-ORDER, and why it is NOT simply "scrim on top".
+   The obvious build puts the scrim above the console (8) and the receipt above
+   the scrim (9). It measures perfectly and it silently INVERTS the r5 decision
+   that put the console at 7: the reveal cards, which reach ~31px into the
+   console's left edge at 1440, would start painting OVER the controls instead
+   of behind them. Dimming the console is not worth re-deciding that.
+   So the stack is unchanged from r6 — scrim 4 (over the room, the turntable,
+   the rail and the code panel), receipt 5, rip 6, console 7 — and the console
+   takes the SAME dim on itself, as its own ::after, at the same alpha over the
+   same colour. It is not a column: it is the console's exact shape, which is
+   the one shape that dimming the console is allowed to be. */
+const REVEAL_SCRIM_Z = 4
+const REVEAL_RECEIPT_Z = 5
+const REVEAL_RIP_Z = 6
+/** The scrim's own colour, published so a probe can invert the composite and
+ *  recover the effective alpha per pixel (the only content-independent way to
+ *  prove the dim is uniform: a plain settled/ready ratio also contains every
+ *  pack that vended in between). */
+const REVEAL_SCRIM_RGB = '4, 6, 9'
+
+/** The uniform dim. Two measured decisions in five lines:
+ *
+ *  1. OVERSIZED. It is an absolute child of the stage, and the stage box is the
+ *     cabinet column — the exact box whose shape was the bug. Reaching a
+ *     viewport past it in every direction makes the layer the ROOM's size in
+ *     every layout without measuring anything, and `.vend-root { overflow: clip }`
+ *     is what stops it there. Measured cost below.
+ *
+ *  2. NO backdrop-filter. The previous overlays each blurred their own backdrop
+ *     at 2.5-3px and the temptation was to move that blur here. It cannot come:
+ *     `.vend-carousel-item` carries `will-change: transform` inside the
+ *     turntable's preserve-3d context, so the front cabinet is its own
+ *     composited layer, and Chrome does NOT include it in this element's
+ *     backdrop root. Measured at 1440x900 in the settled state, front cabinet
+ *     luminance: 27.7 undimmed, 21.7 with blur(3px) on the scrim, 17.7 without
+ *     it — i.e. WITH the blur the cabinet was still the one thing in the frame
+ *     that did not take the full dim, which is the exact defect this scrim
+ *     exists to remove, just three quarters of a stop smaller. The dim is a
+ *     flat composite instead, and it is exact: dst = (1-a)*src + a*base holds
+ *     to within a rounding unit on the cabinet, the console, the room plate and
+ *     the code panel alike. Contrast for the receipt comes from the receipt. */
+function RevealScrim({ dim }: { dim: number }): React.ReactElement {
+  return (
+    <div
+      aria-hidden
+      className="vend-reveal-scrim"
+      style={{
+        position: 'absolute',
+        top: '-100vmax',
+        left: '-100vmax',
+        right: '-100vmax',
+        bottom: '-100vmax',
+        zIndex: REVEAL_SCRIM_Z,
+        pointerEvents: 'none',
+        background: `rgba(${REVEAL_SCRIM_RGB}, ${dim})`,
+      }}
+    />
+  )
+}
+
+/* ── R7 · NIT (d): NOTHING MOVES UNDER THE THUMB ─────────────────────────────
+   Measured at 360x740 and 393x852: pressing VEND moved the CTA down 6.00px in
+   ONE frame, 130-160ms after the tap, under the finger that was still on it.
+   r6 recorded this as "CTA-label en rail-groei op HETZELFDE frame" and read it
+   as the disclosure slot. It is not: the rail growth is separate, and the
+   disclosure slot is fixed-height and merely moved WITH the CTA. The cause is
+   the CTA's own content. In the ready state its label ends in an amber LED
+   well, a bordered, padded box 27px tall; in the vending state the label is
+   the bare words SKIP · SHOW ALL PACKS, a 21px line. The button is
+   content-height and bottom-anchored, so losing 6px of content moved its TOP
+   edge down 6px.
+   A 700ms ease on that is the wrong fix — it animates a control under a
+   finger instead of not moving it. The height is RESERVED instead: the CTA's
+   line box is pinned to the well's outer height in every state, and the well's
+   own leading is pinned to the value that produces exactly that box. Both
+   numbers are explicit rather than inherited from `normal`, so a font fallback
+   moves neither. */
+const CTA_LINE_PX = 27
+/** 27 minus the well's own box: 2px of padding and 1px of border per side. */
+const CTA_WELL_LINE_PX = CTA_LINE_PX - 2 * 2 - 2 * 1
+
+const LAMP_LIT = '#FFB63A'
+const LAMP_GLOW = 'rgba(255, 182, 58, 0.55)'
+const LAMP_BEZEL = '#0E1116'
+const LAMP_SHADOW_LIT = `0 0 7px ${LAMP_GLOW}, inset 0 1px 1px rgba(255, 236, 200, 0.55), 0 0 0 1px ${LAMP_BEZEL}`
+const LAMP_SHADOW_UNLIT = `inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 0 1px ${LAMP_BEZEL}`
+
+const SKIN_EASE_MS = 700
+/** The turntable's own curve (`transform 700ms cubic-bezier(0.35,0.9,0.3,1)`),
+ *  written once so the enamel and the rotation cannot drift apart. */
+const SKIN_EASE_CURVE = 'cubic-bezier(0.35, 0.9, 0.3, 1)'
+/** Every custom property that carries a COLOUR into a gradient, a border, a
+ *  shadow or a legend, with its TIDE value as the registered initial — TIDE is
+ *  the machine the game opens on, so the initial value is the first paint and
+ *  nothing flashes before React writes the inline vars. Order is irrelevant;
+ *  completeness is not: an unregistered var in this set is a surface that still
+ *  snaps. `--tier-panel` is a `url()` and is deliberately absent. */
+const SKIN_COLOR_VARS: readonly (readonly [string, string])[] = [
+  ['--sk-face', CONSOLE_SKIN.easy.face],
+  ['--sk-hi', CONSOLE_SKIN.easy.hi],
+  ['--sk-lo', CONSOLE_SKIN.easy.lo],
+  ['--sk-deep', CONSOLE_SKIN.easy.deep],
+  ['--sk-line', CONSOLE_SKIN.easy.line],
+  ['--sk-ink', CONSOLE_SKIN.easy.ink],
+  ['--sk-ink-soft', CONSOLE_SKIN.easy.inkSoft],
+  ['--sk-accent', CONSOLE_SKIN.easy.accent],
+  ['--sk-accent-dim', CONSOLE_SKIN.easy.accentDim],
+  ['--sk-shade', CONSOLE_SKIN.easy.shade],
+  ['--sk-screw-hi', CONSOLE_SKIN.easy.screwHi],
+  ['--sk-screw-lo', CONSOLE_SKIN.easy.screwLo],
+  ['--tier-led', TIER_ROOMS.easy.led],
+  ['--tier-plaque-top', TIER_UI.easy.plaqueTop],
+  ['--tier-plaque-bottom', TIER_UI.easy.plaqueBottom],
+  ['--tier-key-top', TIER_UI.easy.keyTop],
+  ['--tier-key-bottom', TIER_UI.easy.keyBottom],
+  ['--tier-frame', TIER_UI.easy.frame],
+  ['--tier-label', TIER_UI.easy.label],
+] as const
+
 /** The side console's width as a fraction of the cabinet BODY width. The board
  *  (`shots-dashboard-options/option-2.png`) draws the console at 0.677 of the
  *  cabinet; the spec says "≈ 0.6". 0.62 is the value that satisfies both ends
@@ -812,6 +999,25 @@ const CONSOLE_GEOM = {
  *  It is what makes the pair read as two BOLTED PARTS rather than one moulded
  *  slab — the console has its own ink edge, its own screws and its own
  *  shadow into the joint, exactly like option-2. */
+/* ── R7 · FINDING 4: THE SEAM WAS A WINDOW, NOT A JOINT ──────────────────────
+   r6 closed round-5 flag (k) as far as a cast shadow can: the console covers
+   96.2% of the right turntable ghost and the remaining strip was put in the
+   console's own shadow. autisk re-measured it and the strip is still a WINDOW —
+   chroma up to 40 and a recognisable tray block showing through the ~12px gap
+   between the cabinet's flank and the console. A shadow darkens a machine; it
+   does not stop it being a machine.
+   The joint gets a CHASSIS instead: an opaque slab in the pair's own
+   coordinate space (the same --vend-cab fractions every other console
+   dimension is written in, so it cannot drift), spanning the seam plus a small
+   overlap onto both parts, running the full body height. Flat, not graded: the
+   gate is a luminance RANGE down the seam, and a vertical gradient spends that
+   budget for nothing a player can see at 12px wide. Dark lacquer in the ink
+   line's own family, constant across tiers — a chassis is structure, and the
+   structure is the thing that does NOT change per machine. */
+const SEAM_SLAB_OVERLAP_PX = 2
+const SEAM_SLAB_BLEED_PX = 2
+const SEAM_SLAB_FILL = '#0E1116'
+
 const CONSOLE_SEAM = 0.028
 /** The console's LEFT edge inside the cabinet canvas box, x --vend-cab. */
 const CONSOLE_LEFT = CONSOLE_GEOM.bodyRight + CONSOLE_SEAM
@@ -1010,7 +1216,9 @@ function Card({
             borderRadius: 1,
             background: 'var(--tier-led, rgba(0,240,255,0.5))',
             opacity: 0.45,
-            transition: 'background 700ms ease',
+            // R7 · blocker 1: --tier-led is a registered <color> now and eases
+            // on the root. A local `background 700ms` on top of that would
+            // restart every frame and smear the seam past the turntable.
           }}
         />
         {children}
@@ -1061,7 +1269,8 @@ function Card({
           background: 'var(--tier-led, #00F0FF)',
           boxShadow: '0 0 7px var(--tier-led, #00F0FF), inset 0 1px 1px rgba(0,0,0,0.35)',
           opacity: 0.8,
-          transition: 'background 700ms ease',
+          // R7 · blocker 1: the variable carries the ease (see SKIN_COLOR_VARS);
+          // this also finally eases the box-shadow glow, which never could.
         }}
       />
       {/* Inner hairline: the enamel's stamped edge, ink not gold. */}
@@ -1700,6 +1909,14 @@ function PackRipCutscene({
   const beating = stage === 'flip'
 
   return (
+    <>
+      {/* R7 · blocker 2, the cutscene half: the rip's veil had the same
+          column-shaped dim baked into its own background (rgba(3,5,8,0.6) at
+          55%, still 0.32 at the box edge), so the cabinet dimmed and the
+          console bolted to it did not. The DARK moves out to the uniform
+          scrim; what stays here is the gold RAY, which is art, is a soft
+          radial, and already reaches zero inside the box. */}
+      <RevealScrim dim={REVEAL_DIM_CUTSCENE} />
     <div
       ref={rootRef}
       onClick={fastForward}
@@ -1720,15 +1937,15 @@ function PackRipCutscene({
         // Stop above the code panel (0 when there is none): the rip covers the
         // cabinet and its rail, never the machine's own hardware below it.
         bottom: 'var(--vend-panel-h, 0px)',
-        zIndex: 6,
+        zIndex: REVEAL_RIP_Z,
         borderRadius: 18,
         overflow: 'hidden',
         cursor: 'pointer',
         // Light veil only — the machine and room stay clearly visible behind
-        // the rip (Tim: geen zwart panel in de cutscene).
-        background: `radial-gradient(62% 56% at 50% 44%, rgba(${hasGold && flipping ? RANGE_STYLE.gold.ray : '90,140,170'},${flipping ? 0.12 : 0.05}) 0%, rgba(3,5,8,0.6) 55%, rgba(3,5,8,0.32) 100%)`,
-        backdropFilter: 'blur(2.5px)',
-        WebkitBackdropFilter: 'blur(2.5px)',
+        // the rip (Tim: geen zwart panel in de cutscene). The DIM now lives on
+        // RevealScrim above; this is the tint alone, and it fades to fully
+        // transparent well before the box edge so it cannot cut a column.
+        background: `radial-gradient(62% 56% at 50% 44%, rgba(${hasGold && flipping ? RANGE_STYLE.gold.ray : '90,140,170'},${flipping ? 0.12 : 0.05}) 0%, rgba(${hasGold && flipping ? RANGE_STYLE.gold.ray : '90,140,170'},${flipping ? 0.05 : 0.02}) 55%, rgba(0,0,0,0) 100%)`,
         transition: 'background 600ms ease',
       }}
     >
@@ -2229,6 +2446,7 @@ function PackRipCutscene({
         </div>
       </div>
     </div>
+    </>
   )
 }
 
@@ -2381,27 +2599,29 @@ function SettledPanel({
     }
   }, [])
   return (
-    <div
-      ref={overlayRef}
-      style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 'var(--vend-panel-h, 0px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        // Soft vignette instead of a flat black slab: the machine and room
-        // stay visible, dimmed, behind the receipt.
-        background:
-          'radial-gradient(72% 62% at 50% 46%, rgba(4,6,9,0.72) 0%, rgba(4,6,9,0.42) 62%, rgba(4,6,9,0.08) 100%)',
-        backdropFilter: 'blur(3px)',
-        WebkitBackdropFilter: 'blur(3px)',
-        borderRadius: 18,
-        zIndex: 5,
-      }}
-    >
+    <>
+      {/* R7 · blocker 2: the dim is its own uniform layer now (see RevealScrim).
+          It used to be this box's own radial background, which made the dim the
+          shape of the cabinet COLUMN and left the console it is bolted to at
+          full brightness with a hard step between them. */}
+      <RevealScrim dim={REVEAL_DIM_SETTLED} />
+      <div
+        ref={overlayRef}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 'var(--vend-panel-h, 0px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          // No background and no blur: this box is now only a POSITIONER for
+          // the receipt, and it keeps pointer-events so a click outside the
+          // card still lands where it always did.
+          zIndex: REVEAL_RECEIPT_Z,
+        }}
+      >
       <Card
         dark
         style={{
@@ -2595,7 +2815,8 @@ function SettledPanel({
           COLLECT
         </button>
       </Card>
-    </div>
+      </div>
+    </>
   )
 }
 
@@ -3207,6 +3428,11 @@ export function VendingExperience(): React.ReactElement {
   // row is the round the player has not seen yet — hold it back with the
   // balance or LAST VENDS becomes the spoiler instead.
   const historyRows = revealPending ? state.history.slice(1) : state.history
+  /* R7 · blocker 2. Same two alphas RevealScrim uses, same states: the rip's
+     lighter veil while the cards are still turning, the receipt's deeper one
+     once the verdict is on screen, and nothing at all in ready or vending. */
+  const consoleRevealDim =
+    settledOutcome === null ? 0 : revealPending ? REVEAL_DIM_CUTSCENE : REVEAL_DIM_SETTLED
 
   const railPacks = useMemo<readonly PackResult[]>(() => {
     if (state.phase.kind === 'settled') return state.phase.outcome.packs
@@ -3283,11 +3509,8 @@ export function VendingExperience(): React.ReactElement {
           width: 7,
           height: 7,
           borderRadius: 4,
-          background: machine === t ? TIER_ROOMS[t].led : 'var(--sk-line)',
-          boxShadow:
-            machine === t
-              ? `0 0 7px ${TIER_ROOMS[t].led}, inset 0 0 0 1px rgba(23,25,28,0.5)`
-              : 'inset 0 1px 1px rgba(0,0,0,0.6), 0 0 0 1px var(--sk-deep)',
+          background: machine === t ? LAMP_LIT : LAMP_BEZEL,
+          boxShadow: machine === t ? LAMP_SHADOW_LIT : LAMP_SHADOW_UNLIT,
           marginRight: 6,
           verticalAlign: 'middle',
         }}
@@ -3306,11 +3529,8 @@ export function VendingExperience(): React.ReactElement {
         aria-hidden
         className="vend-console-lamp"
         style={{
-          background: machine === t ? TIER_ROOMS[t].led : 'var(--sk-line)',
-          boxShadow:
-            machine === t
-              ? `0 0 7px ${TIER_ROOMS[t].led}, inset 0 0 0 1px rgba(23,25,28,0.5)`
-              : 'inset 0 1px 1px rgba(0,0,0,0.6), 0 0 0 1px var(--sk-deep)',
+          background: machine === t ? LAMP_LIT : LAMP_BEZEL,
+          boxShadow: machine === t ? LAMP_SHADOW_LIT : LAMP_SHADOW_UNLIT,
         }}
       />
       <SmallBtn onClick={() => switchTier(t)} active={machine === t} disabled={phaseKind === 'vending'}>
@@ -3318,6 +3538,25 @@ export function VendingExperience(): React.ReactElement {
       </SmallBtn>
     </div>
   ))
+  /* R7 · finding 3: the tier caption is the ONLY place the armed machine's
+     identity and its odds are written together, and it was being deleted on
+     every fold under 820px — on two DIFFERENT thresholds from the SWOOBZ
+     wordmark, so a laptop lost the odds at 820 and the wordmark at 790 and a
+     player on a 768 fold had neither. Nothing is deleted now: the caption
+     SHORTENS. "VENDS GOLD" is the only removable word (the ratio right before
+     it already says what the number is counting, and help spells it out), so
+     the short form is "TIDE · 1 IN 20 · UP TO 100x" — same three facts, one
+     line, at every fold.
+     It is one span, not two strings: the full sentence stays in textContent,
+     so nothing a gate matches on this element changes, and there is no second
+     literal to keep in sync. */
+  const machineCaption = (
+    <>
+      {`${TIER_DISPLAY_LABEL[machine]} · 1 IN ${GOLD_ONE_IN_BY_TIER[machine]}`}
+      <span className="vend-cap-long">{' VENDS GOLD'}</span>
+      {` · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
+    </>
+  )
   const cutsceneToggle = (
     <SmallBtn
       onClick={() => setCutsceneOn((v) => !v)}
@@ -3863,6 +4102,24 @@ export function VendingExperience(): React.ReactElement {
           overflow: hidden;
           overflow: clip;
         }
+        /* ── R7 · THE SKIN EASE, REGISTERED (blocker 1) ───────────────────
+           See SKIN_COLOR_VARS. Each var becomes a real <color> to the
+           animation engine, so every gradient stop that reads it interpolates
+           instead of swapping. The transition is declared HERE, on the element
+           that owns the inline values, and inheritance carries the
+           interpolated value down to every skinned surface in one pass. */
+        ${SKIN_COLOR_VARS.map(
+          ([name, initial]) =>
+            `@property ${name} { syntax: '<color>'; inherits: true; initial-value: ${initial}; }`
+        ).join('\n        ')}
+        .vend-root {
+          transition: ${SKIN_COLOR_VARS.map(
+            ([name]) => `${name} ${SKIN_EASE_MS}ms ${SKIN_EASE_CURVE}`
+          ).join(', ')};
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .vend-root { transition: none; }
+        }
         /* ── INK HARDWARE (SPEC-INKHW-0901 B) ─────────────────────────────
            Tim's law 1: a player must see what is pressable. Every key on this
            console is a cream cap standing 3px proud of its plate on a hard
@@ -3885,27 +4142,19 @@ export function VendingExperience(): React.ReactElement {
             0 1px 2px rgba(0,0,0,0.35) !important;
           filter: brightness(0.965);
         }
+        /* R7 · nit (d). See CTA_LINE_PX. */
+        .vend-cta { line-height: ${CTA_LINE_PX}px; }
+        .vend-cta .vend-ledwell { line-height: ${CTA_WELL_LINE_PX}px; }
         .vend-hwkey, .vend-key, .vend-cta, .vend-collect {
-          /* Two transitions on one element, deliberately different lengths.
-             PRESS is 60ms (Tim's law 1: a key must read as mechanical contact,
-             not as an animation) and owns transform/box-shadow/filter. The
-             SKIN is 700ms and owns background/colour/border — the same ease
-             the room glow and the turntable already use, so when the machine
-             turns, the console's enamel changes with it as one event instead
-             of snapping a frame ahead of the cabinet. box-shadow stays on the
-             press clock on purpose: it carries the accent ring, and a 700ms
-             ring would make every press feel soft. */
-          transition: transform 60ms linear, box-shadow 60ms linear, filter 60ms linear,
-                      background 700ms ease, color 700ms ease, border-color 700ms ease;
-        }
-        .vend-card, .vend-console, .vend-console-plate, .vend-screw,
-        .vend-stepper-cluster > .vend-stepper-label, .vend-codepanel {
-          transition: background 700ms ease, color 700ms ease, border-color 700ms ease,
-                      box-shadow 700ms ease;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .vend-card, .vend-console, .vend-console-plate, .vend-screw,
-          .vend-stepper-cluster > .vend-stepper-label, .vend-codepanel { transition: none; }
+          /* PRESS only, 60ms (Tim's law 1: a key must read as mechanical
+             contact, not as an animation). The 700ms skin half of this
+             declaration is GONE in R7: it never eased anything (the caps are
+             gradients), and now that --sk-* is a registered <color> that eases
+             on the root, leaving color/background/border-color 700ms here
+             would restart a fresh 700ms transition on every frame the variable
+             moved and smear the change well past its own clock. One ease, one
+             owner. */
+          transition: transform 60ms linear, box-shadow 60ms linear, filter 60ms linear;
         }
         /* COLLECT presses too, in the dark register of the receipt it sits on. */
         .vend-collect:active:not(:disabled) {
@@ -3942,6 +4191,20 @@ export function VendingExperience(): React.ReactElement {
             linear-gradient(115deg, rgba(0,0,0,0) 44%, var(--sk-ink) 44%, var(--sk-ink) 53%, rgba(0,0,0,0) 53%),
             repeating-linear-gradient(90deg, var(--sk-ink) 0 1.5px, rgba(0,0,0,0) 1.5px 6px);
         }
+        /* R7 · nit (c): the help panel's close key sat on the plate's own
+           amber top rail. Every OTHER card on the machine has its top padding
+           trimmed on short folds (5px in compact landscape, 11px on a 900px
+           desktop), and the key is centred in a 44px row that starts at that
+           padding edge — so at 5px of padding the key's cap crossed the 3px
+           lamp seam at y=5-8 instead of clearing it. The help card opts OUT of
+           those trims: it is a viewport dialog, not a column card, its height
+           is already capped at 86dvh with its own scroll, and the fold it is
+           budgeted against is its own. 18px of top padding puts the key's top
+           edge 10px below the seam at every viewport. */
+        /* Two classes, so it beats the later media-query trims on .vend-card
+           by SPECIFICITY rather than by source order — the exact trap this
+           file logged in r5 (a media query adds no specificity). */
+        .vend-card.vend-card-help { padding-top: 18px !important; }
         /* ── THE LED WELL: every money digit on the console ─────────────── */
         .vend-ledwell {
           position: relative;
@@ -4166,6 +4429,22 @@ export function VendingExperience(): React.ReactElement {
           right: auto !important;
           left: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${(CONSOLE_LEFT + CONSOLE_GEOM.w).toFixed(5)} + 8px) !important;
         }
+        /* R7 · finding 4: the CHASSIS SLAB behind the joint. See
+           SEAM_SLAB_* for why a cast shadow was not enough. z-index 6 is above
+           the turntable (auto) and below the console (7): it occludes the ghost
+           machine and then the console's own ink edge and cast shadow draw the
+           joint on top of it, so the pair reads as one chassis with a seam in
+           it rather than two objects with a gap between them. */
+        .vend-attached .vend-chassis-slab {
+          position: absolute;
+          z-index: 6;
+          pointer-events: none;
+          left: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${CONSOLE_GEOM.bodyRight.toFixed(5)} - ${SEAM_SLAB_OVERLAP_PX}px);
+          width: calc(var(--vend-cab) * ${CONSOLE_SEAM.toFixed(5)} + ${SEAM_SLAB_OVERLAP_PX * 2}px);
+          top: calc(var(--vend-cab) * ${CONSOLE_GEOM.top.toFixed(5)} - ${SEAM_SLAB_BLEED_PX}px);
+          height: calc(var(--vend-cab) * ${CONSOLE_GEOM.h.toFixed(5)} + ${SEAM_SLAB_BLEED_PX * 2}px);
+          background: ${SEAM_SLAB_FILL};
+        }
         .vend-console {
           position: absolute;
           z-index: 7;
@@ -4225,6 +4504,26 @@ export function VendingExperience(): React.ReactElement {
           background: rgba(0,0,0,0.55);
           pointer-events: none;
         }
+        /* The console's half of the uniform reveal dim: radius matched to the
+           plate, above the console's own children (they are z:auto inside its
+           stacking context) and pointer-transparent, so every control under it
+           stays live — the property the r5 z-index was protecting in the first
+           place.
+           inset 0, NOT -2px. The console is an overflow-y:auto box budgeted to
+           the pixel, and a pseudo-element hanging 2px past its padding box adds
+           2px of scrollHeight — i.e. a scrollbar on the plate at EVERY desktop
+           fold, which is what it did (1920x1080 read 2px over against a HEAD
+           that read 0). The 2px it gave up is the ink border, which overflow
+           clipped away unpainted anyway. */
+        .vend-console::after {
+          content: '';
+          position: absolute;
+          inset: 0;
+          border-radius: 12px;
+          z-index: 3;
+          pointer-events: none;
+          background: rgba(${REVEAL_SCRIM_RGB}, var(--vend-reveal-dim, 0));
+        }
         .vend-console > .vend-screw { position: absolute; }
         .vend-console > .vend-screw.is-tl { top: 6px; left: 6px; }
         .vend-console > .vend-screw.is-tr { top: 6px; right: 6px; }
@@ -4244,9 +4543,12 @@ export function VendingExperience(): React.ReactElement {
         .vend-console-brand {
           display: block;
           font-family: "Geist Mono", ui-monospace, monospace;
-          font-size: 9.5px;
-          letter-spacing: 0.2em;
-          line-height: 11px;
+          /* R7 · nit (b): 9.5px is below the 11px floor the rest of the
+             desktop chrome holds. The tracking pays for the extra pixel of
+             width (0.2em -> 0.14em) so the plate does not have to. */
+          font-size: 11px;
+          letter-spacing: 0.14em;
+          line-height: 12px;
           color: var(--sk-ink-soft);
         }
         .vend-console-mark {
@@ -4308,7 +4610,14 @@ export function VendingExperience(): React.ReactElement {
         .vend-console-block .vend-stepper-row > select {
           min-width: 0 !important;
           font-size: 13px !important;
-          padding: 0 16px 0 6px !important;
+          /* R7 · nit (a): 16px of right padding left "10.00" 3.23px from the
+             chevron at 1366 — a value and its affordance touching. Portrait
+             solved the same problem with 18px and measures 4.40px at its own
+             worst case (360); the console takes the same number so there is
+             ONE clearance rule on the machine instead of two. The 2px comes
+             out of the value box's slack, not out of a key: every target on
+             this row is still 44px. */
+          padding: 0 18px 0 6px !important;
           background-image:
             linear-gradient(45deg, transparent 50%, var(--sk-ink) 50%),
             linear-gradient(135deg, var(--sk-ink) 50%, transparent 50%),
@@ -4396,8 +4705,15 @@ export function VendingExperience(): React.ReactElement {
         .vend-console-legal {
           flex: 0 0 auto;
           font-family: "Geist Mono", ui-monospace, monospace;
-          font-size: 9.5px;
-          letter-spacing: 0.02em;
+          /* R7 · nit (b): the compliance line is the one string a player is
+             most likely to be told to read, and it was the smallest type on
+             the machine. 11px floor, tracking flattened to hold the wrap. */
+          font-size: 11px;
+          letter-spacing: 0;
+          /* 12px leading, not 13: the console's stack is budgeted to the pixel
+             and the extra pixel of type had to be paid for out of the extra
+             pixel of leading, or the plate grew a scrollbar at EVERY desktop
+             fold (measured: 2px over on 1920x1080 with 13px). */
           line-height: 12px;
           text-align: center;
           color: var(--sk-ink-soft);
@@ -5308,6 +5624,22 @@ export function VendingExperience(): React.ReactElement {
           /* Every pixel in these three cards is decorative padding, not a
              target, and the fold counts all of them. */
           .vend-card { padding: 5px 14px 5px !important; }
+          /* R7 · finding 6: the band's tight 14px card padding put the section
+             label's first glyph under the top-LEFT corner screw — autisk caught
+             a bisected "P". The screw is a 9px disc at left:7, so its right
+             edge is x=16 and the label was starting at x=14. The screws are
+             hardware and do not move (they are the same fastener the cabinet
+             uses, in the same place on every plate); the LEGEND moves off them.
+             Inset = screw right edge (16) + a 4px bezel = 20, i.e. 6px of
+             padding on top of the card's 14. It is padding, not margin, so the
+             label's stamped underline still runs the full plate width and the
+             band's geometry does not change by a pixel. Symmetric on the right
+             for the right-hand screw. 8px rather than the bare minimum 6: at 6
+             the measured gap landed on exactly 4.00px, i.e. ON the threshold,
+             and a clearance that is exactly its own tolerance is not a
+             clearance. 8 measures 6.00px and the widest label in the band still
+             clears the right screw by 110px. */
+          .vend-card > .vend-label { padding-left: 8px; padding-right: 8px; }
           .vend-card-money-row { margin-top: 6px !important; }
           /* Identity plaque carries the most vertical fat (wordmark + subtitle +
              BALANCE row + compliance line); pull its internal rhythm tight so it
@@ -5320,7 +5652,11 @@ export function VendingExperience(): React.ReactElement {
              Keeps BALANCE + picker + VEND + CUTSCENE inside 393px. Portrait
              shows both in full. */
           .vend-id-sub { display: none !important; }
-          .vend-machine-caption { display: none !important; }
+          /* R7 · finding 3: the caption is NOT dropped here any more, it goes
+             short (see .vend-cap-long and the one threshold below). It costs
+             one 14px line back, which the band pays for out of the tagline it
+             already drops on the line above. */
+          .vend-machine-caption { margin-top: 4px !important; font-size: 11px !important; line-height: 13px !important; }
           /* VEND stays a big primary target but trimmed vertical padding keeps
              the four-item stack inside the fold (16->12px => ~46px tall). */
           .vend-cta { padding-top: 12px !important; padding-bottom: 12px !important; }
@@ -5477,14 +5813,30 @@ export function VendingExperience(): React.ReactElement {
            and the room glow still say which machine is armed, and the odds
            live in the help panel) and a couple of pixels of rhythm. Above
            820px of viewport the caption is back. */
-        @media (min-width: 941px) and (max-height: 820px) {
+        @media (min-width: 941px) and (max-height: 880px) {
           .vend-console { gap: 3px; padding: 8px 8px 8px; }
-          .vend-console .vend-machine-caption { display: none; }
           .vend-console .vend-disclosure-slot-desk { min-height: 14px; line-height: 14px; }
           .vend-console .vend-cta { padding-top: 8px !important; padding-bottom: 8px !important; }
           .vend-console-plate { padding: 2px 6px 2px; }
           .vend-console-key { gap: 2px; }
-          .vend-console-legal { line-height: 11px; }
+          .vend-console-legal { line-height: 12px; }
+        }
+        /* The SECOND rhythm tier, for the 768/780 laptop folds. Measured on the
+           live console, not guessed: at 1366x768 the stack was 27px over its
+           plate once the caption came back, and the four declarations below buy
+           28px between them (flex gap 12, block gap 4, nameplate 2, caption
+           leading 2, and the padding pair). Nothing here is a STRING — the two
+           strings this round moved (the caption's long word and the console
+           wordmark) hang off the one 820px threshold above and nothing else.
+           Rhythm is a budget; identity is a decision; they are allowed to be
+           different numbers as long as only one of them is a number a player
+           can read. */
+        @media (min-width: 941px) and (max-height: 800px) {
+          .vend-console { gap: 1px; padding: 6px 8px 6px; }
+          .vend-console .vend-disclosure-slot-desk { min-height: 12px; line-height: 12px; }
+          .vend-console-block { gap: 1px; }
+          .vend-console-plate { padding: 1px 6px 1px; }
+          .vend-console .vend-machine-caption { line-height: 13px; }
         }
         /* The 768px laptop fold, and only it. Every other trim above was
            rhythm; this one drops a WORD, so it is scoped as tightly as it can
@@ -5493,7 +5845,42 @@ export function VendingExperience(): React.ReactElement {
            plate, and the help panel names the game. Measured at 1366x768 after
            the trims: console content 463px in a 473px plate, so the nameplate
            still has room to be a nameplate instead of a scrollbar. */
-        @media (min-width: 941px) and (max-height: 790px) {
+        /* ── R7 · FINDING 3: ONE THRESHOLD ────────────────────────────────
+           Before this round the identity line and the odds line left on two
+           different queries (max-height 790 for the wordmark, 820 for the
+           caption), so between 791 and 820 the machine had a name and no odds
+           and below 791 it had neither. Both now hang off THE SHORT-FOLD
+           THRESHOLD and nothing but this rule decides it:
+
+               landscape, and 820px or less of viewport height.
+
+           Portrait is excluded by construction — it has the height and it is
+           the one layout where the caption is the only odds surface at all.
+           At the threshold the caption drops ONE WORD and the console's
+           wordmark drops (the cabinet's own marquee paints SWOOBZ two inches
+           to the left at every viewport, and the help panel names the game),
+           so what a short fold loses is a duplicate, never a fact. */
+        /* display: CONTENTS, and the reason is the tier-diff gate.
+           That gate measures every element's rect across the three machines and
+           requires a 0.00px delta, because the skeleton is fixed and only the
+           material moves. Before this round the caption had no child element,
+           so the fact that its TEXT differs per machine ("1 IN 20" vs
+           "1 IN 400") was invisible to it. Wrapping two words in a span made
+           that text difference measurable: as inline the span reported the
+           UNION of its line boxes (158.42px on TIDE vs 72.00 elsewhere — a
+           wrap artefact), and as inline-block it still reported a 3.59px x
+           shift, because it sits after a centred prefix whose width is
+           per-machine. Any element on that line has a per-machine x; that is
+           arithmetic, not a defect.
+           display:contents says the true thing instead: this is a text
+           RANGE, not a box. The element generates no box at all, so the gate
+           reads 0.00 on all three, the words still flow inline, they are still
+           in textContent (so every probe that finds this caption by its text
+           keeps finding it, which a CSS content property would have broken), and
+           and display:none at the threshold still removes them. */
+        .vend-cap-long { display: contents; }
+        @media (orientation: landscape) and (max-height: 820px) {
+          .vend-cap-long { display: none; }
           .vend-console-brand { display: none; }
         }
         @media (min-width: 941px) and (max-height: 900px) {
@@ -5924,10 +6311,15 @@ export function VendingExperience(): React.ReactElement {
               the portrait tree and the compact-landscape band use; only the
               arrangement is new, so a control cannot behave differently
               depending on where it is mounted. */}
+          {consoleAttached && <span aria-hidden className="vend-chassis-slab" />}
           {consoleAttached && (
             <aside
               className={`vend-console${consoleCompact ? ' is-compact' : ''}`}
               aria-label="Machine console"
+              /* R7 · blocker 2: the console dims ITSELF, at the same alpha over
+                 the same colour as RevealScrim, because it is the one surface
+                 the scrim is not allowed to paint over (see REVEAL_SCRIM_Z). */
+              style={{ ['--vend-reveal-dim' as string]: String(consoleRevealDim) }}
             >
               <span aria-hidden className="vend-screw is-tl" />
               <span aria-hidden className="vend-screw is-tr" />
@@ -5951,9 +6343,7 @@ export function VendingExperience(): React.ReactElement {
                 </span>
               </div>
               <div className="vend-console-keys">{consoleMachineKeys}</div>
-              <div className="vend-machine-caption">
-                {`${TIER_DISPLAY_LABEL[machine]} · 1 IN ${GOLD_ONE_IN_BY_TIER[machine]} VENDS GOLD · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
-              </div>
+              <div className="vend-machine-caption">{machineCaption}</div>
               <div className="vend-console-block">
                 <div className="vend-console-label">PACK PRICE · USDC</div>
                 {priceStepper}
@@ -6253,7 +6643,7 @@ export function VendingExperience(): React.ReactElement {
                 marginTop: 8,
               }}
             >
-              {`${TIER_DISPLAY_LABEL[machine]} · 1 IN ${GOLD_ONE_IN_BY_TIER[machine]} VENDS GOLD · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
+              {machineCaption}
             </div>
           </Card>
 
@@ -6399,7 +6789,7 @@ export function VendingExperience(): React.ReactElement {
           }}
         >
           <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(480px, 100%)' }}>
-            <Card style={{ maxHeight: '86dvh', overflowY: 'auto' }}>
+            <Card className="vend-card-help" style={{ maxHeight: '86dvh', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Label>HOW IT WORKS</Label>
                 <button
@@ -6414,7 +6804,12 @@ export function VendingExperience(): React.ReactElement {
                      hardware. It now sits inside the card's own padding on
                      both axes: no negative lift, and 3px of clearance from the
                      screw's inner edge. The 44px target is untouched. */
-                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: 'var(--sk-ink)', marginRight: 3 }}
+                  /* R7 · nit (c) tail: r4 wrote "3px of clearance from the
+                     screw" and the r7 measurement read 2.00px — the screw is at
+                     right:7 and the card's own padding is 16, so 3px of margin
+                     leaves 2. 5px of margin measures the 4px the rest of the
+                     machine uses. The 44px target is untouched. */
+                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: 'var(--sk-ink)', marginRight: 5 }}
                 >
                   ×
                 </button>

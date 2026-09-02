@@ -986,3 +986,22 @@ Residu: 852×393 rail 114px leeg in ready (in de Tim-call-zone i).
   1440/1920 conditional · 1366/1280 FAIL · reveal FAIL · vending/opening/portrait/help PASS · landscape conditional.
 
 ### BUNDEL → BOUWRONDE 7 (codotty): autisk-blockers 1+2, fouten 3-6, nits; (7) = Tim-call h
+
+### BOUWRONDE 7 = GECOMMIT — autisk-blockers r5/6, orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37, frames VIEWED)
+(1) Skin-ease ECHT: 19 skin-vars als `@property <color>` + één transition op `.vend-root` 700ms cubic-bezier(.35,.9,.3,1) (=
+turntable-curve); per-frame stap 7/255, start op hetzelfde frame als de transform; reduced-motion instant. Frame f08-282ms
+toont half-emaille bij half-rotatie. (2) Reveal-scrim: één uniforme `RevealScrim` (flat rgba, α .46 settled / .40 cutscene)
++ `.vend-console::after` zelfde dim (z-order r5 behouden: kaarten reiken 31px in de console); GEEN backdrop-filter (front-kast
+is eigen composited layer → blur liet hem op ¾ sterkte); console-vs-kast alpha-delta .0019, kolomstap max .022. (3) Caption
+nooit weg: " VENDS GOLD" in `.vend-cap-long` (display:contents → tierdiff 0.00 blijft) verbergt op ÉÉN drempel
+`(landscape) and (max-height: 820px)`, brand-regel op dezelfde; console-overflow nu 0 op elke hoogte 768-1080 (HEAD had
+20-37px in de ongeteste band 821-860). (4) Chassis-slab #0E1116 in pair-coördinaten achter de naad (z6): luminantie-range
+6.5, chroma ≤9, alle tiers. (5) Lampjes: één amber #FFB63A + glow op bezel #0E1116, unlit = bezel; exact één lit per tier.
+(6) Landscape label-inset 8px → 6.00px vrij van de schroef. (7) select 18px → 6.33px op 1366; brand/legal 11px, fold 0;
+help ✕ 10px onder de rail; portrait CTA-sprong was NIET de disclosure-slot maar content-hoogte (27px well vs 21px regel) →
+CTA_LINE_PX/CTA_WELL_LINE_PX gepind, offsetTop-delta 0.00. Alle standing gates groen (18/18, 9/9, no-pop 0, TL .024,
+tierdiff 0, census 0, slop 0, a11y 45/45).
+Gevlagd: kamer-scrim + tier-glow declareren nog `transition: background 700ms` op een gradient (zelfde inerte klasse, laag
+erachter) · reveal-blur weg (mechanisme nodig als gewenst) · 3× 9.5px strings resteren (LAST VENDS-subregel, SEED-subregel,
+landscape legal) · portrait heeft nergens de 1-in-N (Tim-call m).
+Learning (codotty, gebankt LPAINTGATE-0902): een gedeclareerde transition is geen bewijs — gate op geverfde pixels per frame.
