@@ -1043,3 +1043,16 @@ plate dekt (geen zwarte L), skin live, schroef ≥6px (sluit N4). Echte ronde (V
 folds. Alle standing gates groen; r8-werk ongeregresseerd. r8-N4 tracking-regel verwijderd (onbereikbaar). Open: `_orch-r5-gates`
 kent de nieuwe folds nog niet (r9-band/journey dekken ze) → in de standing gate opnemen; ~200px vloer onder de machine op de
 brede band = compositie-call.
+- **autisk re-gate r8+r9: N1-N5, scrim-ease, 11px, 768/941-pariteit, band-folds, attached-geometrie (tierdiff 0), portrait,
+  opening — ALLEMAAL CLOSED, 0 regressies. Verdict: attached desktop SHIP · portrait SHIP (mits help ✕) · opening SHIP · band
+  NO-SHIP → OVERALL NO-GO (nipt).** BLOCKER: RevealScrim rendert binnen de attached pair → in BAND-modus (nu de default voor
+  laptop-hoogtes) blijven de crème kaarten .81-.98 terwijl de kast .52 dimt (spread .463 vs .066 attached) → scrim hoisten naar
+  de band-root. FOUTEN: help ✕ zit in de r8-scroller en scrolt uit beeld (−44/−90/−198px; portrait heeft geen Escape) → ✕ + rail
+  in sticky header; native Windows scrollbar in de crème kaart (thin + palette, 1px overflow wegronden); geen top-fade;
+  rip-caption `YOUR 3 PACKS · EASY · TIDE` grijs op crème enamel ≈2:1 → donkere pill/inkt; <941 breed (bv. 940×800) nog de 200px
+  speelgoedmachine met 58% lege vloer → wide-band cap ook daar; marquee-wordmark gesplitst in het hero-frame van de opening
+  (`Z … SW`) → fase 0 vasthouden tot de hand-over. NITS: ◀▶ asymmetrisch in attached (▶ 174-216px los in de kamer); bon 25px
+  van het optische machine-midden op 1366; 10px SWOOBZ ORIGINALS + 10.5px portrait-badge; wide-band top-heavy (38 boven /
+  166 onder) → cap 440-470 op ≥1280 + kolommen iets donkerder in rust (compositie-call autisk: band FIT ok, FOCUS niet).
+
+### BUNDEL → BOUWRONDE 10 (codotty): band-scrim (blocker) · help-header · rip-caption · <941-band · marquee-hold · nits
