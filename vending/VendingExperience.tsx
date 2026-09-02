@@ -235,6 +235,10 @@ const OPEN_DOLLY_MS = 1200
 const OPEN_TOTAL_MS = OPEN_LIGHT_END_MS + OPEN_DOLLY_MS
 /** The dashboard + money strip fade in over the LAST slice of the dolly. */
 const OPEN_UI_FADE_MS = 400
+/** R14 · B3. How far OUTSIDE its border box the console's opening wipe is cut,
+ *  so the clip never touches the plate's own bevel shadow and the hand-over
+ *  frame (where the clip-path stops existing) renders zero changed pixels. */
+const CONSOLE_WIPE_BLEED_PX = 40
 /** Darkness of the room while the light is still off. */
 const OPEN_SCRIM_MAX = 0.62
 /** The TL striking. Every number below is the number the code actually runs —
@@ -702,6 +706,11 @@ type ConsoleSkin = {
   /** the corner screw's own two stops */
   screwHi: string
   screwLo: string
+  /** R14 · F7. The rim light on an LED well's inner edge. A well reads as
+   *  inset because a dark face sits under a lighter plate; on the lacquer skin
+   *  the plate is as dark as the well, so that reading has to be drawn. Per
+   *  skin, because how much rim a material needs IS the material. */
+  wellRim: string
 }
 
 const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
@@ -721,6 +730,9 @@ const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
     shade: 'rgba(120, 108, 84, 0.42)',
     screwHi: '#FFFCF2',
     screwLo: T.creamDeep,
+    // Enamel already frames its own wells; the rim is a whisper, present only
+    // so the three skins share one mechanism rather than two.
+    wellRim: 'rgba(255,255,255,0.06)',
   },
   // STORM — silver / steel-blue enamel off the cabinet's #c3ccd8 → #8d99a8
   // body, with the room's own silver-blue lamp as the accent.
@@ -738,6 +750,7 @@ const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
     shade: 'rgba(58, 74, 96, 0.42)',
     screwHi: '#EDF2F8',
     screwLo: '#6E7A88',
+    wellRim: 'rgba(217,225,234,0.10)',
   },
   // OBSIDIAN — black lacquer off the cabinet's #33373f → #1a1d23 body, ember
   // gold accent (the same lamp the room already uses for this tier), and the
@@ -756,6 +769,9 @@ const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
     shade: 'rgba(0, 0, 0, 0.55)',
     screwHi: '#79818F',
     screwLo: '#14171b',
+    // The one that had to be drawn: black well on black lacquer. Cool, not
+    // ember — an ember rim would read as a lit state, and the well is not one.
+    wellRim: 'rgba(185,192,204,0.34)',
   },
 }
 
@@ -969,6 +985,7 @@ const SKIN_COLOR_VARS: readonly (readonly [string, string])[] = [
   ['--sk-shade', CONSOLE_SKIN.easy.shade],
   ['--sk-screw-hi', CONSOLE_SKIN.easy.screwHi],
   ['--sk-screw-lo', CONSOLE_SKIN.easy.screwLo],
+  ['--sk-well-rim', CONSOLE_SKIN.easy.wellRim],
   ['--tier-led', TIER_ROOMS.easy.led],
   // R8: the ROOM's own two skinned surfaces. They were the last pair still
   // declaring an inert `transition: background` on a gradient.
@@ -1300,6 +1317,17 @@ const EMPTY_PACKS: readonly PackResult[] = []
 /** DOM chip pop is delayed to the canvas bay-landing beat
  *  (coil + chamber fall + hidden beat + bay drop). */
 const CHIP_SYNC_MS = 880
+/** R14 · B1. How long the pack conveyor's left edge takes to fade out. Wide
+ *  enough that a chip sliding under it reads as "there are more behind this
+ *  one" rather than as a sliced box (the same argument HELP_FADE_PX makes on
+ *  the help scroller, at the same weight), narrow enough that it never touches
+ *  the newest chip on the narrowest rail this game draws. */
+const CHIPSTRIP_FADE_PX = 26
+/** R14 · R3. One pulse of the tier badge's LED ring when the turntable turns.
+ *  Module const, identical for every machine (RG-C5), and inside the 400ms
+ *  jesse asked for, so the acknowledgement lands while the eye is still moving
+ *  back from the arrow it just pressed. */
+const TIER_BADGE_PULSE_MS = 340
 
 /** Pure presentation map packIndex → physical vend slot for the OPTIONAL
  *  slot-pick feature. The first `min(selected, packCount)` packs vend from the
@@ -1645,9 +1673,16 @@ function PackChip({
       {/* Secondary line: the factor stays available, it just stops being the
           headline. A face-down or EMPTY chip has no second line. */}
       <div
+        className="vend-chip-mult"
         style={{
-          fontSize: 10,
-          lineHeight: '11px',
+          /* R14 · F3. 10px was under the 11px floor the rest of the chrome
+             holds. It escaped r13's census only because the census ran with
+             the cutscene ON, where every chip is face-down and this line is
+             opacity 0 — turn the cutscene off and the multiplier is a real
+             10px string in the VENDING phase. 11px, and the rail's row height
+             grows by one pixel. */
+          fontSize: 11,
+          lineHeight: '12px',
           fontWeight: 600,
           color: gold ? T.gold : T.faint,
           opacity: hidden || dud ? 0 : 1,
@@ -2612,6 +2647,20 @@ function PackRipCutscene({
           transition: 'opacity 380ms ease, transform 380ms cubic-bezier(0.2, 1.1, 0.3, 1)',
         }}
       >
+        {/* ── R14 · R1 (jesse's one premium-look FAIL) ────────────────────
+            The ribbon carried a text-shadow and nothing else. On FULL and
+            portrait it lands on the dark room floor and that is enough; on the
+            COMPACT tier the cabinet is shorter, the ribbon lands ON the pack's
+            own doodle and the glass tray, and a 30px gold numeral was reading
+            against teal swirls and a lit bay. It gets the plate the MULTIPLIER
+            strip on the cabinet already uses — the same near-black, the same
+            ink hairline, the same radius — on EVERY tier, because one idiom
+            for "a readout standing on artwork" is the point; the tier that did
+            not strictly need it loses nothing by having it, and a
+            tier-conditional plate is a second thing to keep in step. The plate
+            is inline-block inside the centred ribbon, so it is exactly as wide
+            as the number it is carrying. */}
+        <span className="rip-ribbon-plate">
         {formatUsdc(outcome.totalPayoutLamports)}
         {/* On a narrow stage the meta takes its own row: trailing the payout
             inline it wrapped to three lines and the block grew past the space
@@ -2641,6 +2690,7 @@ function PackRipCutscene({
         >
           TAP TO CONTINUE
         </div>
+        </span>
       </div>
     </div>
     </>
@@ -2931,9 +2981,30 @@ function SettledPanel({
         </div>
         {/* Secondary meta: the factor lives here now (F1), with the stake and
             the gold count. */}
-        <div style={{ fontFamily: T.mono, fontSize: 13, color: T.dim, textAlign: 'center', marginTop: 6 }}>
-          {outcome.tierLabel} · {formatUsdc(outcome.totalWagerLamports)} staked ·{' '}
-          {formatMultiplier(outcome.aggregateBps)} ·{' '}
+        <div
+          className="vend-settled-meta"
+          style={{ fontFamily: T.mono, fontSize: 13, color: T.dim, marginTop: 6 }}
+        >
+          {/* R14 · F2. This line broke as "3.00 staked · / 0.66x" — a line
+              ENDING on a separator, the mirror of the PACKS defect. Each
+              "value · " group is nowrap and carries its own separator, so a
+              break can only land between two whole facts. */}
+          {/* Binding each separator to the fact on its LEFT stopped a line
+              STARTING on one and started lines ENDING on one instead ("3.00
+              staked ·" at every compact fold, "0.50x ·" at 1280x800). There is
+              no side to bind a separator to that survives both, because the
+              defect is the separator being AT the break at all. So on this line
+              the separators stop being painted glyphs and become SPACING: each
+              fact is a nowrap chip in a wrapped, centred row, the separators
+              stay in textContent (every gate that reads this line still reads
+              the same string), and a wrap now lands in the gap between two
+              whole facts. */}
+          <span className="vend-nb">{outcome.tierLabel}</span>
+          <span className="vend-sep-vh">{' · '}</span>
+          <span className="vend-nb">{formatUsdc(outcome.totalWagerLamports)} staked</span>
+          <span className="vend-sep-vh">{' · '}</span>
+          <span className="vend-nb">{formatMultiplier(outcome.aggregateBps)}</span>
+          <span className="vend-sep-vh">{' · '}</span>
           {/* The gold token is ONE word to a reader ("no gold" / "3 GOLD") and
               broke across lines at 390w as "… 0.41x · no" / "gold". nowrap on
               the token only — the line still wraps at the other separators, so
@@ -3716,7 +3787,12 @@ export function VendingExperience(): React.ReactElement {
   const railHasContent =
     (phaseKind !== 'settled' && railPacks.length > 0) ||
     (phaseKind === 'ready' && slotPickOffered) ||
-    phaseKind === 'vending'
+    phaseKind === 'vending' ||
+    // R14 · F6: on the compact tier the band also carries the compliance line
+    // in READY and SETTLED, so it has a backplate in those phases too — the
+    // line is painted on the room floor otherwise, which is the exact defect
+    // fb-d item 5 fixed for the chips.
+    consoleTierCompact
   /** R6 · autisk r4 finding 3. On 360x740 the picker is not offered (the
    *  canvas is 264px, under SLOT_PICK_MIN_CANVAS_PX), so in READY the rail is
    *  a 95px box with zero children — reserved height for content that cannot
@@ -3792,6 +3868,44 @@ export function VendingExperience(): React.ReactElement {
      literal to keep in sync. */
   const machineCaption = (
     <>
+      {/* R14 · F2. It broke as "1 IN 20 VENDS / GOLD". The fix here CANNOT be
+          a nowrap span: the tier-diff gate requires a 0.00px rect delta on
+          every element across the three machines, and any box on this line has
+          a per-machine x because the prefix in front of it is per-machine —
+          which is exactly why .vend-cap-long is display:contents. So the bind
+          is done in the TEXT, with U+00A0: no new box, no new element, no
+          change to any gate that normalises whitespace (JS \s matches
+          U+00A0, and every probe here reads textContent through
+          .replace(/\s+/g, ' ')). */}
+      {/* ── R14 · F2 · THE ONE CASE THAT DOES NOT CLOSE, AND WHY ─────────
+          Reverted to the r13 wording and flow ON PURPOSE, after two fixes were
+          built, measured and rejected by the gates they broke.
+
+          What is wrong with it: on the FULL tier this caption wraps, and the
+          wrap lands on a separator — 18 rows (6 folds x 3 phases) in
+          _orch-r14-O-sep.mjs. autisk's own example, the intra-phrase split
+          "1 IN 20 VENDS / GOLD", IS closed (that break cannot happen now).
+
+          Attempt 1, nowrap SPANS around each label-separator group: rejected by
+          _orch-r5-tierdiff. Every box on this line has a per-machine x, because
+          the run in front of it is per-machine ("EASY · TIDE" is 79px and
+          "HARD · OBSIDIAN" is 108px), and that gate requires 0.00px.
+          Attempt 2, display:contents + inherited white-space (no boxes at all,
+          which does satisfy tier-diff): rejected by the same gate for a second
+          reason that is not about boxes. Forcing WHERE the line may break forces
+          HOW MANY lines each machine takes: at a 164px plate OBSIDIAN's groups
+          need three lines where TIDE needs two, so the caption's own DIV
+          measured 36 / 36 / 50 px and the delta came back at 14.00px. The
+          separator is also the only thing painting the GAP between the groups,
+          so hiding it ran the words together.
+
+          The two rules are mutually exclusive HERE: "no line may break on a
+          separator" fixes the break points, "every rect identical across three
+          machines" forbids a per-machine line count, and the three machines'
+          names are different lengths. Something has to give and all three
+          candidates are DESIGN calls, not build calls — a wider caption plate,
+          a shorter wording, or a caption that is one line at every fold.
+          Escalated with the measurements rather than forced. */}
       {`${TIER_DISPLAY_LABEL[machine]} · 1 IN ${GOLD_ONE_IN_BY_TIER[machine]}`}
       <span className="vend-cap-long">{' VENDS GOLD'}</span>
       {` · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
@@ -3864,15 +3978,37 @@ export function VendingExperience(): React.ReactElement {
       })()}
     >
       {phaseKind === 'vending' ? (
-        'SKIP · SHOW ALL PACKS'
+        /* R14 · B2 + F2. THE STRING IS UNTOUCHED; ONLY WHERE IT MAY BREAK IS.
+           At 13px/0.06em "SKIP · SHOW ALL PACKS" measures 180.2px natural
+           against a 137px key at 1024x600 and 160px everywhere else in the
+           COMPACT tier, so r13 rendered it as "CP · SHOW ALL PAC". One line is
+           ARITHMETICALLY out of reach: strip the whole 16.4px of tracking and
+           the label still needs 163.8px at 13px, 138.6px at the 11px type
+           floor — over 137 either way. So it breaks, and the only question is
+           WHERE. A bare text node breaks wherever the box runs out, which is
+           on the separator (the same dangling "·" F1 reports on VEND).
+           Three spans instead: two nowrap phrases with the separator between
+           them, hidden at the compact tier only. textContent is still exactly
+           "SKIP · SHOW ALL PACKS", so every gate that asserts that literal
+           passes byte for byte, and no line can start or end on a "·". */
+        <span className="vend-cta-label">
+          <span className="vend-cta-phrase">SKIP</span>
+          <span className="vend-cta-sep"> · </span>
+          <span className="vend-cta-phrase">SHOW ALL PACKS</span>
+        </span>
       ) : (
-        // The separator stays INSIDE the label span so the button's rendered
-        // text is still exactly "VEND n PACKS · 0.00" — the amount changed
-        // material, not wording, and every gate that asserts that literal keeps
-        // passing. (The board draws a dash here for the same reason: the eye
-        // needs a beat between the verb and the readout.)
+        // The separator stays INSIDE the label so the button's rendered text is
+        // still exactly "VEND n PACKS · 0.00" — the amount changed material,
+        // not wording, and every gate that asserts that literal keeps passing.
+        // (The board draws a dash here for the same reason: the eye needs a
+        // beat between the verb and the readout.) R14 · F1: it is its own span
+        // now, for the reason above — at the compact tier the label wrapped and
+        // left the "·" hanging alone on line one.
         <>
-          <span className="vend-balance">{`VEND ${state.packCount} PACK${state.packCount > 1 ? 'S' : ''} · `}</span>
+          <span className="vend-balance vend-cta-label">
+            <span className="vend-cta-phrase">{`VEND ${state.packCount} PACK${state.packCount > 1 ? 'S' : ''}`}</span>
+            <span className="vend-cta-sep">{' · '}</span>
+          </span>
           <Led size={16}>{formatUsdc(c.totalCostLamports)}</Led>
         </>
       )}
@@ -4093,25 +4229,88 @@ export function VendingExperience(): React.ReactElement {
             the main sheet is a child of .vend-root and this branch does not
             render .vend-root — a rule that only exists inside the tree it is
             replacing is a rule that never paints. */}
+        {/* ── R14 · R4 · THE GATE IS PART OF THE PRODUCT ──────────────────
+            jesse read the r13 gate as an ERROR SCREEN, and it was one: white
+            type on a flat near-black field, a phone glyph lying on its side
+            with nothing to say which way to turn it, and no cream, no amber,
+            no cyan, no wordmark — none of the four things that make every
+            other surface in this game recognisably AUTOMAT.
+            It is now the machine's own enamel plate standing on the room's own
+            backdrop: the cabinet's cream face, the ink line and two corner
+            screws it uses everywhere else, the AUTOMAT nameplate at the top, a
+            PORTRAIT phone with an amber rotation arrow curving around it, and
+            the cyan hairline the game reserves for "this is the way through".
+            The copy keeps the quiet-expert register, has no em-dash, and the
+            widow ("left it." alone on its last line) is closed by binding the
+            last three words. Nothing is pressable, because there is nothing to
+            decide: the media query that raised the gate is the only thing
+            holding it, and turning the device puts it away. */}
         <style>{`
           .vend-rotate-gate { position: fixed; inset: 0; z-index: 90; display: flex;
-            flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-            padding: 24px; text-align: center; background: #0b0d11; color: #e8ecf2; }
-          .vend-rotate-phone { width: 46px; height: 76px; border: 3px solid #e8ecf2;
-            border-radius: 9px; transform: rotate(-90deg); position: relative; }
+            flex-direction: column; align-items: center; justify-content: center;
+            padding: 20px; text-align: center;
+            background:
+              radial-gradient(120% 90% at 50% 38%, rgba(61,220,151,0.07) 0%, rgba(0,0,0,0) 62%),
+              linear-gradient(180deg, #0e1116 0%, #07090d 100%);
+            color: ${T.cream}; }
+          .vend-rotate-plate { position: relative; display: flex; flex-direction: column;
+            align-items: center; gap: 12px; padding: 16px 22px 18px; border-radius: 14px;
+            max-width: 360px;
+            background: linear-gradient(180deg, ${T.creamHi} 0%, ${T.cream} 46%, ${T.creamLo} 100%);
+            border: 2px solid ${T.inkLine};
+            box-shadow: inset 0 2px 0 rgba(255,255,255,0.85), inset 0 -3px 4px rgba(120,108,84,0.42),
+              0 4px 0 ${T.creamDeep}, 0 10px 26px rgba(0,0,0,0.55); }
+          .vend-rotate-screw { position: absolute; width: 9px; height: 9px; border-radius: 50%;
+            background:
+              linear-gradient(90deg, rgba(0,0,0,0) 42%, ${T.inkLine} 42%, ${T.inkLine} 58%, rgba(0,0,0,0) 58%),
+              linear-gradient(150deg, #FFFCF2 0%, ${T.creamLo} 62%, ${T.creamDeep} 100%);
+            box-shadow: inset 0 0 0 1px rgba(23,25,28,0.55), 0 1px 1px rgba(255,255,255,0.6); }
+          .vend-rotate-screw.is-l { left: 8px; top: 8px; }
+          .vend-rotate-screw.is-r { right: 8px; top: 8px; }
+          .vend-rotate-mark { font-family: "Geist", system-ui, sans-serif; font-weight: 800;
+            font-size: 15px; letter-spacing: 0.26em; color: ${T.inkText};
+            padding: 3px 12px; border-radius: 6px; border: 1.5px solid ${T.inkLine};
+            background: linear-gradient(180deg, #14171d 0%, #090b0e 100%);
+            color: ${T.cream}; box-shadow: inset 0 2px 5px rgba(0,0,0,0.8); }
+          /* The glyph is a PORTRAIT phone (that is the destination, so that is
+             what it shows) with the turn drawn around it in amber. */
+          .vend-rotate-glyph { position: relative; width: 92px; height: 74px; }
+          .vend-rotate-phone { position: absolute; left: 50%; top: 50%;
+            transform: translate(-50%, -50%); width: 40px; height: 64px;
+            border: 3px solid ${T.inkText}; border-radius: 8px;
+            background: linear-gradient(180deg, #14171d 0%, #090b0e 100%); }
           .vend-rotate-phone::after { content: ''; position: absolute; left: 50%; bottom: 5px;
-            width: 14px; height: 3px; border-radius: 2px; background: #e8ecf2;
+            width: 14px; height: 3px; border-radius: 2px; background: ${T.cream};
             transform: translateX(-50%); }
+          .vend-rotate-arc { position: absolute; inset: 0;
+            border: 3px solid transparent; border-top-color: ${T.amber};
+            border-right-color: ${T.amber}; border-radius: 50%;
+            transform: rotate(-28deg); opacity: 0.9; }
+          .vend-rotate-arrow { position: absolute; right: 4px; top: 26px;
+            width: 0; height: 0; border-left: 7px solid transparent;
+            border-right: 7px solid transparent; border-top: 9px solid ${T.amber}; }
           .vend-rotate-title { font-family: "Geist", system-ui, sans-serif; font-weight: 800;
-            font-size: 19px; letter-spacing: 0.06em; }
-          .vend-rotate-body { font-family: "Geist Mono", ui-monospace, monospace; font-size: 13px;
-            line-height: 19px; letter-spacing: 0.04em; color: #9aa4b4; max-width: 320px; }
+            font-size: 17px; letter-spacing: 0.05em; color: ${T.inkText}; }
+          .vend-rotate-body { font-family: "Geist Mono", ui-monospace, monospace; font-size: 12px;
+            line-height: 18px; letter-spacing: 0.02em; color: ${T.inkSoft}; max-width: 300px; }
+          .vend-rotate-hair { width: 44px; height: 2px; border-radius: 1px;
+            background: ${T.cyan}; box-shadow: 0 0 8px ${T.cyanDim}; }
         `}</style>
-        <span aria-hidden className="vend-rotate-phone" />
-        <div className="vend-rotate-title">TURN YOUR PHONE UPRIGHT</div>
-        <div className="vend-rotate-body">
-          AUTOMAT needs a taller screen than this one. Rotate to portrait and the machine is
-          back, exactly where you left it.
+        <div className="vend-rotate-plate">
+          <span aria-hidden className="vend-rotate-screw is-l" />
+          <span aria-hidden className="vend-rotate-screw is-r" />
+          <span className="vend-rotate-mark">AUTOMAT</span>
+          <span aria-hidden className="vend-rotate-glyph">
+            <span className="vend-rotate-arc" />
+            <span className="vend-rotate-phone" />
+            <span className="vend-rotate-arrow" />
+          </span>
+          <div className="vend-rotate-title">TURN YOUR PHONE UPRIGHT</div>
+          <div className="vend-rotate-body">
+            AUTOMAT needs a taller screen than this one. Rotate to portrait and the machine is
+            back, exactly{' '}where{' '}you{' '}left{' '}it.
+          </div>
+          <span aria-hidden className="vend-rotate-hair" />
         </div>
       </div>
     )
@@ -4151,6 +4350,7 @@ export function VendingExperience(): React.ReactElement {
         ['--sk-shade' as string]: CONSOLE_SKIN[tier].shade,
         ['--sk-screw-hi' as string]: CONSOLE_SKIN[tier].screwHi,
         ['--sk-screw-lo' as string]: CONSOLE_SKIN[tier].screwLo,
+        ['--sk-well-rim' as string]: CONSOLE_SKIN[tier].wellRim,
         // The turntable arrows' overhang, published as a variable so the ▶
         // can be placed outside the PAIR (cabinet + console) in CSS while the
         // JS keeps owning the viewport-edge clamp.
@@ -4591,6 +4791,16 @@ export function VendingExperience(): React.ReactElement {
           box-shadow:
             inset 0 2px 5px rgba(0,0,0,0.8),
             inset 0 -1px 0 rgba(255,255,255,0.05),
+            /* R14 · F7. A well reads as INSET because its dark face sits below
+               a LIGHTER plate. On TIDE and STORM the plate is enamel and that
+               reading is free; on OBSIDIAN the plate is black lacquer, the well
+               is black, and the 0.55-alpha white underline was the only edge
+               left — so the money readouts flattened into the panel.
+               --sk-well-rim is the accent-only answer: a rim light on the
+               well's inner edge, per skin, at the strength each material
+               needs. It is a COLOUR in an existing shadow slot, so no geometry
+               moves and the tier-diff stays 0.00. */
+            inset 0 0 0 1px var(--sk-well-rim),
             0 1px 0 rgba(255,255,255,0.55);
           white-space: nowrap;
         }
@@ -4644,12 +4854,42 @@ export function VendingExperience(): React.ReactElement {
                   saturate(calc(0.45 + 0.55 * var(--vend-neon, 1)));
         }
         .vend-opening .vend-controls,
-        .vend-opening .vend-console,
         .vend-opening .vend-rail,
         .vend-opening .vend-topstrip,
         .vend-opening .vend-moneystrip,
         .vend-opening .vend-codepanel,
         .vend-opening .vend-arrow { opacity: var(--vend-open-ui, 1); }
+        /* ── R14 · B3 · THE CONSOLE ARRIVES AS AN OPAQUE OBJECT ────────────
+           It used to arrive the same way the arrows and the money strip do —
+           an opacity ramp — and for those it is right: they are drawn over the
+           ROOM, and a half-transparent control over a wall is a control fading
+           in. The console is not over the room. It is over the turntable's
+           third machine, and at --vend-open-ui .4 that machine's own SWOOBZ
+           marquee read straight through the PRICE well: a cabinet visible
+           inside a money readout (autisk r13 B3, M-ghost-console.png).
+           No amount of tuning the ramp fixes that, because the ghost IS the
+           ramp. So the console does not change its alpha at all — it is opaque
+           in every frame it exists in — and what animates is HOW MUCH OF IT
+           EXISTS: a wipe from the cabinet seam outward, which is also the only
+           direction that tells the truth about the object (a side console is
+           bolted ON, from the flank out).
+           The bleed is what keeps the hand-over free: a clip-path is still
+           clipping at inset(0), so at u = 1 the console's outer bevel shadow
+           would be cut and would POP back the frame the .vend-opening class
+           comes off. Every edge is pushed CONSOLE_WIPE_BLEED_PX outside the
+           border box, and the right edge's travel is written over that same
+           widened box, so u = 0 is exactly zero visible width and u = 1 is
+           exactly the untouched element. */
+        .vend-opening .vend-console,
+        .vend-opening .vend-chassis-slab {
+          opacity: 1;
+          clip-path: inset(
+            ${-CONSOLE_WIPE_BLEED_PX}px
+            calc((1 - var(--vend-open-ui, 1)) * (100% + ${2 * CONSOLE_WIPE_BLEED_PX}px) - ${CONSOLE_WIPE_BLEED_PX}px)
+            ${-CONSOLE_WIPE_BLEED_PX}px
+            ${-CONSOLE_WIPE_BLEED_PX}px
+          );
+        }
         /* ROUND-2 FIX (D1): the niche is sized off the cabinet's HEIGHT, so it
            is ~1.85x the cabinet's width — wide enough that the turntable's two
            BACK machines sat inside it during the wide beat and the alcove read
@@ -5100,7 +5340,16 @@ export function VendingExperience(): React.ReactElement {
         .vend-console .vend-cta {
           flex: 0 0 auto;
           font-size: clamp(11px, calc(var(--vend-cab) * 0.0305), 16px) !important;
-          letter-spacing: 0.04em !important;
+          /* R14 · B2, the FULL tier's own share of the same defect. The clamp
+             floors the legend at 11px, so on the two folds where it bottoms
+             out (1366x768, 1280x800 — cab 354.4, 0.0305 x that = 10.8) and on
+             1440x900 at twenty packs, "VEND 20 PACKS · 20.00" ran 2px past the
+             key's client width inside an overflow:hidden box. r13's CTA gate
+             only ever measured the COMPACT tier, so a 2px clip on desktop went
+             unreported for two rounds. 0.03em and a 2px flex gap give back
+             4-5px at every fold on the clamp's floor: measured, not budgeted. */
+          letter-spacing: 0.03em !important;
+          gap: 2px !important;
           padding: 14px 4px !important;
           white-space: nowrap;
           overflow: hidden;
@@ -5149,6 +5398,9 @@ export function VendingExperience(): React.ReactElement {
         }
         .vend-console-legal {
           flex: 0 0 auto;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
           font-family: "Geist Mono", ui-monospace, monospace;
           /* R7 · nit (b): the compliance line is the one string a player is
              most likely to be told to read, and it was the smallest type on
@@ -5296,7 +5548,13 @@ export function VendingExperience(): React.ReactElement {
             flex: 0 0 95px !important;
             height: 95px !important;
             min-height: 0 !important;
-            overflow-y: auto;
+            /* R14 · B1: hidden, not auto. The chips are a nowrap conveyor now,
+               so the band's content height is a constant (one chip row + one
+               status block) instead of a function of packCount, and the guard
+               a 20-pack round used to need is gone with the thing it guarded
+               against. A fixed box with overflow:auto is a scrollbar waiting
+               for content; this one is a status band. */
+            overflow: hidden;
             overscroll-behavior: contain;
             /* wrap + a fixed height would otherwise spread the two lines to
                the box's top and bottom edges; they are one status, so they
@@ -5597,6 +5855,29 @@ export function VendingExperience(): React.ReactElement {
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+          border-radius: 6px;
+          /* ── R14 · R3 · THE BADGE ACKNOWLEDGES THE ROTATION ──────────────
+             jesse: the arrows are ~350px from the badge, so pressing the
+             turntable changed a word at the far end of the strip and nothing
+             said so. One pulse of the badge's own LED ring, replayed by
+             REMOUNTING the element on a key of the armed machine — no state,
+             no timer, no cleanup.
+             RG-C5: the trigger is a SELECTION STATE (which machine is armed,
+             the same value the room glow and the turntable already follow),
+             never an outcome, a value, a streak or a session; the timing is a
+             module const; the animation is IDENTICAL on all three machines, so
+             it cannot become a tell. And it is a BOX-SHADOW, never a transform
+             — every rect gate in this repo (tier-diff at 0.00px, the portrait
+             differential, no-pop) measures boxes, and a scale would move one. */
+          animation: vendBadgePulse ${TIER_BADGE_PULSE_MS}ms ease-out 1 both;
+        }
+        @keyframes vendBadgePulse {
+          0% { box-shadow: 0 0 0 0 rgba(0,0,0,0); }
+          40% { box-shadow: 0 0 0 2px var(--sk-accent-dim), 0 0 12px 1px var(--sk-accent-dim); }
+          100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .vend-tierbadge { animation: none; }
         }
         /* F7: the label STACKS over its value instead of sitting beside it.
            A stacked pair is as wide as its widest line rather than the sum of
@@ -5939,10 +6220,18 @@ export function VendingExperience(): React.ReactElement {
            Floored at 9.5px (raised from 9px, F7): that is the size the desktop
            plaque already uses for this same line, and the ramp reaches it
            exactly at 360px — the narrowest phone in the gate set. */
+        /* R14 · F3. The size ramp is GONE and the TRACKING ramps instead.
+           The line is a compliance claim, so 9.5px at 360w — the narrowest
+           phone in the gate set, and the one most likely to be a real player's
+           screen — was the wrong thing to spend on the fit. 11px flat; the
+           50-char line needs 330px of glyph at Geist Mono's 0.6em advance, and
+           what buys the last few pixels at 360w is the letter-spacing, which
+           costs a reader nothing and a measurement everything. Measured at
+           360x740 in _orch-r14-D-census.mjs: one line, no ellipsis, 11px. */
         .vend-money-legal {
           font-family: "Geist Mono", ui-monospace, monospace;
-          font-size: clamp(9.5px, calc(11px - (390px - 100vw) / 20), 11px);
-          letter-spacing: 0.04em;
+          font-size: 11px;
+          letter-spacing: clamp(0.004em, calc(0.04em - (390px - 100vw) * 0.013), 0.04em);
           color: #828c9c;
           line-height: 15px;
           white-space: nowrap;
@@ -6052,7 +6341,12 @@ export function VendingExperience(): React.ReactElement {
             box-sizing: border-box;
             height: 100px;
             min-height: 0 !important;
-            overflow-y: auto;
+            /* R14 · B1, see the portrait rule. The FULL tier had the same
+               defect autisk reported as compact-only: at 1366x768, 1280x800
+               and 940x800 the band grew BOTH scrollbars during a vend
+               (clientHeight 83 in a 100px box, a 17px vertical gutter over the
+               room art), and a 20-pack round on 1440x900 ran 16px over. */
+            overflow: hidden;
             overscroll-behavior: contain;
             align-content: center;
           }
@@ -6159,6 +6453,15 @@ export function VendingExperience(): React.ReactElement {
            keeps finding it, which a CSS content property would have broken), and
            and display:none at the threshold still removes them. */
         .vend-cap-long { display: contents; }
+        .vend-flexbreak { flex: 0 0 100%; height: 0; }
+        /* R14 · F9 · the badge's removable run and ITS OWN threshold. 602px:
+           one pixel under the 603px fold at which --vend-cab reaches the 311px
+           the long form needs. Derived from the cell arithmetic in the JSX,
+           never typed from a screenshot. */
+        .vend-badge-long { display: contents; }
+        @media (orientation: landscape) and (max-height: 602px) {
+          .vend-badge-long { display: none; }
+        }
         @media (orientation: landscape) and (max-height: 820px) {
           .vend-cap-long { display: none; }
           .vend-console-brand { display: none; }
@@ -6206,7 +6509,24 @@ export function VendingExperience(): React.ReactElement {
              not a column beside it: the shell is a flex row in the attached
              layout, so the strip claims the whole line and the pair centres on
              the next one. */
-          .vend-attached .vend-shell { flex-wrap: wrap; }
+          /* R14 · F6. align-content, and it is load-bearing. A wrapped flex
+             container defaults to align-content:stretch, so the shell was
+             DISTRIBUTING its spare cross-space over its lines — and the
+             explicit line-break element added a third (zero-height) line for it
+             to distribute into, which pushed the stage 40px down and put the
+             cabinet's bottom 14px past the fold on 1024x600 (docY 14, measured;
+             the r13 build was 0). Centring the line BLOCK (rather than stretching the lines apart) makes the
+             layout's height exactly its content's height, which is the only
+             form CHROME_COMPACT_PX can be calibrated against.
+             row-gap is the other half, and it was the bigger one: .vend-shell
+             declares gap:24px for its ORIGINAL two-column grid, and a gap
+             set on a grid keeps applying when the same element is switched to
+             a wrapped flex row — so every flex LINE cost 24px that no chrome
+             constant knew about. The explicit break element made that two
+             lines instead of one and the second 24px was what pushed the
+             cabinet off the 600px fold. The strip carries its own 6px skirt,
+             so the gap is not replaced, it is removed. */
+          .vend-attached .vend-shell { flex-wrap: wrap; align-content: center; row-gap: 0; }
           .vend-topstrip-land::after {
             content: '';
             position: absolute;
@@ -6216,30 +6536,133 @@ export function VendingExperience(): React.ReactElement {
             pointer-events: none;
             background: rgba(${REVEAL_SCRIM_RGB}, var(--vend-reveal-dim, 0));
           }
+          /* ── R14 · F6 · THE STRIP BELONGS TO THE MACHINE ─────────────────
+             Both autisk and jesse read it as a browser toolbar, and the r13
+             build gave them every reason to: a cream bar spanning the whole
+             1008px viewport, floating on a drop shadow, over a pair that is
+             425px wide. Two things made it read that way and both are gone —
+             the WIDTH (it is the pair's width now, centred on the pair, so it
+             is the cabinet's own header rail rather than a band across the
+             room) and the SHADOW (a plate bolted to a chassis does not cast a
+             viewport-wide shadow onto the wall; it gets the skirt-and-seat
+             shadow every other plate on this machine has).
+             The FORM is the portrait band's, not a second idiom: the same
+             grid, the same corner fasteners painted into the background, the
+             same ink line, the same 0 0 12px 12px radius hanging off the top
+             edge. The only reason r13 overrode it to a flex row was to fit a
+             compliance line that has since moved to the rail (F9).
+
+             WHY THE LEGAL LINE HAD TO LEAVE. Arithmetic, at the tightest fold.
+             Pair width at 1024x600 is 425px. The strip's content measured
+             AUTOMAT 85 + badge 120 + legal 340 + CUTSCENE 110 + help 44 + gaps
+             = ~720px. There is no type size at or above the 11px floor that
+             puts 720px of content into 425px, so something had to go, and the
+             one item with another home under the machine is the compliance
+             line — which is now the READY/SETTLED content of the status band,
+             i.e. still on screen, still in every phase, 11px, and no longer
+             competing with the machine's name for the same row. */
           .vend-topstrip-land {
             flex: 0 0 100%;
-            display: flex;
-            align-items: center;
-            column-gap: 10px;
-            min-height: 36px;
-            margin: 0 0 6px;
-            padding: 0 10px;
-            border-radius: 12px;
-            border-top: 2px solid var(--sk-line);
+            max-width: calc(var(--vend-cab) * ${PAIR_W_RATIO.toFixed(6)});
+            margin: -8px auto 6px;
+            min-height: 44px;
+            padding: 0 10px 2px;
+            border-radius: 0 0 12px 12px;
+            border-top: none;
+            box-shadow:
+              inset 0 -2px 0 rgba(255,255,255,0.55),
+              inset 0 2px 3px var(--sk-shade),
+              0 2px 0 var(--sk-deep);
           }
           .vend-topstrip-land .vend-topstrip-mark { font-size: 14px; }
-          .vend-topstrip-land .vend-topstrip-legal { margin-left: auto; }
+          .vend-topstrip-land .vend-tierbadge {
+            grid-column: 1;
+            grid-row: 2;
+            /* 0.06em put HARD's long form at 283px against a 284px cell. A
+               1px margin is not a margin; 0.02em leaves 18. */
+            letter-spacing: 0.02em;
+          }
+          .vend-topstrip-land .vend-topstrip-cut { grid-column: 3; grid-row: 1 / span 2; display: flex; }
+          .vend-topstrip-land > .vend-hwkey { grid-column: 4; grid-row: 1 / span 2; }
           .vend-topstrip-land .vend-topstrip-cut > button {
             font-size: 12px !important;
             padding: 0 10px !important;
           }
+          /* THE COMPLIANCE LINE'S NEW HOME. The band under the machine already
+             is the machine's status surface (it carries the vend count and the
+             seed commitment); in READY and SETTLED it was empty on this tier,
+             so the line costs the layout exactly nothing and gains a full row
+             to itself instead of an ellipsis. */
+          .vend-rail .vend-raillegal {
+            flex: 0 0 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: "Geist Mono", ui-monospace, monospace;
+            font-size: 11px;
+            line-height: 13px;
+            letter-spacing: 0.03em;
+            color: #b7c1d0;
+            text-align: center;
+          }
           /* The rail is a strip here, not a 100px band: it is the only other
-             thing in the chrome budget and the pack chips are 28px tall. */
+             thing in the chrome budget and the pack chips are 28px tall.
+             R14 · B1: and it is a BAND, not a scroller — overflow:hidden, two
+             declared rows, and every row's height a constant. The arithmetic
+             it has to hold, at the 4px padding it already had: 40px of inner,
+             a 17px chip row, the rail's own 8px gap and a 13px status line =
+             38px, so the box has 2px of slack in the worst phase instead of
+             29px of overflow. Nothing here buys its fit from CHROME_COMPACT_PX
+             — moving that constant would move the cabinet size AND the rotate
+             threshold, and a scrollbar is not worth re-deriving the tier for. */
           .vend-rail {
             height: 42px !important;
             min-height: 0 !important;
-            padding: 4px 8px !important;
+            padding: 3px 8px !important;
+            gap: 3px !important;
+            overflow: hidden !important;
           }
+          /* The compact chip is the same object with its second line folded
+             away: the multiplier has a home on the receipt and the chip's job
+             in a 17px row is to say A PACK LANDED, in its own colour. */
+          .vend-chipstrip { gap: 6px; }
+          .vend-chipstrip .vend-chip {
+            font-size: 11px !important;
+            line-height: 13px !important;
+            padding: 0 6px !important;
+            min-width: 46px !important;
+            border-radius: 7px !important;
+          }
+          .vend-chipstrip .vend-chip-mult { display: none; }
+          /* ONE status line. The seed hash is the only elastic run on it, so
+             it is the only thing that may ellipsis; both label groups either
+             side of it are nowrap, so a break can never land on a "·", and the
+             tail ("REVEALED ON THE RECEIPT") leaves rather than truncates —
+             the receipt says it again, in full, where it matters. */
+          .vend-railstatus {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: baseline;
+            justify-content: center;
+            font-size: 11px;
+            line-height: 13px;
+          }
+          .vend-railstatus .vend-seedline {
+            display: inline;
+            min-width: 0;
+            margin-top: 0;
+            /* The two facts on this row are separated by SPACE, not by a
+               glyph: the count and the seed commitment are stacked on two
+               lines at the FULL tier, so there is no separator in the string
+               to inherit, and inventing one here would put a new literal on
+               the machine for one tier only. 14px is the same "separator as
+               spacing" the settled summary uses. */
+            margin-left: 14px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+          }
+          .vend-railstatus .vend-seedtail { display: none; }
           /* The console's own rhythm. The compact stack is shorter than the
              plate it is drawn on, so it SPREADS instead of stacking at the top
              and leaving a bare cream field under the VEND key: the panel reads
@@ -6305,9 +6728,39 @@ export function VendingExperience(): React.ReactElement {
           .vend-console .vend-cta {
             flex-direction: column;
             gap: 1px !important;
-            font-size: 13px !important;
-            letter-spacing: 0.06em !important;
-            padding: 6px 6px !important;
+            /* R14 · B2 + F1. 13px/0.06em put "VEND 20 PACKS · " at 172px
+               natural in a 137px key on 1024x600 (and 163px at three packs),
+               so the label wrapped and left the separator hanging alone on
+               line one; the vending label ("SKIP · SHOW ALL PACKS", 180.2px)
+               had no wrap to fall back on inside an overflow:hidden button and
+               was rendered as "CP · SHOW ALL PAC". 12px is the smallest step
+               that clears both with the tracking eased to 0.02em, and it is
+               still a full pixel over the 11px floor. Measured per fold in
+               _orch-r14-C-cta.mjs, in READY and in VENDING. */
+            font-size: 12px !important;
+            letter-spacing: 0.02em !important;
+            padding: 6px 4px !important;
+          }
+          /* The label is a COLUMN here, so "SKIP" and "SHOW ALL PACKS" are two
+             lines by construction rather than by whatever the box has left,
+             and the separator between them is taken out of the paint without
+             being taken out of textContent (the gates read that literal). */
+          .vend-console .vend-cta .vend-cta-label {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            line-height: 14px;
+          }
+          .vend-console .vend-cta .vend-cta-sep {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            border: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
           }
           .vend-console .vend-cta .vend-ledwell { font-size: 14px !important; }
           /* The corner fasteners are at 6px and the plate's padding is 9px, so
@@ -6336,6 +6789,94 @@ export function VendingExperience(): React.ReactElement {
            thing holding it. */
         /* The gate's own rules live with the gate's own JSX (it does not render
            .vend-root, so a rule in THIS sheet would never reach it). */
+        /* ── R14 · THE PACK RAIL IS A STATUS BAND ────────────────────────
+           It stopped being a scroller. A fixed-height box with overflow:auto
+           is a scrollbar waiting for content, and it got it: 29px over on
+           every COMPACT fold at three packs and 16px over on FULL once a
+           20-pack round passed its eighth chip, both painting a 17px native
+           gutter over the room art (headed; headless paints none, r12 law).
+           Two structural answers, one per axis.
+           HORIZONTAL — the chips are a CONVEYOR: one nowrap row, right
+           aligned, masked at its left edge. The newest chip is always whole,
+           older ones slide under the fade, and nothing wraps, so the row's
+           height is a constant instead of a function of packCount.
+           VERTICAL — the band declares its rows: chips, then status. FULL has
+           room for the fairness claim on its own line; COMPACT does not, so
+           there the status is one line and the seed HASH is the one elastic
+           thing on it. */
+        .vend-chipstrip {
+          flex: 0 0 100%;
+          display: flex;
+          flex-wrap: nowrap;
+          justify-content: flex-end;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+          overflow: hidden;
+          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 ${CHIPSTRIP_FADE_PX}px);
+          mask-image: linear-gradient(90deg, transparent 0, #000 ${CHIPSTRIP_FADE_PX}px);
+        }
+        .vend-railstatus {
+          flex: 0 0 100%;
+          min-width: 0;
+          font-family: ${T.mono};
+          font-size: 12px;
+          line-height: 14px;
+          /* R14: the band's legend, at the ink the dark disclosure plaque
+             already uses — 9:1 on the band's own field, measured on the
+             element crop, not derived from a computed backgroundColor that a
+             translucent plate makes a lie. */
+          color: #b7c1d0;
+          text-align: center;
+        }
+        .vend-seedline {
+          display: block;
+          font-size: 11px;
+          line-height: 13px;
+          margin-top: 3px;
+          letter-spacing: 0.02em;
+        }
+        /* The one lever F2 needs everywhere: a label group that owns its own
+           separator and can never be broken across it. */
+        .vend-nb { white-space: nowrap; }
+        .vend-seedhash { white-space: nowrap; }
+        /* The CTA's label, split so the line break has somewhere legal to go.
+           Inline by default: FULL renders the same glyphs in the same places
+           it always did. */
+        .vend-cta-phrase { white-space: nowrap; }
+        /* R14 · F2. The settled summary is a LIST of whole facts, spaced, not
+           a sentence with punctuation that can land on a line edge. */
+        .vend-settled-meta {
+          display: flex;
+          flex-wrap: wrap;
+          justify-content: center;
+          align-items: baseline;
+          column-gap: 12px;
+          row-gap: 2px;
+        }
+        /* R14 · R1. The reveal ribbon's own ground. */
+        .rip-ribbon-plate {
+          display: inline-block;
+          padding: 6px 18px 8px;
+          border-radius: 14px;
+          background: linear-gradient(180deg, rgba(6,8,12,0.88) 0%, rgba(6,8,12,0.95) 100%);
+          border: 1px solid rgba(13,15,21,0.75);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 8px 22px rgba(0,0,0,0.55);
+        }
+        /* A separator that is IN the string and OUT of the paint. Used where a
+           line break is authored rather than discovered, so the two halves can
+           be nowrap and nothing is left dangling at the seam. */
+        .vend-sep-vh {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          margin: -1px;
+          padding: 0;
+          border: 0;
+          overflow: hidden;
+          clip-path: inset(50%);
+          white-space: nowrap;
+        }
         .vend-topstrip-legal {
           font-family: "Geist Mono", ui-monospace, monospace;
           font-size: 11px;
@@ -6588,18 +7129,47 @@ export function VendingExperience(): React.ReactElement {
             style={{ ['--vend-reveal-dim' as string]: String(consoleRevealDim) }}
           >
             <span className="vend-topstrip-mark">AUTOMAT</span>
-            <span className="vend-tierbadge" aria-live="polite">
-              {`${TIER_DISPLAY_LABEL[machine].split(' · ')[0]} · UP TO ${formatMultiplier(
-                PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine],
-              ).replace('.00x', 'x')}`}
-            </span>
-            <span className="vend-topstrip-legal vend-balance">
-              RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
+            {/* R14 · F9. With the compliance line moved to the status band the
+                badge gets the row to itself, so it can carry what the compact
+                tier was missing: the machine's NAME and its GOLD RATE, not just
+                its difficulty and its ceiling. Same four facts the FULL
+                console's caption states, same source (TIER_DISPLAY_LABEL and
+                GOLD_ONE_IN_BY_TIER), no new literal. Measured for clipping at
+                every compact fold in _orch-r14-G-strip.mjs — the badge carries
+                overflow:hidden + ellipsis, so a clip here is SILENT and has to
+                be gated rather than looked at. */}
+            <span className="vend-tierbadge" key={machine} aria-live="polite">
+              {TIER_DISPLAY_LABEL[machine]}
+              {/* F9 says: the gold rate if it fits at 11px on every compact
+                  fold, otherwise report the fold that cannot and keep the short
+                  form THERE. It does not fit at 1024x600 and the arithmetic is
+                  2px: the badge's cell is pairWidth - 184 (the CUTSCENE key,
+                  the help key and their gaps), i.e. 1.3863 x --vend-cab - 184,
+                  so the long form's 247px needs a cabinet of 311px and a 600px
+                  fold buys 309.2. Rather than shave the type under the floor or
+                  invent a shorter wording, the RATE leaves on its own height
+                  threshold and the name and the ceiling stay on every fold.
+                  display:contents, like .vend-cap-long: the tier-diff gate
+                  needs a 0.00px rect delta across the three machines and this
+                  run's width is per-machine ("1 IN 20" vs "1 IN 400"), so it
+                  must not generate a box. */}
+              <span className="vend-badge-long">{` · 1 IN ${GOLD_ONE_IN_BY_TIER[machine]}`}</span>
+              {` · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
             </span>
             <span className="vend-topstrip-cut">{cutsceneToggle}</span>
             {helpButton}
           </div>
         )}
+        {/* R14 · F6. The break is EXPLICIT, and it has to be. The strip
+            declares flex-basis 100% so it owns its own line, but capping it at
+            the pair's width (which is what F6 asks for) also caps the size the
+            flex algorithm uses to break lines — so at 1024x600 the 428.7px
+            strip and the 518.7px pair fitted side by side inside a 971.4px
+            shell and the strip parked at the LEFT edge of the room with the
+            machine beside it, measured x=26.3 against a pair at x=524. A
+            zero-height 100% item after it makes the break a fact rather than a
+            consequence of arithmetic that changes per fold. */}
+        {consoleAttached && consoleTierCompact && <span aria-hidden className="vend-flexbreak" />}
         {/* ── BAND 1 (portrait only): the top strip. Replaces the identity
             plaque card — wordmark, live BALANCE, the display toggle and the
             help affordance in one 44px row, so the stage can own the screen. */}
@@ -6640,7 +7210,7 @@ export function VendingExperience(): React.ReactElement {
                 on the desktop MACHINE card; nothing else moves.
                 Derived from TIER_DISPLAY_LABEL, never re-typed: the label file
                 stays the single source of the machine's name. */}
-            <span className="vend-tierbadge" aria-live="polite">
+            <span className="vend-tierbadge" key={machine} aria-live="polite">
               {`${TIER_DISPLAY_LABEL[machine].split(' · ')[0]} · UP TO ${formatMultiplier(
                 PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine],
               ).replace('.00x', 'x')}`}
@@ -6866,10 +7436,31 @@ export function VendingExperience(): React.ReactElement {
                     — so the compact tier takes the SHORT form portrait already
                     renders, rather than the stack taking a scrollbar. Same
                     vocabulary, one source, no new string on the machine. */}
+                {/* R14 · F2. The long form broke as "PACKS THIS VEND /
+                    · MAX 20", i.e. a line STARTING on a separator. The label is
+                    two groups, each nowrap, so the only place a break can land
+                    is the plain word space between them. The string itself is
+                    untouched — textContent is still the same literal. */}
+                {/* R14 · F2, and the width flag it turned up. Binding the
+                    long form's separator groups is what stops the break landing
+                    on a "·" — and it also makes the longest group unbreakable,
+                    which at 1366x768 (FULL by HEIGHT, narrow by WIDTH: a 164px
+                    plate) put "VEND · MAX 20 AT ONCE" 12px past its box inside
+                    an overflow-x:hidden console. Measured against a HEAD build
+                    served side by side, which had 0 there and 2px on the CTA.
+                    The label already had a short form for exactly this reason;
+                    it was only wired to the HEIGHT tier. It is wired to the
+                    WIDTH flag too now, which is the flag that actually decides
+                    whether a 21-character run fits. */}
                 <div className="vend-console-label">
-                  {consoleTierCompact
-                    ? `PACKS · MAX ${MAX_PACKS}`
-                    : `PACKS THIS VEND · MAX ${MAX_PACKS} AT ONCE`}
+                  {consoleTierCompact || consoleCompact ? (
+                    <span className="vend-nb">{`PACKS · MAX ${MAX_PACKS}`}</span>
+                  ) : (
+                    <>
+                      <span className="vend-nb">PACKS THIS</span>{' '}
+                      <span className="vend-nb">{`VEND · MAX ${MAX_PACKS} AT ONCE`}</span>
+                    </>
+                  )}
                 </div>
                 {packsStepper}
               </div>
@@ -6915,7 +7506,13 @@ export function VendingExperience(): React.ReactElement {
                       }}
                     >
                       {formatUsdc(h.totalPayoutLamports)}
-                      <div style={{ fontSize: 9.5, lineHeight: '11px', fontWeight: 600, opacity: 0.8 }}>
+                      {/* R14 · F3. 9.5px was the smallest string left on the
+                          machine and it only ever showed up in SETTLED, which
+                          is the phase r13's census never ran. 11px is the
+                          floor the rest of the chrome holds; opacity goes with
+                          it, because dimming an 11px readout to 0.8 is the
+                          same defect measured in a second unit. */}
+                      <div className="vend-history-mult" style={{ fontSize: 11, lineHeight: '13px', fontWeight: 600 }}>
                         {formatMultiplier(h.aggregateBps)}
                         {h.goldCount > 0 ? ` · ${h.goldCount}G` : ''}
                       </div>
@@ -6925,7 +7522,16 @@ export function VendingExperience(): React.ReactElement {
               )}
               {!consoleTierCompact && (
                 <div className="vend-console-legal vend-balance">
-                  RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
+                  {/* R14 · F2, same treatment as the compact tier's band. This
+                      line wraps on every FULL fold in the gate set and the wrap
+                      landed on a separator every time (line-START at 1440/1920/
+                      1280/940, line-END at 1366x768 — measured per fold and per
+                      phase by _orch-r14-O-sep.mjs). Authored break, two nowrap
+                      halves, the joining separator in textContent and out of
+                      the paint. The compliance string is unchanged. */}
+                  <span className="vend-nb">RTP 96.50% · PROVABLY FAIR</span>
+                  <span className="vend-sep-vh">{' · '}</span>
+                  <span className="vend-nb">PLAY SAFE · SET LIMITS</span>
                 </div>
               )}
               <span aria-hidden className="vend-doodle" />
@@ -6962,21 +7568,48 @@ export function VendingExperience(): React.ReactElement {
               // --vend-chrome and therefore the cabinet size, so collapsing it
               // would resize the machine the instant a vend starts. Invisible,
               // same height, no reflow.
-              background: railHasContent ? 'rgba(6, 8, 12, 0.55)' : 'transparent',
-              border: `1px solid ${railHasContent ? 'rgba(13, 15, 21, 0.6)' : 'transparent'}`,
+              // R14. 0.55 was chosen when the band held CHIPS, which carry
+              // their own plate and their own border. It now carries TYPE —
+              // the vend status, the seed commitment and (on the compact tier)
+              // the compliance line — and measured on the element crop that
+              // type came back at 2.14-2.66:1 against the room showing through,
+              // on all four compact folds and on two machines. 0.86 puts the
+              // band's own field at the near-black the money wells use, which
+              // is what makes 4.5:1 a property of the band instead of a
+              // property of whatever the room happens to be painting behind it.
+              background: railHasContent ? 'rgba(6, 8, 12, 0.86)' : 'transparent',
+              border: `1px solid ${railHasContent ? 'rgba(13, 15, 21, 0.85)' : 'transparent'}`,
               borderRadius: 12,
               padding: '6px 10px',
             }}
           >
-            {phaseKind !== 'settled' &&
-              railPacks.map((p, i) => (
-                <PackChip
-                  key={p.packIndex}
-                  pack={p}
-                  delayMs={reduced ? 0 : i === railPacks.length - 1 ? CHIP_SYNC_MS : 0}
-                  hidden={cutsceneOn && !reduced}
-                />
-              ))}
+            {/* R14 · B1. THE CHIPS ARE A CONVEYOR, NOT A WRAPPING GRID.
+                As loose children of a wrapping rail the chip set grew a new
+                34px row every three or four packs, so the rail — a FIXED-height
+                box with overflow-y:auto — grew a native scrollbar straight over
+                the room art: 29px over on every COMPACT fold at three packs
+                (measured .vend-rail scrollHeight 69 / clientHeight 40, gutter
+                17px headed), and 16px over on FULL folds once a 20-pack round
+                passed eight chips. r13 read it as a compact-only blocker
+                because it never measured FULL past three packs.
+                The strip is one nowrap row, right-aligned and masked on its
+                left edge: the pack that just landed is always whole and fully
+                lit, older ones slide under the fade, and the count the fade
+                hides is the count the status line states ("VENDING 8/20"). The
+                rail is overflow:hidden in both tiers now — a status band cannot
+                produce a scrollbar, whatever is put in it. */}
+            {phaseKind !== 'settled' && railPacks.length > 0 && (
+              <div className="vend-chipstrip">
+                {railPacks.map((p, i) => (
+                  <PackChip
+                    key={p.packIndex}
+                    pack={p}
+                    delayMs={reduced ? 0 : i === railPacks.length - 1 ? CHIP_SYNC_MS : 0}
+                    hidden={cutsceneOn && !reduced}
+                  />
+                ))}
+              </div>
+            )}
             {/* The code bar (ready only, every layout): the LED readout and
                 the CLEAR key sit in the rail the old glass hint used, directly
                 under the glass, so the feature announces itself right where
@@ -7001,21 +7634,55 @@ export function VendingExperience(): React.ReactElement {
                 {slotCodeHint}
               </>
             )}
+            {/* R14 · F6. The compliance line, on the tier whose top strip no
+                longer has room for it. Not rendered during a vend: the band is
+                stating the round then, and two claims on one 42px band is the
+                crowding this round is undoing. */}
+            {consoleTierCompact && phaseKind !== 'vending' && (
+              <div className="vend-raillegal vend-balance">
+                {/* R14 · F2 + F6. TWO LINES BY DECISION, NOT BY WRAP. The band
+                    is 333px of usable width and the line needs 330px at 11px
+                    with no tracking at all, i.e. it fits only if the webfont
+                    loads and only until someone changes a word — and if it
+                    wraps it breaks on a separator, which is the defect F2 is
+                    about. So the break is authored: two nowrap halves, and the
+                    separator that joins them is present in textContent (the
+                    compliance string is unchanged, character for character)
+                    and taken out of the paint. Nothing can dangle, because
+                    nothing at the break is painted. */}
+                <span className="vend-nb">RTP 96.50% · PROVABLY FAIR</span>
+                <span className="vend-sep-vh">{' · '}</span>
+                <span className="vend-nb">PLAY SAFE · SET LIMITS</span>
+              </div>
+            )}
             {phaseKind === 'vending' && (
-              <div style={{ fontFamily: T.mono, fontSize: 12, color: T.faint, textAlign: 'center' }}>
-                VENDING {state.dispensed.length}/{committedCount}
-                {cutsceneOn && !reduced ? '' : ` · TRAY ${formatUsdc(state.trayLamports)}`}
+              /* R14 · B1 + F2. The status is a BAND, and it declares its own
+                 line count instead of discovering it. FULL keeps two lines
+                 (count, then the fairness claim); COMPACT gets ONE, because the
+                 compact rail is 42px and the seed line wrapped to two rows
+                 there — 47px of status in a 40px box, which is where 29 of the
+                 29px of overflow came from. What makes one line safe is the
+                 HASH: it is the only elastic thing on the row, so it is the
+                 only thing allowed to ellipsis (autisk's own suggested fix).
+                 Each label group is nowrap, so no line can break on a "·". */
+              <div className="vend-railstatus">
+                <span className="vend-railstatus-count vend-nb">
+                  VENDING {state.dispensed.length}/{committedCount}
+                </span>
+                {cutsceneOn && !reduced ? null : (
+                  <span className="vend-railstatus-tray vend-nb">{` · TRAY ${formatUsdc(state.trayLamports)}`}</span>
+                )}
                 {state.committedSeedHashHex && (
                   /* R8 · residual from r7: 9.5px was under the 11px floor the
                      rest of the chrome holds. The line is a fairness claim, so
                      it is the last string on the machine that should be hard
                      to read. 11px with the tracking dropped to 0.02em costs the
                      stage 3px of height on the vending phase only. */
-                  <div className="vend-seedline" style={{ fontSize: 11, marginTop: 3, letterSpacing: '0.02em' }}>
-                    SEED COMMITTED ·{' '}
-                    {state.committedSeedHashHex.slice(0, 16)}… ·
-                    REVEALED ON THE RECEIPT
-                  </div>
+                  <span className="vend-seedline">
+                    <span className="vend-nb">SEED COMMITTED · </span>
+                    <span className="vend-seedhash">{state.committedSeedHashHex.slice(0, 16)}…</span>
+                    <span className="vend-nb vend-seedtail"> · REVEALED ON THE RECEIPT</span>
+                  </span>
                 )}
               </div>
             )}
@@ -7183,8 +7850,14 @@ export function VendingExperience(): React.ReactElement {
               <div style={{ fontSize: 13, color: 'var(--sk-ink-soft)', lineHeight: 1.65 }}>
                 <div style={{ color: 'var(--sk-ink)', fontWeight: 700, marginBottom: 4 }}>The machines</div>
                 <div style={{ marginBottom: 12 }}>
-                  Three machines stand on the turntable. Switch with the arrows, the arrow keys or
-                  the buttons:
+                  {/* R14 · R2 (jesse, second time this pattern). The three
+                      machine KEYS only render on the FULL console tier, so on
+                      every compact fold the help text named a control the
+                      player could not see. It names what is on screen and
+                      nothing else. No em-dash. */}
+                  {consoleTierCompact || isPortrait
+                    ? 'Three machines stand on the turntable. Switch with the arrows or the arrow keys:'
+                    : 'Three machines stand on the turntable. Switch with the arrows, the arrow keys or the buttons:'}
                   {TIER_ORDER.map((t) => (
                     <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
                       <span

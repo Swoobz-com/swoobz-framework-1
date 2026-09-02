@@ -113,8 +113,18 @@ const PILE_POSES: readonly { dx: number; dy: number; rot: number }[] = [
 // band (LED-ticker read). Module consts (RG-C5) — constant speed, state-blind.
 const LOGO_AR = 2745.91 / 444.31
 const LOGO_H = 30
-const LOGO_GAP = 300
+/* R14 · F8: LOGO_GAP is DELETED, not left dead. It was the space between two
+ * copies of a scrolling wordmark, and there is only one copy now — a const
+ * nothing reads is a lie about how the sign works, and noUnusedLocals fails the
+ * build on it anyway. */
 const MARQUEE_PX_S = 34
+/** R14 · F8. The sheen that crosses the held wordmark, in place of the mark
+ *  itself crossing the band. Width is the read: narrower than this and it is a
+ *  flash rather than a pass; the alpha is the ceiling the a11y flicker law
+ *  leaves for an always-on ambient (soft, well under 3Hz at MARQUEE_PX_S over
+ *  a ~420px band, and it never reverses). Module consts, state-blind. */
+const MARQUEE_SHEEN_W = 120
+const MARQUEE_SHEEN_ALPHA = 0.16
 /** When the pack hits the pile, relative to the drop start. Landed packs
  *  never expire — they stay in the pile until the round resets. */
 const LANDING_AT_MS = COIL_MS + GLASS_FALL_MS + HIDDEN_MS + TRAY_FALL_MS
@@ -932,22 +942,39 @@ export function VendingMachineCanvas({
         g.shadowBlur = 5 + 5 * neonPulse
         const lw = LOGO_H * LOGO_AR
         const ly = HEAD.y + (HEAD.h - LOGO_H) / 2
-        // See marqueeHold: the opening holds phase 0, and the scroll picks up
-        // FROM that position rather than from the global clock.
-        if (hold) marqueeStartRef.current = null
-        if (still || hold) {
-          g.drawImage(logoImg, HEAD.x + (HEAD.w - lw) / 2, ly, lw, LOGO_H)
-        } else {
+        // ── R14 · F8 · THE WORDMARK IS HELD; THE LIGHT IS WHAT TRAVELS ────
+        // The mark used to RIDE through the band. A translating image inside a
+        // clip is split at the clip's edge for most of its cycle, and that is
+        // arithmetic, not tuning: the cycle is lw + LOGO_GAP = 485px in a
+        // ~420px band, so at any sampled instant the odds favour a fragment.
+        // autisk sampled ten frames and got "SW|BZ", "|BZ", "BZ ... SW" and
+        // one whole mark. A brand mark that is usually half a brand mark is
+        // worse than a still one, and neither a bigger gap nor a separator can
+        // fix it — the split happens at the EDGE, not between copies.
+        // So the mark holds, centred and whole, in every frame the game draws,
+        // and the LED band keeps its motion by moving what a lit sign actually
+        // moves: a sheen travelling across the glass. Same module-const speed,
+        // same direction, same state-blindness (RG-C5), and `still` (reduced
+        // motion) and `hold` (the opening's frozen hero frame) now render the
+        // identical frame the running sign does, which is what makes the
+        // opening's hand-over free.
+        g.drawImage(logoImg, HEAD.x + (HEAD.w - lw) / 2, ly, lw, LOGO_H)
+        if (!still && !hold) {
           if (marqueeStartRef.current === null) marqueeStartRef.current = now
-          const cycle = lw + LOGO_GAP
-          // The offset that puts the wordmark exactly where the held frame
-          // drew it, so frame 1 of the scroll is frame 0 of the hold.
-          const centred = (HEAD.w + lw) / 2
-          const offset = (centred + ((now - marqueeStartRef.current) / 1000) * MARQUEE_PX_S) % cycle
-          const xBase = HEAD.x + HEAD.w - offset
-          for (let k = 0; k >= -2; k--) {
-            g.drawImage(logoImg, xBase + k * cycle, ly, lw, LOGO_H)
-          }
+          const cycle = HEAD.w + MARQUEE_SHEEN_W
+          const t = (((now - marqueeStartRef.current) / 1000) * MARQUEE_PX_S) % cycle
+          const sx = HEAD.x - MARQUEE_SHEEN_W + t
+          const grad = g.createLinearGradient(sx, 0, sx + MARQUEE_SHEEN_W, 0)
+          grad.addColorStop(0, 'rgba(255,255,255,0)')
+          grad.addColorStop(0.5, `rgba(255,255,255,${MARQUEE_SHEEN_ALPHA})`)
+          grad.addColorStop(1, 'rgba(255,255,255,0)')
+          g.globalCompositeOperation = 'lighter'
+          g.shadowBlur = 0
+          g.fillStyle = grad
+          g.fillRect(sx, HEAD.y + 6, MARQUEE_SHEEN_W, HEAD.h - 12)
+          g.globalCompositeOperation = 'source-over'
+        } else {
+          marqueeStartRef.current = null
         }
         g.restore()
       } else {

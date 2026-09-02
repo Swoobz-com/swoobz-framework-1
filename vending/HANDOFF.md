@@ -1148,3 +1148,22 @@ console fade-t in op zijn plek. Nit: VEND-label wrapt met hangende "·" op regel
   Nits: rotate-icoon liggend zonder pijl; chip-grid 2+1; code-panel verdwijnt bij settled (gat); munt-glyph zonder lucht.
 
 ### BUNDEL → BOUWRONDE 14 (codotty): autisk B1-B3 + F1-F9 + jesse R1-R4 + nits
+
+### BOUWRONDE 14 = GECOMMIT — orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37, 1366×760 vending + rotate-gate VIEWED)
+B1 rail: chips = nowrap rechts-uitgelijnde conveyor met masker, band declareert zijn rijen, overflow hidden in ALLE tiers (FULL
+overfloweerde óók bij >3 packs — r13 mat nooit >3) → over 0, headed 0 failures met must-fail control. B2 CTA: één regel is
+onhaalbaar (138.6px op 11px in 137px) → geauthorde break in twee nowrap-frasen, separator visueel verborgen op compact,
+textContent intact; FULL `VEND 20 PACKS · 20.00` clip (2px) ook gefixt. B3: console + slab komen via OPAKE wipe (clip-path,
+bleed 40px) → controle-gate 32 FAIL / echt 0 FAIL; no-pop 0. F1/F2: separator-gate 56→15 orphans, alle in `.vend-machine-
+caption` (FULL) — twee fixes gebouwd en teruggedraaid (nowrap-spans breken tierdiff; display:contents laat regelaantal per
+machine variëren) → DESIGN-CALL. F3: 0 sub-11px over READY+VENDING+SETTLED (chip-multiplier was opacity 0 met cutscene aan —
+daarom gemist). F6: topstrip = header-rail van de PAIR (max-width pair, fasteners, ink line, geen viewport-shadow; dL=dR=0.0)
+— compliance-regel past niet in 425px → naar de statusband, 8.2-8.3:1. F7 OBSIDIAN wellRim. F8 marquee: wordmark vast +
+sheen (LOGO_GAP weg), 0 pixels >sheen. F9 lange badge op 1280×720/1366×760/900×700; 1024×600 mist 2px → naam+ceiling, gold-rate
+verdwijnt op 602px-drempel. R1 ribbon op MULTIPLIER-plaat 16.5:1. R2 help tier-aware. R3 badge-puls 340ms box-shadow. R4 rotate-
+gate crème plaat + AUTOMAT + portrait-icoon met amber boog, VIEWED = product. NIET GEDAAN: F4 (code-panelen op pair-as +
+console-tokens), F5 (opening-hero: kast 122px links = (seam+console.w)/2×cab; camera-pan lost het niet op, alkoof zit in de
+plate → stage/plate-offset restructure), nits (chip-grid 2+1, munt-lucht, BALANCE-well). Residu: niche 1.01px vs 1.00 gate op
+1366×760/1280×720 (shrink-to-fit shell sub-pixel). Gate-blindheid ×3 gevangen door must-fail controls (ghost/marquee/overflow).
+ORCHESTRATOR-CALL caption-conflict: FULL-caption paint altijd één regel via het r7-mechanisme (`.vend-cap-long` hide op ELKE fold
+= `EASY · TIDE · 1 IN 20 · UP TO 100x`), textContent intact → geen wrap, tierdiff 0.
