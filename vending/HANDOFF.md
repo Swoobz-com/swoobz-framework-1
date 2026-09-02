@@ -1017,3 +1017,16 @@ Learning (codotty, gebankt LPAINTGATE-0902): een gedeclareerde transition is gee
   · 9.5px legal in landscape + SEED-subregel · portrait zonder 1-in-N (Tim-call m).
 
 ### BUNDEL → BOUWRONDE 8 (codotty): N1-N5 + kamer-scrim/glow-ease + 9.5px-strings
+
+### BOUWRONDE 8 = GECOMMIT — orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37)
+N1 select: letter-spacing 0 in de well + chevron-gutter 12/4px + 12px digits onder 790 hoog → 0/38 fails (was 19/38), 1366×768
+= 10.00px, worst 7.00px op 1366×760. N2 bon + rip-kaarten: `--vend-clear-r` uit de console-positie teruggerekend, als `right:`
+op settled-overlay + rip-root → bon 10-30px vrij van de console, COLLECT echt klikbaar op 1366/1440/1920, derde rip-kaart
+vrij (z-order r5 behouden). N3 help: eigen scroller met 18px mask-fade + 26px padding (kaart-mask en sticky-pseudo bewezen
+fout). N4: top-schroeven 5.48px via tracking; onderste screw = symptoom (zie blocker). N5: inline bg vóór de font-link +
+font-link van het critical path (media=print/onload) → eerste frame donker op dev én dist (A/B-control reproduceerde het wit
+niet — eerlijk gevlagd). Kamer-scrim/glow: `@property`-vars op dezelfde 700ms klok, transitionrun→end 704/696ms, stap ≤1.13.
+9.5px strings → 11px (legal landscape, SEED-subregel), fold 0. Alle standing gates groen; a11y 45/45.
+**NIEUWE BLOCKER (nooit gegate band): landscape ≥941 breed én <768 hoog (1024×600/640/700, 1280×720): attached console 124-
+167px breed, content +30…+205px over, VEND ONZICHTBAAR op 1024×600/640.** Fix = hoogte-term in het `compactLandscape`-predicaat
+(<768 hoog → de al gegate 2-koloms band). Geautoriseerd door orchestrator → ronde 9.

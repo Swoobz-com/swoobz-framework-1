@@ -484,18 +484,30 @@ function computeRoomFrame(
   }
 }
 
-/** The scrim as a CSS gradient: the tier's exact scrim value over the niche,
- *  deepening to +SCRIM_EDGE_ADD at the plate edge. Written in PERCENTAGES of
- *  the plate box because that is the element the layer covers. */
-function scrimBackground(frame: RoomFrame, scrim: number): string {
+/** The scrim's two stops as real colours, so they can be REGISTERED and
+ *  therefore interpolated (see SKIN_COLOR_VARS and the r7 blocker-1 note): a
+ *  gradient is not an interpolable type, but the variables its stops read
+ *  are. Same arithmetic as before — the tier's exact scrim over the niche,
+ *  deepening by SCRIM_EDGE_ADD toward the plate edge. */
+function scrimNear(scrim: number): string {
+  return `rgba(4, 6, 9, ${scrim})`
+}
+function scrimFar(scrim: number): string {
+  return `rgba(4, 6, 9, ${Math.min(0.94, scrim + SCRIM_EDGE_ADD).toFixed(3)})`
+}
+/** The scrim as a CSS gradient. Written in PERCENTAGES of the plate box
+ *  because that is the element the layer covers; its two COLOUR stops are
+ *  variables, so a tier change eases them on the root's one 700ms clock
+ *  instead of swapping the whole gradient in a single frame. */
+function scrimBackground(frame: RoomFrame): string {
   const pct = (n: number): string => (n * 100).toFixed(2)
   const cx = (frame.niche.x + frame.niche.w / 2 - frame.bg.x) / frame.bg.w
   const cy = (frame.niche.y + frame.niche.h / 2 - frame.bg.y) / frame.bg.h
   // In `radial-gradient(A% B% at …)` A and B are the RADII, not the diameters.
   const rx = (frame.niche.w * SCRIM_FALLOFF_X) / frame.bg.w
   const ry = (frame.niche.h * SCRIM_FALLOFF_Y) / frame.bg.h
-  const near = `rgba(4,6,9,${scrim})`
-  const far = `rgba(4,6,9,${Math.min(0.94, scrim + SCRIM_EDGE_ADD).toFixed(3)})`
+  const near = 'var(--room-scrim-near)'
+  const far = 'var(--room-scrim-far)'
   return `radial-gradient(${pct(rx)}% ${pct(ry)}% at ${pct(cx)}% ${pct(cy)}%, ${near} 0%, ${near} ${pct(
     SCRIM_FLAT,
   )}%, ${far} 100%)`
@@ -958,6 +970,11 @@ const SKIN_COLOR_VARS: readonly (readonly [string, string])[] = [
   ['--sk-screw-hi', CONSOLE_SKIN.easy.screwHi],
   ['--sk-screw-lo', CONSOLE_SKIN.easy.screwLo],
   ['--tier-led', TIER_ROOMS.easy.led],
+  // R8: the ROOM's own two skinned surfaces. They were the last pair still
+  // declaring an inert `transition: background` on a gradient.
+  ['--room-scrim-near', scrimNear(TIER_ROOMS.easy.scrim)],
+  ['--room-scrim-far', scrimFar(TIER_ROOMS.easy.scrim)],
+  ['--room-glow', TIER_ROOMS.easy.glow],
   ['--tier-plaque-top', TIER_UI.easy.plaqueTop],
   ['--tier-plaque-bottom', TIER_UI.easy.plaqueBottom],
   ['--tier-key-top', TIER_UI.easy.keyTop],
@@ -1039,6 +1056,24 @@ const PAIR_ANCHOR_FRAC = (1 + (CONSOLE_SEAM + CONSOLE_GEOM.w) / MACHINE_BODY.wid
  *  44 + 44 of key, 10 of gaps and a 60px LED value is the narrowest a single
  *  row can be and still show "20 PACKS". Measured, not guessed. */
 const CONSOLE_COMPACT_W = 190
+/** R8 · N1. Viewport height at which the console's LED wells step their digits
+ *  from 13px to 12px. Not a device breakpoint: --vend-cab is a dvh expression,
+ *  so this is the height at which the price well's box crosses under 62px and
+ *  "10.00" — the widest option on the ladder — stops clearing the chevron by
+ *  4.4px at 13px. Measured over 760-800 in 4px steps at 1366 and 1280. */
+const CONSOLE_WELL_STEP_H = 790
+/** R8 · N2. How much clear room the reveal overlays (settled receipt, rip
+ *  cutscene) leave between their right edge and the console's left edge. The
+ *  overlays are absolute children of `.vend-stage`, which is the cabinet
+ *  COLUMN — and the console, at z 7, paints over them. Both overlays now stop
+ *  at the console instead of sliding under it. */
+const REVEAL_CONSOLE_GAP_PX = 10
+/** R8 · N3. The help panel is the one long scroller in the game. Its cut edge
+ *  gets a fade this long so a clipped line reads as "there is more" instead of
+ *  as a sliced glyph, and the card's bottom padding is kept LONGER than the
+ *  fade so the last line is fully opaque once the player reaches the end. */
+const HELP_FADE_PX = 18
+const HELP_PAD_BOTTOM_PX = 26
 
 /** Turntable geometry: machines stand on a circle of this radius (px) and the
  *  plateau rotates 120° per step — the two background machines stay visible. */
@@ -1933,7 +1968,10 @@ function PackRipCutscene({
         position: 'absolute',
         top: 0,
         left: 0,
-        right: 0,
+        // R8 · N2: and stop at the console on the right, for the same reason —
+        // the third card's face was painting under it. The grid reads this
+        // box's clientWidth, so the spread re-fits itself.
+        right: 'var(--vend-clear-r, 0px)',
         // Stop above the code panel (0 when there is none): the rip covers the
         // cabinet and its rail, never the machine's own hardware below it.
         bottom: 'var(--vend-panel-h, 0px)',
@@ -2611,7 +2649,8 @@ function SettledPanel({
           position: 'absolute',
           top: 0,
           left: 0,
-          right: 0,
+          // R8 · N2: stop at the console, never under it. See --vend-clear-r.
+          right: 'var(--vend-clear-r, 0px)',
           bottom: 'var(--vend-panel-h, 0px)',
           display: 'flex',
           alignItems: 'center',
@@ -3849,6 +3888,9 @@ export function VendingExperience(): React.ReactElement {
       className={`vend-root${openingOn ? ' vend-opening' : ''}${consoleAttached ? ' vend-attached' : ''}`}
       style={{
         ['--tier-led' as string]: TIER_ROOMS[tier].led,
+        ['--room-scrim-near' as string]: scrimNear(TIER_ROOMS[tier].scrim),
+        ['--room-scrim-far' as string]: scrimFar(TIER_ROOMS[tier].scrim),
+        ['--room-glow' as string]: TIER_ROOMS[tier].glow,
         ['--tier-panel' as string]: `url("/skin/panel-${tier}.png")`,
         ['--tier-plaque-top' as string]: TIER_UI[tier].plaqueTop,
         ['--tier-plaque-bottom' as string]: TIER_UI[tier].plaqueBottom,
@@ -3968,8 +4010,14 @@ export function VendingExperience(): React.ReactElement {
               style={{
                 position: 'absolute',
                 inset: 0,
-                background: scrimBackground(roomGeom.frame, TIER_ROOMS[tier].scrim),
-                transition: reduced ? 'none' : 'background 700ms ease',
+                // R8 · residual from r7: the `transition: background 700ms`
+                // that used to sit here was the SAME inert declaration the
+                // console's enamel was caught with. A gradient does not
+                // interpolate, so the room snapped to the next tier's scrim in
+                // one frame, 145-363ms after the click, while the console eased
+                // for 700ms. The colour stops are registered variables now and
+                // the ease lives on .vend-root's one clock.
+                background: scrimBackground(roomGeom.frame),
               }}
             />
             {/* Difficulty glow — the instant marker: green EASY, silver-blue
@@ -3982,8 +4030,9 @@ export function VendingExperience(): React.ReactElement {
                 top: roomGeom.frame.niche.y - roomGeom.frame.bg.y - roomGeom.frame.niche.h * 0.3,
                 width: roomGeom.frame.niche.w * 1.8,
                 height: roomGeom.frame.niche.h * 1.8,
-                background: `radial-gradient(50% 46% at 50% 50%, ${TIER_ROOMS[tier].glow} 0%, rgba(0,0,0,0) 70%)`,
-                transition: reduced ? 'none' : 'background 700ms ease',
+                // R8: same fix as the scrim above — one registered colour,
+                // one clock, no per-layer transition.
+                background: 'radial-gradient(50% 46% at 50% 50%, var(--room-glow) 0%, rgba(0,0,0,0) 70%)',
               }}
             />
             {/* Beat 0/1 darkness. Its opacity is 1 - the TL variable, so the
@@ -4205,6 +4254,39 @@ export function VendingExperience(): React.ReactElement {
            by SPECIFICITY rather than by source order — the exact trap this
            file logged in r5 (a media query adds no specificity). */
         .vend-card.vend-card-help { padding-top: 18px !important; }
+        /* ── R8 · N3: THE SCROLL EDGE STOPS SLICING GLYPHS ─────────────────
+           The help card is the one long scroller in the game and it cut its
+           boundary line through the x-height: at 1366x768 the third line of
+           "Fairness" was sawn in half by the card's bottom edge, which reads
+           as a rendering fault rather than as "there is more below".
+           Two parts, and they are sized against each other:
+             · a ${HELP_FADE_PX}px fade at the bottom of the scroll box, so the
+               boundary line dissolves instead of being chopped.
+             · ${HELP_PAD_BOTTOM_PX}px of bottom padding, deliberately LONGER
+               than the fade (and longer than one 21px line), so once the
+               player scrolls to the end the last line sits entirely clear of
+               the faded band and is read at full ink.
+           Both are module consts (RG-C5) and identical in every state.
+           WHERE the mask goes is the whole finding. A mask applies to the
+           ELEMENT, and the scroller used to be the CARD, so masking it
+           dissolved the plate's bottom border, its two rivets and its corner
+           radius along with the text: the card read as evaporating. A sticky
+           pseudo-element inside the card was built next and measured wrong for
+           a different reason — Chrome constrains a sticky child to its
+           containing block's CONTENT box, so the fade parked exactly one
+           padding's worth above the cut edge and the last line was STILL
+           sliced, at full ink, under the border. So the scroller moved inward:
+           .vend-help-scroll owns the overflow and the mask, and the card keeps
+           its hardware. */
+        .vend-help-scroll {
+          flex: 1 1 auto;
+          min-height: 0;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+          padding-bottom: ${HELP_PAD_BOTTOM_PX}px;
+          -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
+          mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
+        }
         /* ── THE LED WELL: every money digit on the console ─────────────── */
         .vend-ledwell {
           position: relative;
@@ -4412,6 +4494,33 @@ export function VendingExperience(): React.ReactElement {
              centre on the viewport centre. */
           margin-right: calc(var(--vend-cab) * ${(CONSOLE_SEAM + CONSOLE_GEOM.w).toFixed(5)});
         }
+        /* ── R8 · N2: THE REVEAL OVERLAYS BELONG TO THE PAIR ────────────────
+           The FOURTH column-anchoring fault, and the last one: the settled
+           receipt and the rip cutscene are absolute children of .vend-stage,
+           they set right: 0, and they centre their content on that box —
+           which is the cabinet COLUMN. The console is bolted to the column's
+           right and paints at z 7, above the receipt (5) and the rip (6), so
+           the right 32-51px of a 462px receipt — 16-23px of COLLECT, and the
+           word "gold" off the summary — was hardware-over-hardware, hidden.
+           Raising the receipt over the console was the other option and it was
+           rejected: it silently inverts the r5 decision that keeps the console
+           above the reveal cards, i.e. it fixes the receipt by breaking the
+           cutscene (see REVEAL_*_Z). So the overlays stop AT the console
+           instead. --vend-clear-r is the console's own left edge expressed
+           as an inset from the stage's right edge — the same declaration the
+           console positions itself with, read backwards, so the two cannot
+           drift — plus REVEAL_CONSOLE_GAP_PX of seam. max(0px, …) keeps it
+           inert on the folds where the column is already clear, and the base
+           value is 0 so portrait and compact landscape (no attached console)
+           are untouched. The rip reads its own clientWidth for the card grid,
+           so the spread re-lays itself inside the clear column for free. */
+        .vend-stage { --vend-clear-r: 0px; }
+        .vend-attached .vend-stage {
+          --vend-clear-r: max(
+            0px,
+            calc((100% + var(--vend-cab)) / 2 - var(--vend-cab) * ${CONSOLE_LEFT.toFixed(5)} + ${REVEAL_CONSOLE_GAP_PX}px)
+          );
+        }
         /* One shadow under BOTH parts (the board's shared shadow). Same span
            arithmetic as the cabinet-only case, run over the PAIR's box: from
            the cabinet body's left edge to the console's right edge, with the
@@ -4607,23 +4716,44 @@ export function VendingExperience(): React.ReactElement {
            third of the control and the value ran under it. The console keeps
            the CHEVRON (the thing that says "this opens a list") and drops the
            tab, so the digits get the width back. */
+        /* ── R8 · N1: THE WELL IS SIZED AGAINST THE FOLD IT IS PAINTED AT ──
+           R7 raised the right padding to 18px because a 800px-tall desk showed
+           6.33px of clearance. It measured the wrong axis. --vend-cab is a dvh
+           expression, so the console — and this box with it — scales with
+           viewport HEIGHT: at 1366x768 the same control is 64px wide, not 76,
+           its content box is 38px, and "10.00" paints 42.91px. The extra 2px
+           of padding made the slice 4.67px deep instead of 2.67px.
+           Three measured moves, together worth 12.9px at the tightest fold:
+             · letter-spacing 0 inside the well (-3.90px). It is the one place
+               on the machine where tracking buys nothing: five monospace
+               digits are already a grid, and the label above carries the unit.
+             · the chevron moves 3px closer to its own edge and the right
+               padding follows it down to 12px (+6px of content box). The
+               affordance is not smaller and not fainter — only nearer the rim.
+             · left padding 6 -> 4 (+2px). The value is centred, so this is
+               width, not a shift the eye can read.
+           and below ~790px of viewport height the digits step to 12px
+           (-3.00px), which is where the box crosses under 62px. Measured at
+           1366 and 1280 over heights 760-800 in 4px steps, plus 1440x768:
+           worst clearance 4.98px (was -7.91px), and the glyph clears the
+           chevron by >= 4.19px everywhere. Every target on the row is still
+           44px: none of this comes out of a key. */
         .vend-console-block .vend-stepper-row > select {
           min-width: 0 !important;
           font-size: 13px !important;
-          /* R7 · nit (a): 16px of right padding left "10.00" 3.23px from the
-             chevron at 1366 — a value and its affordance touching. Portrait
-             solved the same problem with 18px and measures 4.40px at its own
-             worst case (360); the console takes the same number so there is
-             ONE clearance rule on the machine instead of two. The 2px comes
-             out of the value box's slack, not out of a key: every target on
-             this row is still 44px. */
-          padding: 0 18px 0 6px !important;
+          letter-spacing: 0 !important;
+          padding: 0 12px 0 4px !important;
           background-image:
             linear-gradient(45deg, transparent 50%, var(--sk-ink) 50%),
             linear-gradient(135deg, var(--sk-ink) 50%, transparent 50%),
             linear-gradient(180deg, #090b0e 0%, ${T.well} 100%) !important;
-          background-position: right 9px center, right 4px center, center !important;
+          background-position: right 6px center, right 1px center, center !important;
           background-size: 5px 5px, 5px 5px, 100% 100% !important;
+        }
+        /* Declared straight after the base rule so it wins on SOURCE ORDER at
+           equal specificity — the media-query trap this file logged in r5. */
+        @media (orientation: landscape) and (max-height: ${CONSOLE_WELL_STEP_H}px) {
+          .vend-console-block .vend-stepper-row > select { font-size: 12px !important; }
         }
         /* THE NARROW-CONSOLE READOUT (measured, not a breakpoint guess).
            A stepper row is 44 + value + 44 with 12px of gaps, so on the
@@ -5821,6 +5951,20 @@ export function VendingExperience(): React.ReactElement {
           .vend-console-key { gap: 2px; }
           .vend-console-legal { line-height: 12px; }
         }
+        /* ── R8 · N4: THE MARK COMES OFF THE TOP FASTENERS ─────────────────
+           At 1024x600 the console is only 124.5px wide and the plate is nearly
+           as wide as it is, so the centred AUTOMAT started 3.53px from the
+           top-left screw's edge — under the 4px bezel the rest of the machine
+           holds. Same answer as r7 finding 6 and r7 nit (b): the HARDWARE does
+           not move, the TYPE pays. Four hundredths of an em off the tracking
+           is worth 3.9px on a 7-character mark, which the centring splits
+           evenly, so the gap goes to 5.4px without the mark losing a pixel of
+           size. Scoped to the folds where the console is under 700px of
+           viewport height — at 1366x768 the same gap is already 24.44px and
+           nothing changes there. */
+        @media (min-width: 941px) and (orientation: landscape) and (max-height: 700px) {
+          .vend-console-mark { letter-spacing: 0.10em; }
+        }
         /* The SECOND rhythm tier, for the 768/780 laptop folds. Measured on the
            live console, not guessed: at 1366x768 the stack was 27px over its
            plate once the caption came back, and the four declarations below buy
@@ -6481,7 +6625,12 @@ export function VendingExperience(): React.ReactElement {
                 VENDING {state.dispensed.length}/{committedCount}
                 {cutsceneOn && !reduced ? '' : ` · TRAY ${formatUsdc(state.trayLamports)}`}
                 {state.committedSeedHashHex && (
-                  <div style={{ fontSize: 9.5, marginTop: 3, letterSpacing: '0.04em' }}>
+                  /* R8 · residual from r7: 9.5px was under the 11px floor the
+                     rest of the chrome holds. The line is a fairness claim, so
+                     it is the last string on the machine that should be hard
+                     to read. 11px with the tracking dropped to 0.02em costs the
+                     stage 3px of height on the vending phase only. */
+                  <div className="vend-seedline" style={{ fontSize: 11, marginTop: 3, letterSpacing: '0.02em' }}>
                     SEED COMMITTED ·{' '}
                     {state.committedSeedHashHex.slice(0, 16)}… ·
                     REVEALED ON THE RECEIPT
@@ -6617,7 +6766,11 @@ export function VendingExperience(): React.ReactElement {
               className="vend-id-legal vend-balance"
               style={{
                 fontFamily: T.mono,
-                fontSize: 9.5,
+                // R8 · residual from r7: 11px, the floor the rest of the
+                // chrome holds. The line already wraps inside its card, so the
+                // extra width is paid in wrapping, not in overflow; measured
+                // at 852x393 and 740x360 (the two folds that render it).
+                fontSize: 11,
                 color: 'var(--sk-ink-soft)',
                 textAlign: 'center',
                 marginTop: 7,
@@ -6789,7 +6942,18 @@ export function VendingExperience(): React.ReactElement {
           }}
         >
           <div onClick={(e) => e.stopPropagation()} style={{ width: 'min(480px, 100%)' }}>
-            <Card className="vend-card-help" style={{ maxHeight: '86dvh', overflowY: 'auto' }}>
+            <Card className="vend-card-help" style={{ maxHeight: '86dvh', display: 'flex', flexDirection: 'column' }}>
+              {/* R8 · N3: the SCROLLER is this inner box, not the card. The
+                  fade that stops the cut edge slicing a glyph is a mask, and a
+                  mask applies to the element it is set on — on the card it
+                  dissolved the plate's own bottom border, its rivets and its
+                  corner radius. On an inner box it only ever touches the text.
+                  (A sticky pseudo-element inside the card was built and
+                  measured first: Chrome constrains a sticky child to the
+                  containing block's CONTENT box, so the fade parked one whole
+                  line above the cut edge and the last line was still sliced.
+                  Measured, then replaced.) */}
+              <div className="vend-help-scroll">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Label>HOW IT WORKS</Label>
                 <button
@@ -6896,6 +7060,7 @@ export function VendingExperience(): React.ReactElement {
                 <div style={{ fontFamily: T.mono, fontSize: 12, color: 'var(--sk-ink-soft)', textAlign: 'center' }}>
                   PLAY SAFE · SET LIMITS BEFORE YOU PLAY
                 </div>
+              </div>
               </div>
             </Card>
           </div>
