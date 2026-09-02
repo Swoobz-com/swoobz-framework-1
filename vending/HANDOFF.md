@@ -913,3 +913,38 @@ Geweigerd met meting: 360×740 rail-reserve (vending-content 93px in 95px box; k
 is canvas-side (VendingMachineCanvas 1142-1167). Warm worst frame ~75ms = React mount, niet de opening.
 NIEUW pre-existing → TIM-CALL (h): desktop keypad verliest kolommen 4+5 op 1366×768 (460px nodig in 370) en 1280×800 (68px
 over) — elke fix ruilt een wet (44px-vloer / 337-canvasvloer / overlap met de controls-kolom).
+
+### HERTEST NA RONDE 4 (blind)
+- **jesse: PASS.** Badge leest op alle 3 machines × 3 viewports (scrollWidth < box, elementFromPoint = badge), reconcilieert
+  met MAX WIN (HARD×20×1.00 = 20000 = 1000x); eerste tap werkt zodra de cockpit zichtbaar is (blocker + pill sterven op
+  hetzelfde frame, VEND-race op 3 viewports gevend); CLICK/TAP TO SKIP obvious; 360-framing ok (de vloer is waar de chips
+  landen). Nieuw GEEL: help-overlay zegt "tap the glass" op 360×740 waar de picker by design uit staat → help-sectie gaten op
+  dezelfde conditie als de picker (codotty). Nit: reveal-done toont TAP TO CONTINUE én SKIP samen. Standing yellows (CUTSCENE,
+  COLLECT, drie "x"-betekenissen incl. badge-cap) = Tim-calls.
+- **autisk hertest r4: alle 10 r3/r4-items CLOSED (landscape cover, rail, cold-load 75-83ms met eerlijk residu 641-754ms
+  achter het zwart op verse Chrome-profielen, badge 9/9, shield-release +120ms, pijlen, ✕, schroeven, CLICK/TAP, no-pop via
+  screencast). Verdict: desktop PASS · portrait PASS met 2 fixes · landscape CONDITIONAL.** Nieuw: (1) geschilderde
+  vloerschaduw laat los van de voeten en balloont bij min-cover k>1 (852: top 50px onder de basis, 480px breed vs 150px
+  kast; 360: 30px gap) → schaduw ontkoppelen van de plate-schaal; (2) 360: pack-price waarde loopt onder de chevron-tab
+  (padding-right 10 < tab 20, laatste "0" half bedekt) → padding-right ≥ tab-breedte overal; (3) 360 rail 95px leeg in
+  READY (children 0) → reserveren in vending, inklappen in ready; (4) `.vend-root` scrollextent > client (scrollTop tot
+  105 via focus) → `overflow: clip`; (5) keypad "4" op 1366 wordt mid-glyph gesneden (Tim-call h, maar de snede zelf oplossen).
+  Compositie: 360 acceptabel (hero 73% breed, "wall of machines"), 852 = kleine kast in grote kamer (fill .573, stage
+  236px van 852 en HOOGTE-limited: 124px ongebruikte stage-hoogte) → stage-kolom in compact-landscape verbreden = Tim-call,
+  maar ronde 5 (zijconsole in de nis) verandert deze layout sowieso.
+
+### BOUWRONDE 5 = GECOMMIT — AANGEBOUWDE ZIJCONSOLE + PER-MACHINE SKIN (Tims correctie, SPEC-INKHW sectie D)
+Orchestrator-geverifieerd: hashes identiek, tsc 0, 37/37, shots BEKEKEN op 1440 ×3 tiers + 393 OBSIDIAN = het board.
+Console = absolute panel in de stage, alle maten uit `--vend-cab` × BODY-fracties (geen meet-roundtrip); breedte 0.62×body
+(pair 1.386 cab past in de nis van 1.533); flush top/bottom ≤0.02px op 1920/1440/1366/1280; pair gecentreerd (off-centre
+≤0.01). Stapel per board (LED-lampjes bóven de keys). 13 CSS-vars per tier vanaf `TIER_SKINS` van de canvas (TIDE crème/teal ·
+STORM #AEB9C7 staal/indigo · OBSIDIAN #262A31 lak/ember-goud, crème inkt); amber digits + #0E1116 wells constant; 700ms
+ease; overlay-diff geometrie 0.00px, materiaal 81-88% pixels. Contrast 36/36 ≥4.5 (OBSIDIAN worst 7.02). Overflow/fold/
+44px 18/18, census 0 non-Geist, slop 0/217, no-pop 0.00, TL-step .034. Help "Slot codes" gegate op `slotPickOffered`.
+Gebankt: `text-wrap: balance` reset `white-space: nowrap` (CTA brak in twee regels) → nowrap opnieuw op het kind zetten.
+QA-TOOLING: `_a11y-contrast.mjs` meet al sinds INKHW verkeerd (vaste offset left+4/top+4 op glyphs; 16/39 fails op HEAD
+vóór r5) → herkalibreren, NIET de build ertegen "fixen".
+Niet gedaan/Tim-calls: (i) compact landscape 852×393 houdt de 2-koloms band (console zou 84px zijn; skin wél) · (j) LAST
+VENDS alleen ≥1000px hoog (console-hoogte = kastbody; 10 elementen = 595px op 1440×900) → in de bon, of van desktop af? ·
+(k) rechter turntable-ghost staat 40-64% achter de console (links 0%) → smallere console of turntable-geometrie? ·
+(l) folds ≤790px laten "SWOOBZ ORIGINALS" uit de naamplaat.

@@ -67,3 +67,29 @@ C. **Mobiel (portrait band-layout)**: zelfde hardware-tokens; EASY/MEDIUM/HARD-r
   412×915 + landscape 852×393, states ready/vending/settled/cutscene, in `vending-run/shots-inkhw/`.
 - Product-reactive checklist (skill `product-reactive-ui`, 10 punten) als zelf-check: overlay-diff
   twee tiers → skeleton pixel-vast, alleen accenten/glow verschillen.
+
+## D. AANGEBOUWDE ZIJCONSOLE + PER-MACHINE SKIN (Tims correctie 2026-09-02: "de betting dashboard is niet
+## hetzelfde als in de preview dat het echt aan de machine zit … als ik mode verander blijft de panel in de stijl
+## van de eerste machine, maar de stijlen van medium/hard zijn anders")
+Bron van waarheid = `vending-run/shots-dashboard-options/option-2.png` (KIJK): het dashboard is een ZIJKAST die aan de
+rechterflank van de kast vastzit — zelfde boven- en onderrand als de kastbody, eigen schroeven, gedeelde plateau-schaduw,
+kast + console = ÉÉN object dat samen in de nis staat. Onderin het board de drie chips: dezelfde console her-getint per
+machine (TIDE crème/teal · STORM staalblauw/indigo · OBSIDIAN zwart lak/goud) = de reactiviteitsbewijs.
+1. **Desktop/landscape: de losse kaartenkolom rechts VERDWIJNT.** Alle bedieningen gaan in de zijconsole, in de
+   stapelvolgorde van het board: AUTOMAT-naamplaat · BALANCE-well met muntgleuf · EASY/MEDIUM/HARD hardware-keys met
+   LED-dot · PACK PRICE + PACKS blok · TOTAL / MAX WIN wells · VEND-key (teal ring, amber bedrag) · CUTSCENE-key + ?.
+   Console-breedte ≈ 0.6× kastbreedte; hoogte = kastbody (BODY-rect uit de canvas, gemeten runtime); de pair (kast +
+   console) staat gecentreerd in de nis; ◀▶ pijlen buiten de pair. ENTER CODE + keypad blijven onder het podium.
+2. **Per-machine skin (product-reactive wet 2+5): het console-materiaal = de body-kleur van de ACTIEVE kast.** Sample
+   runtime of pin per tier: TIDE = crème emaille (huidige tokens) met teal accent; STORM = zilver/staalblauw emaille
+   (kast is wit-grijs met indigo swirls) met indigo/zilverblauw accent; OBSIDIAN = zwart lak (kast is zwart met gouden
+   barsten) met ember-goud accent, inkt wordt crème op zwart. Amber LED-cijfers en de zwarte wells blijven CONSTANT (het
+   geldanker en de leesbaarheid). Schroeven, bevel, key-vorm, layout = pixel-vast (skeleton). Wissel mee met de
+   turntable-rotatie (zelfde 700ms ease als de tier-glow), ook mid-opening niet.
+3. **Portrait**: het console-paneel onder de machine + de topstrip krijgen dezelfde per-machine skin; band-layout en
+   geldstrip (sacred, altijd donkere well + amber) ongewijzigd.
+4. **Opening**: kast staat alleen in de nis tot de dolly; de zijconsole fade-t in met `--vend-open-ui` (zoals nu het
+   dashboard) maar op zijn aangebouwde plek — geen pop, geen reflow van de kast.
+5. Contracten als boven; extra gates: overlay-diff per tier → alleen materiaal-kleur/accent/LED-dot verschilt, geometrie
+   0px; contrast ≥ 4.5 op alle drie skins (OBSIDIAN inkt-op-zwart apart meten); overflow 0 op 1366/1280/1440/1920 +
+   852×393; keypad in de vouw; 44px; no-pop 0.

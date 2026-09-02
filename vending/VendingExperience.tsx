@@ -106,9 +106,9 @@ const selectStyle: React.CSSProperties = {
   // the drawn chevron (R3 — caught on the render, not in review).
   color: T.amber,
   textShadow: `0 0 7px ${T.amberGlow}`,
-  border: `1.5px solid ${T.inkLine}`,
+  border: '1.5px solid var(--sk-line)',
   borderRadius: 8,
-  boxShadow: `inset 0 2px 5px rgba(0,0,0,0.75), inset 0 -1px 0 rgba(255,255,255,0.05), 0 0 0 1px ${T.creamDeep}`,
+  boxShadow: 'inset 0 2px 5px rgba(0,0,0,0.75), inset 0 -1px 0 rgba(255,255,255,0.05), 0 0 0 1px var(--sk-deep)',
   padding: '0 10px',
   cursor: 'pointer',
   touchAction: 'manipulation',
@@ -410,6 +410,14 @@ function computeRoomFrame(
   plate: (typeof ROOM_PLATE)['wide' | 'portrait'],
   body: Rect,
   cover?: Rect,
+  /** X the alcove is CENTRED on. Defaults to the cabinet's own centre (that is
+   *  portrait, where the cabinet stands alone in the niche). With the side
+   *  console bolted on, the caller passes the PAIR's centre instead, so the
+   *  painted niche frames cabinet + console as one object (SPEC-INKHW D1).
+   *  Only the X pin moves: the plate is still SIZED off the cabinet body and
+   *  its floor line is still pinned to the cabinet's feet, so the machine's
+   *  relationship to the niche height and to the painted floor is untouched. */
+  anchorCx?: number,
 ): RoomFrame {
   const a = plate.alcove
   const ac = (a.left + a.right) / 2
@@ -442,8 +450,9 @@ function computeRoomFrame(
   // which is the thing the pins exist to guarantee — it just stands in a
   // roomier alcove on the one viewport where the room would otherwise end
   // in mid-air. Re-measured live, not asserted (see the r4 probe).
+  const pinCx = anchorCx ?? body.x + body.w / 2
   if (cover) {
-    const bodyCx = body.x + body.w / 2
+    const bodyCx = pinCx
     const bodyBottom = body.y + body.h
     const coverRight = cover.x + cover.w
     const coverBottom = cover.y + cover.h
@@ -461,7 +470,7 @@ function computeRoomFrame(
     bgW *= k
     bgH *= k
   }
-  const bgX = body.x + body.w / 2 - bgW * ac
+  const bgX = pinCx - bgW * ac
   const bgY = body.y + body.h - bgH * a.floor
   return {
     bg: { x: bgX, y: bgY, w: bgW, h: bgH },
@@ -629,35 +638,198 @@ const TIER_ROOMS: Readonly<
   },
 }
 
-/** The console MATERIAL. One enamel plate, one key face, one ink line — the
- *  same set of parts for all three machines (SPEC-INKHW B: "crème constant").
- *  Before this round the whole panel system re-skinned per tier, which meant
- *  the SKELETON changed with the product; product-reactive law 1 wants the
- *  opposite: fixed skeleton, living skin. The living skin is now the LED
- *  channel alone (`--tier-led` + the room glow), so an overlay-diff of two
- *  tiers differs in the lamps and nowhere else. */
-const HARDWARE = {
-  plaqueTop: T.creamHi,
-  plaqueBottom: T.creamLo,
-  keyTop: T.creamHi,
-  keyBottom: T.creamLo,
-  frame: 'rgba(23, 25, 28, 0.16)',
-  label: T.inkText,
-} as const
+/** ── THE CONSOLE SKIN (SPEC-INKHW D2, Tim 2026-09-02) ─────────────────────
+ *  "als ik mode verander blijft de panel in de stijl van de eerste machine."
+ *  Round 2 pinned ONE cream material for all three machines, reading
+ *  product-reactive law 1 ("fixed skeleton") as "fixed material too". Tim's
+ *  correction says the opposite for the MATERIAL channel: the console is
+ *  bolted to the cabinet, so it is made of the SAME ENAMEL as the cabinet it
+ *  is bolted to. What stays pixel-fixed is the SKELETON — every width, gap,
+ *  radius, bevel offset, screw position and key shape below is written once
+ *  and is identical on all three machines; only the nine colours in this
+ *  table move. That is what the tier overlay-diff proves: geometry delta 0,
+ *  material/accent/LED-dot pixels the only difference.
+ *
+ *  The face colours are the CABINET BODY colours, mirrored from
+ *  `VendingMachineCanvas`' `TIER_SKINS` (that file OWNS them; this only reads,
+ *  exactly like MACHINE_BODY above reads its BODY rect):
+ *      easy   bodyTop #F2EEE4  bodyBottom #C9C2B0  edge #C2B8A6
+ *      medium bodyTop #c3ccd8  bodyBottom #8d99a8  edge #768494
+ *      hard   bodyTop #33373f  bodyBottom #1a1d23  edge #454a54
+ *
+ *  CONSTANT by law, on all three skins: the amber LED digits and the dark
+ *  wells they sit in (the money anchor and the thing the player's eye is
+ *  trained on), and the white bevel highlight that says "this is enamel".
+ *  `ink` flips to cream on OBSIDIAN — ink-on-black is unreadable, and the
+ *  board's third chip draws exactly that: cream legend on black lacquer.
+ *  Every pair below is contrast-measured on the DARKEST point of its own
+ *  gradient (the bottom of the plate), not on its lightest. */
+type ConsoleSkin = {
+  /** enamel face, mid gradient stop */
+  face: string
+  /** top bevel highlight (the lit lip) */
+  hi: string
+  /** bottom bevel / key underside */
+  lo: string
+  /** screw seat + deep edge (the key's hard 3px underside) */
+  deep: string
+  /** the stamped ink line — the machine's own line weight */
+  line: string
+  /** primary legend on the face */
+  ink: string
+  /** secondary legend on the face */
+  inkSoft: string
+  /** the plate's inner hairline */
+  frame: string
+  /** the engaged-key ring + VEND ring: teal / indigo / ember */
+  accent: string
+  /** the same accent at ring-glow strength */
+  accentDim: string
+  /** the bottom-bevel shadow tint (warm on enamel, black on lacquer) */
+  shade: string
+  /** the corner screw's own two stops */
+  screwHi: string
+  screwLo: string
+}
 
-/** Per-machine UI theme: kept as the same six CSS variables so every
- *  plate/key/frame/label still reads from ONE place, but the values no longer
- *  vary — a future tier cannot bring its own console material. */
+const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
+  // TIDE — the cream enamel of round 2, unchanged to the byte, so the machine
+  // Tim already approved renders exactly as it did.
+  easy: {
+    face: T.cream,
+    hi: T.creamHi,
+    lo: T.creamLo,
+    deep: T.creamDeep,
+    line: T.inkLine,
+    ink: T.inkText, // 13.20:1 on #CFC5A9
+    inkSoft: T.inkSoft, // 4.75:1 on #CFC5A9
+    frame: 'rgba(23, 25, 28, 0.16)',
+    accent: T.cyan,
+    accentDim: T.cyanDim,
+    shade: 'rgba(120, 108, 84, 0.42)',
+    screwHi: '#FFFCF2',
+    screwLo: T.creamDeep,
+  },
+  // STORM — silver / steel-blue enamel off the cabinet's #c3ccd8 → #8d99a8
+  // body, with the room's own silver-blue lamp as the accent.
+  medium: {
+    face: '#AEB9C7',
+    hi: '#D9E1EA',
+    lo: '#8D99A8',
+    deep: '#76828F',
+    line: '#14181e',
+    ink: '#14181f', // 5.90:1 on #8D99A8
+    inkSoft: '#23292f', // 5.10:1 on #8D99A8
+    frame: 'rgba(20, 24, 30, 0.20)',
+    accent: '#9FB6E8',
+    accentDim: 'rgba(159, 182, 232, 0.20)',
+    shade: 'rgba(58, 74, 96, 0.42)',
+    screwHi: '#EDF2F8',
+    screwLo: '#6E7A88',
+  },
+  // OBSIDIAN — black lacquer off the cabinet's #33373f → #1a1d23 body, ember
+  // gold accent (the same lamp the room already uses for this tier), and the
+  // legend flipped to cream because ink on black is not a legend.
+  hard: {
+    face: '#262A31',
+    hi: '#3E434D',
+    lo: '#1A1D23',
+    deep: '#0F1216',
+    line: '#0a0c0f',
+    ink: T.cream, // 9.30:1 on #3E434D, 15.6:1 on #1A1D23
+    inkSoft: '#B9C0CC', // 6.46:1 on #3E434D
+    frame: 'rgba(234, 227, 208, 0.14)',
+    accent: '#F2A63C',
+    accentDim: 'rgba(242, 166, 60, 0.22)',
+    shade: 'rgba(0, 0, 0, 0.55)',
+    screwHi: '#79818F',
+    screwLo: '#14171b',
+  },
+}
+
+/** The bevel highlight is the ONE material value that does not move: an enamel
+ *  plate and a lacquer plate both catch the light on the top lip, and keeping
+ *  it constant is what makes the three skins read as three finishes of the
+ *  same part rather than three different parts. Cream lacquer would look
+ *  painted; black lacquer with no lit lip would look flat. */
+const SKIN_LIP = 'rgba(255,255,255,0.85)'
+
+/** Per-machine UI theme: the same six CSS variables the console has always
+ *  read from, now sourced from the skin table so plate, key, frame and label
+ *  all change together or not at all. */
 const TIER_UI: Readonly<
   Record<
     VendingTierId,
     { plaqueTop: string; plaqueBottom: string; keyTop: string; keyBottom: string; frame: string; label: string }
   >
 > = {
-  easy: HARDWARE,
-  medium: HARDWARE,
-  hard: HARDWARE,
+  easy: skinUi(CONSOLE_SKIN.easy),
+  medium: skinUi(CONSOLE_SKIN.medium),
+  hard: skinUi(CONSOLE_SKIN.hard),
 }
+
+function skinUi(s: ConsoleSkin): {
+  plaqueTop: string
+  plaqueBottom: string
+  keyTop: string
+  keyBottom: string
+  frame: string
+  label: string
+} {
+  return { plaqueTop: s.hi, plaqueBottom: s.lo, keyTop: s.hi, keyBottom: s.lo, frame: s.frame, label: s.ink }
+}
+
+/** The side console's width as a fraction of the cabinet BODY width. The board
+ *  (`shots-dashboard-options/option-2.png`) draws the console at 0.677 of the
+ *  cabinet; the spec says "≈ 0.6". 0.62 is the value that satisfies both ends
+ *  of that range AND the two geometric constraints this round has to hold:
+ *    - the PAIR (cabinet body + console) must fit inside the painted alcove.
+ *      Niche width is 1.5333 x the cabinet canvas width; the pair is
+ *      body.w * (1 + ratio) = 0.8385 * 1.62 = 1.3584 of it, leaving 0.175 of
+ *      a cabinet width of niche wall showing — about 39px at 1440x900 and
+ *      31px at 1366x768, on both sides.
+ *    - the console has to hold a 44px + 44px stepper with a readable value
+ *      between them on the narrowest desktop fold in the gate set.
+ *  Every other console dimension is derived from this one number and the
+ *  cabinet's own body rect, so the console cannot drift from the cabinet. */
+const CONSOLE_W_RATIO = 0.62
+/** Cabinet-canvas fractions the console geometry is derived from (mirrors of
+ *  MACHINE_BODY, kept as scalars because the CSS needs them as multipliers of
+ *  --vend-cab, the cabinet canvas width). */
+const CONSOLE_GEOM = {
+  /** console width, x --vend-cab */
+  w: CONSOLE_W_RATIO * MACHINE_BODY.width,
+  /** console height = the cabinet BODY height, x --vend-cab */
+  h: MACHINE_BODY.height * (760 / 520),
+  /** console top = the cabinet BODY top, x --vend-cab */
+  top: MACHINE_BODY.top * (760 / 520),
+  /** the cabinet BODY's right edge inside the canvas, x --vend-cab */
+  bodyRight: MACHINE_BODY.left + MACHINE_BODY.width,
+} as const
+/** The SEAM: the dark gap between the cabinet's right flank and the console,
+ *  x --vend-cab. The board draws it at about 20px against a 620px cabinet
+ *  (0.032 of the body); this is that ratio expressed against the canvas box.
+ *  It is what makes the pair read as two BOLTED PARTS rather than one moulded
+ *  slab — the console has its own ink edge, its own screws and its own
+ *  shadow into the joint, exactly like option-2. */
+const CONSOLE_SEAM = 0.028
+/** The console's LEFT edge inside the cabinet canvas box, x --vend-cab. */
+const CONSOLE_LEFT = CONSOLE_GEOM.bodyRight + CONSOLE_SEAM
+/** How far the console sticks out past the canvas box, x --vend-cab (used to
+ *  place the ▶ arrow outside the PAIR and to widen the shared plateau). */
+const CONSOLE_OVERHANG = CONSOLE_LEFT + CONSOLE_GEOM.w - 1
+/** Where the PAIR's centre sits inside the cabinet BODY rect, as a fraction of
+ *  the body width. The room plate pins its painted alcove on THIS point rather
+ *  than on the cabinet centre, so what stands centred in the niche is the pair
+ *  (cabinet + console), which is what Tim's correction asks for: one object.
+ *  Niche width is 1.5333 cabinet-canvas widths and the pair is 1.3864 of them,
+ *  so the pair clears the painted alcove walls by ~0.073 of a cabinet width on
+ *  each side (about 32px at 1440x900, 26px at 1366x768). Measured after. */
+const PAIR_ANCHOR_FRAC = (1 + (CONSOLE_SEAM + CONSOLE_GEOM.w) / MACHINE_BODY.width) / 2
+/** The console layout goes two-row on its steppers below this inner width:
+ *  44 + 44 of key, 10 of gaps and a 60px LED value is the narrowest a single
+ *  row can be and still show "20 PACKS". Measured, not guessed. */
+const CONSOLE_COMPACT_W = 190
 
 /** Turntable geometry: machines stand on a circle of this radius (px) and the
  *  plateau rotates 120° per step — the two background machines stay visible. */
@@ -784,16 +956,16 @@ function Card({
         // enamel plate bolted to a machine does not let the wall through.
         // The generated per-tier panel ART is deliberately gone — it was dark
         // mural work, and the panel is now the machine's own cream body.
-        background: `linear-gradient(180deg, ${T.creamHi} 0%, ${T.cream} 46%, ${T.creamLo} 100%)`,
-        border: `2px solid ${T.inkLine}`,
+        background: 'linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 46%, var(--sk-lo) 100%)',
+        border: '2px solid var(--sk-line)',
         borderRadius: 12,
         padding: '16px 16px 14px',
-        color: T.inkText,
+        color: 'var(--sk-ink)',
         // Inset bevel: a lit top lip and a shadowed bottom lip on the plate
         // itself, then the plate's own drop shadow onto the room.
         boxShadow: [
-          'inset 0 2px 0 rgba(255,255,255,0.85)',
-          'inset 0 -3px 4px rgba(120,108,84,0.42)',
+          `inset 0 2px 0 ${SKIN_LIP}`,
+          'inset 0 -3px 4px var(--sk-shade)',
           'inset 2px 0 3px rgba(255,255,255,0.35)',
           '0 6px 16px rgba(0,0,0,0.45)',
         ].join(', '),
@@ -862,10 +1034,10 @@ function Label({ children }: { children: React.ReactNode }): React.ReactElement 
         letterSpacing: '0.14em',
         // Ink on cream: 13.20:1, so the section headers stop being decorative
         // gold-on-dark and become the stamped legend of a machine panel.
-        color: `var(--tier-label, ${T.inkText})`,
+        color: `var(--tier-label, var(--sk-ink))`,
         marginBottom: 10,
         paddingBottom: 6,
-        borderBottom: `1px solid ${T.creamDeep}`,
+        borderBottom: '1px solid var(--sk-deep)',
       }}
     >
       {children}
@@ -910,16 +1082,16 @@ function Led({
 const btnBase: React.CSSProperties = {
   fontFamily: T.mono,
   fontWeight: 700,
-  border: `1.5px solid ${T.inkLine}`,
+  border: '1.5px solid var(--sk-line)',
   borderRadius: 9,
-  background: `linear-gradient(180deg, var(--tier-key-top, ${T.creamHi}) 0%, var(--tier-key-bottom, ${T.creamLo}) 100%)`,
+  background: `linear-gradient(180deg, var(--tier-key-top, var(--sk-hi)) 0%, var(--tier-key-bottom, var(--sk-lo)) 100%)`,
   boxShadow: [
     'inset 0 2px 0 rgba(255,255,255,0.9)',
-    'inset 0 -2px 2px rgba(120,108,84,0.35)',
-    `0 3px 0 ${T.creamDeep}`,
+    'inset 0 -2px 2px var(--sk-shade)',
+    '0 3px 0 var(--sk-deep)',
     '0 4px 6px rgba(0,0,0,0.4)',
   ].join(', '),
-  color: T.inkText,
+  color: 'var(--sk-ink)',
   cursor: 'pointer',
   minHeight: 44,
   minWidth: 44,
@@ -963,11 +1135,11 @@ function SmallBtn({
         // cyan-wash cap is gone with the dark plaque it was invented for.
         boxShadow: active
           ? [
-              `inset 0 0 0 2px ${T.cyan}`,
-              `inset 0 0 9px ${T.cyanDim}`,
+              'inset 0 0 0 2px var(--sk-accent)',
+              'inset 0 0 9px var(--sk-accent-dim)',
               'inset 0 2px 0 rgba(255,255,255,0.9)',
-              `0 3px 0 ${T.creamDeep}`,
-              `0 0 12px ${T.cyanDim}`,
+              '0 3px 0 var(--sk-deep)',
+              '0 0 12px var(--sk-accent-dim)',
             ].join(', ')
           : btnBase.boxShadow,
         opacity: disabled ? 0.45 : 1,
@@ -2485,6 +2657,25 @@ export function VendingExperience(): React.ReactElement {
   // the viewport, and otherwise still hugging the cabinet exactly as before.
   const [arrowInset, setArrowInset] = useState(ARROW_REST_INSET)
   const slotPickOffered = !compactLandscape && stageCanvasW >= SLOT_PICK_MIN_CANVAS_PX
+  // ── THE ATTACHED SIDE CONSOLE (SPEC-INKHW D1) ────────────────────────────
+  // Desktop and wide landscape only, and that is a MEASURED boundary, not a
+  // preference. The console is width-locked to the cabinet (CONSOLE_W_RATIO),
+  // and its narrowest usable row is a stepper: 44 + 44 of key plus a value
+  // wide enough to read "20 PACKS", i.e. ~150px of content plus 20px of plate
+  // padding. At CONSOLE_W_RATIO that needs a cabinet canvas of ~325px, which
+  // the height-driven sizing only reaches above ~630px of viewport height.
+  // A compact landscape phone (852x393, cabinet 162px, console 84px) is
+  // therefore GEOMETRICALLY unable to host the attached console at the 44px
+  // touch floor — so that fold keeps the two-column control band it got in
+  // R3 (blocker B2) and takes the per-machine SKIN instead, which is the half
+  // of Tim's correction that does apply there.
+  const consoleAttached = !isPortrait && !compactLandscape
+  // The console's INNER width, derived from the measured cabinet canvas width
+  // and the same two consts the CSS uses (plate padding 2 x 10 + border 2 x 2).
+  // Below CONSOLE_COMPACT_W the steppers take their two-row form. Measured, so
+  // a browser zoom or a short fold moves it exactly when it should.
+  const consoleCompact =
+    consoleAttached && stageCanvasW > 0 && stageCanvasW * CONSOLE_GEOM.w - 24 < CONSOLE_COMPACT_W
   useEffect(() => {
     if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver((entries) => {
@@ -2573,8 +2764,12 @@ export function VendingExperience(): React.ReactElement {
         w: root.clientWidth + ROOM_COVER_BLEED * 2,
         h: root.clientHeight + ROOM_COVER_BLEED * 2,
       }
+      // The alcove is centred on the PAIR when the console is bolted on, and
+      // on the cabinet alone otherwise. Derived from the measured body rect
+      // and one const, so plate and console cannot drift apart.
+      const anchorCx = body.x + body.w * (consoleAttached ? PAIR_ANCHOR_FRAC : 0.5)
       const next = {
-        frame: computeRoomFrame(plate, body, cover),
+        frame: computeRoomFrame(plate, body, cover, anchorCx),
         pad: { w: pb.w, h: pb.h },
         stage: { x: st.x, y: st.y },
       }
@@ -2608,7 +2803,7 @@ export function VendingExperience(): React.ReactElement {
       ro?.disconnect()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPortrait, slotPickOffered, moneyStripH, codePanelH, arrowInset, plate])
+  }, [isPortrait, slotPickOffered, moneyStripH, codePanelH, arrowInset, plate, consoleAttached])
 
   // The opening itself. Decided EAGERLY from matchMedia (not from the `reduced`
   // state, which is false for one frame after mount) so a reduced-motion player
@@ -2961,7 +3156,7 @@ export function VendingExperience(): React.ReactElement {
         ...btnBase,
         borderRadius: 22,
         fontSize: 16,
-        color: T.inkText,
+        color: 'var(--sk-ink)',
         opacity: phaseKind === 'settled' ? 0.4 : 1,
       }}
     >
@@ -2987,17 +3182,40 @@ export function VendingExperience(): React.ReactElement {
           width: 7,
           height: 7,
           borderRadius: 4,
-          background: machine === t ? TIER_ROOMS[t].led : 'rgba(23,25,28,0.55)',
+          background: machine === t ? TIER_ROOMS[t].led : 'var(--sk-line)',
           boxShadow:
             machine === t
               ? `0 0 7px ${TIER_ROOMS[t].led}, inset 0 0 0 1px rgba(23,25,28,0.5)`
-              : `inset 0 1px 1px rgba(0,0,0,0.6), 0 0 0 1px ${T.creamDeep}`,
+              : 'inset 0 1px 1px rgba(0,0,0,0.6), 0 0 0 1px var(--sk-deep)',
           marginRight: 6,
           verticalAlign: 'middle',
         }}
       />
       {t.toUpperCase()}
     </SmallBtn>
+  ))
+  // The console's three machine keys. The board puts the LED lamp ABOVE the
+  // key rather than inside it, and on a console this narrow that is also the
+  // only arrangement that fits: a 7px dot plus "MEDIUM" plus padding does not
+  // go inside a 52px cap at the 44px touch floor. Same handler, same aria, same
+  // selection STATE keying as `machineChips` (which compact landscape keeps).
+  const consoleMachineKeys = MACHINE_ORDER.map((t) => (
+    <div className="vend-console-key" key={t}>
+      <span
+        aria-hidden
+        className="vend-console-lamp"
+        style={{
+          background: machine === t ? TIER_ROOMS[t].led : 'var(--sk-line)',
+          boxShadow:
+            machine === t
+              ? `0 0 7px ${TIER_ROOMS[t].led}, inset 0 0 0 1px rgba(23,25,28,0.5)`
+              : 'inset 0 1px 1px rgba(0,0,0,0.6), 0 0 0 1px var(--sk-deep)',
+        }}
+      />
+      <SmallBtn onClick={() => switchTier(t)} active={machine === t} disabled={phaseKind === 'vending'}>
+        {t.toUpperCase()}
+      </SmallBtn>
+    </div>
   ))
   const cutsceneToggle = (
     <SmallBtn
@@ -3042,25 +3260,25 @@ export function VendingExperience(): React.ReactElement {
           alignItems: 'center',
           justifyContent: 'center',
           gap: 4,
-          borderColor: T.inkLine,
+          borderColor: 'var(--sk-line)',
           background: live
-            ? `linear-gradient(180deg, #FFFCF2 0%, ${T.cream} 52%, ${T.creamLo} 100%)`
-            : `linear-gradient(180deg, ${T.cream} 0%, ${T.creamLo} 100%)`,
+            ? 'linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 52%, var(--sk-lo) 100%)'
+            : 'linear-gradient(180deg, var(--sk-face) 0%, var(--sk-lo) 100%)',
           boxShadow: live
             ? [
-                `0 0 0 2px ${T.cyan}`,
-                `0 0 16px rgba(0,240,255,0.30)`,
+                '0 0 0 2px var(--sk-accent)',
+                '0 0 16px var(--sk-accent-dim)',
                 'inset 0 2px 0 rgba(255,255,255,0.95)',
-                'inset 0 -3px 3px rgba(120,108,84,0.35)',
-                `0 5px 0 ${T.creamDeep}`,
+                'inset 0 -3px 3px var(--sk-shade)',
+                '0 5px 0 var(--sk-deep)',
                 '0 7px 10px rgba(0,0,0,0.45)',
               ].join(', ')
             : [
                 'inset 0 2px 0 rgba(255,255,255,0.6)',
-                'inset 0 -2px 3px rgba(120,108,84,0.4)',
-                `0 3px 0 ${T.creamDeep}`,
+                'inset 0 -2px 3px var(--sk-shade)',
+                '0 3px 0 var(--sk-deep)',
               ].join(', '),
-          color: live ? T.inkText : T.inkSoft,
+          color: live ? 'var(--sk-ink)' : 'var(--sk-ink-soft)',
           opacity: live ? 1 : 0.72,
         } as React.CSSProperties
       })()}
@@ -3134,6 +3352,12 @@ export function VendingExperience(): React.ReactElement {
       </SmallBtn>
     </div>
   )
+  // How wide the PACKS readout is allowed to write itself. Portrait and the
+  // narrow side console show the count alone (their label carries the unit and
+  // the ceiling); a roomy console shows "n PACKS"; the compact-landscape band
+  // keeps the long form it was measured with.
+  const packOptionForm: 'count' | 'short' | 'long' =
+    isPortrait || consoleCompact ? 'count' : consoleAttached ? 'short' : 'long'
   const packsStepper = (
     <div className="vend-stepper-row" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <SmallBtn
@@ -3157,11 +3381,13 @@ export function VendingExperience(): React.ReactElement {
           // ("PACKS · MAX 20"), so the long form would be clipped mid-word.
           // Same values, same order, same handler.
           <option key={n} value={n} style={selectOptionStyle}>
-            {isPortrait
+            {packOptionForm === 'count'
               ? `${n}`
-              : n === MAX_PACKS
-                ? `${n} PACKS · MAX`
-                : `${n} PACK${n > 1 ? 'S' : ''}`}
+              : packOptionForm === 'short'
+                ? `${n} PACK${n > 1 ? 'S' : ''}`
+                : n === MAX_PACKS
+                  ? `${n} PACKS · MAX`
+                  : `${n} PACK${n > 1 ? 'S' : ''}`}
           </option>
         ))}
       </select>
@@ -3254,7 +3480,7 @@ export function VendingExperience(): React.ReactElement {
   return (
     <div
       ref={rootRef}
-      className={`vend-root${openingOn ? ' vend-opening' : ''}`}
+      className={`vend-root${openingOn ? ' vend-opening' : ''}${consoleAttached ? ' vend-attached' : ''}`}
       style={{
         ['--tier-led' as string]: TIER_ROOMS[tier].led,
         ['--tier-panel' as string]: `url("/skin/panel-${tier}.png")`,
@@ -3264,6 +3490,28 @@ export function VendingExperience(): React.ReactElement {
         ['--tier-key-bottom' as string]: TIER_UI[tier].keyBottom,
         ['--tier-frame' as string]: TIER_UI[tier].frame,
         ['--tier-label' as string]: TIER_UI[tier].label,
+        // ── THE CONSOLE SKIN (SPEC-INKHW D2) ─────────────────────────────
+        // Thirteen colours, ONE place. Every plate, key, screw, ring and
+        // legend on the console reads from these; nothing downstream knows
+        // which machine is armed. `tier` is the ARMED-MACHINE state (the same
+        // value the room glow and the turntable already follow) — a selection
+        // state, never a value, a streak or a session (RG-C5).
+        ['--sk-face' as string]: CONSOLE_SKIN[tier].face,
+        ['--sk-hi' as string]: CONSOLE_SKIN[tier].hi,
+        ['--sk-lo' as string]: CONSOLE_SKIN[tier].lo,
+        ['--sk-deep' as string]: CONSOLE_SKIN[tier].deep,
+        ['--sk-line' as string]: CONSOLE_SKIN[tier].line,
+        ['--sk-ink' as string]: CONSOLE_SKIN[tier].ink,
+        ['--sk-ink-soft' as string]: CONSOLE_SKIN[tier].inkSoft,
+        ['--sk-accent' as string]: CONSOLE_SKIN[tier].accent,
+        ['--sk-accent-dim' as string]: CONSOLE_SKIN[tier].accentDim,
+        ['--sk-shade' as string]: CONSOLE_SKIN[tier].shade,
+        ['--sk-screw-hi' as string]: CONSOLE_SKIN[tier].screwHi,
+        ['--sk-screw-lo' as string]: CONSOLE_SKIN[tier].screwLo,
+        // The turntable arrows' overhang, published as a variable so the ▶
+        // can be placed outside the PAIR (cabinet + console) in CSS while the
+        // JS keeps owning the viewport-edge clamp.
+        ['--vend-arrow-inset' as string]: `${arrowInset}px`,
         // MEASURED height of the fixed money strip (portrait band 4). The root
         // reserves exactly this much as padding-bottom and the stage budget
         // subtracts exactly this much, so the strip can never paint over the
@@ -3484,14 +3732,33 @@ export function VendingExperience(): React.ReactElement {
         .vend-cta:active:not(:disabled) {
           transform: translateY(3px);
           box-shadow:
-            inset 0 3px 5px rgba(90, 80, 60, 0.55),
+            inset 0 3px 5px var(--sk-shade),
             inset 0 -1px 0 rgba(255,255,255,0.5),
-            0 0 0 0 ${T.creamDeep},
+            0 0 0 0 var(--sk-deep),
             0 1px 2px rgba(0,0,0,0.35) !important;
           filter: brightness(0.965);
         }
         .vend-hwkey, .vend-key, .vend-cta, .vend-collect {
-          transition: transform 60ms linear, box-shadow 60ms linear, filter 60ms linear;
+          /* Two transitions on one element, deliberately different lengths.
+             PRESS is 60ms (Tim's law 1: a key must read as mechanical contact,
+             not as an animation) and owns transform/box-shadow/filter. The
+             SKIN is 700ms and owns background/colour/border — the same ease
+             the room glow and the turntable already use, so when the machine
+             turns, the console's enamel changes with it as one event instead
+             of snapping a frame ahead of the cabinet. box-shadow stays on the
+             press clock on purpose: it carries the accent ring, and a 700ms
+             ring would make every press feel soft. */
+          transition: transform 60ms linear, box-shadow 60ms linear, filter 60ms linear,
+                      background 700ms ease, color 700ms ease, border-color 700ms ease;
+        }
+        .vend-card, .vend-console, .vend-console-plate, .vend-screw,
+        .vend-stepper-cluster > .vend-stepper-label, .vend-codepanel {
+          transition: background 700ms ease, color 700ms ease, border-color 700ms ease,
+                      box-shadow 700ms ease;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .vend-card, .vend-console, .vend-console-plate, .vend-screw,
+          .vend-stepper-cluster > .vend-stepper-label, .vend-codepanel { transition: none; }
         }
         /* COLLECT presses too, in the dark register of the receipt it sits on. */
         .vend-collect:active:not(:disabled) {
@@ -3509,8 +3776,8 @@ export function VendingExperience(): React.ReactElement {
           height: 9px;
           border-radius: 50%;
           background:
-            linear-gradient(90deg, rgba(0,0,0,0) 42%, ${T.inkLine} 42%, ${T.inkLine} 58%, rgba(0,0,0,0) 58%),
-            linear-gradient(150deg, #FFFCF2 0%, ${T.creamLo} 62%, ${T.creamDeep} 100%);
+            linear-gradient(90deg, rgba(0,0,0,0) 42%, var(--sk-line) 42%, var(--sk-line) 58%, rgba(0,0,0,0) 58%),
+            linear-gradient(150deg, var(--sk-screw-hi) 0%, var(--sk-lo) 62%, var(--sk-screw-lo) 100%);
           box-shadow: inset 0 0 0 1px rgba(23,25,28,0.55), 0 1px 1px rgba(255,255,255,0.6);
           pointer-events: none;
         }
@@ -3525,8 +3792,8 @@ export function VendingExperience(): React.ReactElement {
           opacity: 0.13;
           pointer-events: none;
           background:
-            linear-gradient(115deg, rgba(0,0,0,0) 44%, ${T.inkLine} 44%, ${T.inkLine} 53%, rgba(0,0,0,0) 53%),
-            repeating-linear-gradient(90deg, ${T.inkLine} 0 1.5px, rgba(0,0,0,0) 1.5px 6px);
+            linear-gradient(115deg, rgba(0,0,0,0) 44%, var(--sk-ink) 44%, var(--sk-ink) 53%, rgba(0,0,0,0) 53%),
+            repeating-linear-gradient(90deg, var(--sk-ink) 0 1.5px, rgba(0,0,0,0) 1.5px 6px);
         }
         /* ── THE LED WELL: every money digit on the console ─────────────── */
         .vend-ledwell {
@@ -3540,7 +3807,7 @@ export function VendingExperience(): React.ReactElement {
           color: ${T.amber};
           text-shadow: 0 0 7px ${T.amberGlow};
           background: linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
-          border: 1.5px solid ${T.inkLine};
+          border: 1.5px solid var(--sk-line);
           border-radius: 7px;
           padding: 2px 8px;
           box-shadow:
@@ -3565,8 +3832,8 @@ export function VendingExperience(): React.ReactElement {
           width: 15px;
           height: 17px;
           border-radius: 3px;
-          background: linear-gradient(150deg, #FFFCF2 0%, ${T.cream} 45%, ${T.creamLo} 100%);
-          box-shadow: inset 0 0 0 1px ${T.inkLine}, 0 0 0 1px rgba(0,0,0,0.5);
+          background: linear-gradient(150deg, var(--sk-screw-hi) 0%, var(--sk-face) 45%, var(--sk-lo) 100%);
+          box-shadow: inset 0 0 0 1px var(--sk-line), 0 0 0 1px rgba(0,0,0,0.5);
         }
         /* The mouth: a milled diagonal slot with a lit lower lip. */
         .vend-coinslot::after {
@@ -3599,6 +3866,7 @@ export function VendingExperience(): React.ReactElement {
                   saturate(calc(0.45 + 0.55 * var(--vend-neon, 1)));
         }
         .vend-opening .vend-controls,
+        .vend-opening .vend-console,
         .vend-opening .vend-rail,
         .vend-opening .vend-topstrip,
         .vend-opening .vend-moneystrip,
@@ -3700,6 +3968,285 @@ export function VendingExperience(): React.ReactElement {
         @media (prefers-reduced-motion: reduce) {
           .vend-chip { animation: none; opacity: 1; }
         }
+        /* -- THE ATTACHED SIDE CONSOLE (SPEC-INKHW D1) --------------------
+           Tim, seeing the build: "de betting dashboard is niet hetzelfde als
+           in de preview dat het echt aan de machine zit." It was a card column
+           in the page gutter; option-2 draws a SIDE CABINET bolted to the
+           cabinet's right flank, same top and bottom edge, its own screws, one
+           shared plateau shadow, the two standing in the alcove as one object.
+
+           So the console is not a column any more: it is an absolutely placed
+           panel INSIDE the stage, positioned off --vend-cab (the cabinet
+           canvas width) and the cabinet's own BODY fractions. Because both the
+           cabinet and the console derive from that single number they cannot
+           drift: the console's top edge IS the body's top edge and its bottom
+           edge IS the body's bottom edge, at every viewport, with no
+           measurement round-trip and nothing to re-sync on resize.
+
+           The stage keeps its old track width (cabinet + 40) so the keypad
+           panel underneath is exactly as wide as it was: the console does not
+           cost the slot-code keypad a single pixel. The stage is pushed left
+           by the console's own width instead, so that the PAIR, not the
+           cabinet, is what is centred on screen and in the painted niche.
+
+           z-index 7 puts it above the settled receipt (5) and the rip (6):
+           those overlays cover the CABINET, which is the surface the round is
+           playing out on, and leave the controls live, exactly as the old
+           column did. */
+        .vend-attached .vend-shell { display: flex; justify-content: center; align-items: flex-start; }
+        .vend-attached .vend-stage {
+          flex: 0 0 auto;
+          width: calc(var(--vend-cab) + 40px);
+          /* Reserve the console + seam on the right; a centred flex item with
+             a right margin shifts left by half of it, which lands the pair's
+             centre on the viewport centre. */
+          margin-right: calc(var(--vend-cab) * ${(CONSOLE_SEAM + CONSOLE_GEOM.w).toFixed(5)});
+        }
+        /* One plateau under BOTH parts (the board's shared shadow). */
+        .vend-attached .vend-plateau {
+          right: calc(20px - 14% - var(--vend-cab) * ${CONSOLE_OVERHANG.toFixed(5)}) !important;
+        }
+        /* The turntable arrows live OUTSIDE the pair: the left one keeps its
+           inline gutter clamp on the cabinet side, the right one moves past
+           the console. */
+        .vend-attached .vend-arrow-next {
+          right: auto !important;
+          left: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${(CONSOLE_LEFT + CONSOLE_GEOM.w).toFixed(5)} + 8px) !important;
+        }
+        .vend-console {
+          position: absolute;
+          z-index: 7;
+          box-sizing: border-box;
+          /* Geometry, all of it derived from the cabinet. THIS IS THE
+             SKELETON: identical on all three machines, which is what the
+             per-tier overlay diff proves (geometry delta 0). */
+          left: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${CONSOLE_LEFT.toFixed(5)});
+          top: calc(var(--vend-cab) * ${CONSOLE_GEOM.top.toFixed(5)});
+          width: calc(var(--vend-cab) * ${CONSOLE_GEOM.w.toFixed(5)});
+          height: calc(var(--vend-cab) * ${CONSOLE_GEOM.h.toFixed(5)});
+          padding: 11px 10px 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          /* The guarantee, never the plan: the stack is budgeted to fit every
+             desktop fold in the gate set. If a system font or a longer wrap
+             ever pushes it, a control scrolls into reach instead of being
+             unreachable, and the page itself still never scrolls. */
+          overflow-y: auto;
+          overflow-x: hidden;
+          overscroll-behavior: contain;
+          scrollbar-width: thin;
+          /* MATERIAL: the same enamel plate as the cabinet it is bolted to. */
+          border: 2px solid var(--sk-line);
+          border-radius: 12px;
+          background: linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 46%, var(--sk-lo) 100%);
+          color: var(--sk-ink);
+          box-shadow:
+            inset 0 2px 0 ${SKIN_LIP},
+            inset 0 -3px 4px var(--sk-shade),
+            inset 2px 0 3px rgba(255,255,255,0.35),
+            0 6px 16px rgba(0,0,0,0.45);
+        }
+        /* The joint: a dark shadow line down the flank the cabinet stands
+           against, so the seam reads as two parts bolted together. */
+        .vend-console::before {
+          content: '';
+          position: absolute;
+          left: -2px; top: 6px; bottom: 6px;
+          width: 3px;
+          border-radius: 2px;
+          background: rgba(0,0,0,0.55);
+          pointer-events: none;
+        }
+        .vend-console > .vend-screw { position: absolute; }
+        .vend-console > .vend-screw.is-tl { top: 6px; left: 6px; }
+        .vend-console > .vend-screw.is-tr { top: 6px; right: 6px; }
+        .vend-console > .vend-screw.is-bl { bottom: 6px; left: 6px; }
+        .vend-console > .vend-screw.is-br { bottom: 6px; right: 6px; }
+        /* The AUTOMAT nameplate: a stamped plate on the plate (the board's top
+           element), ink legend, its own bevel. */
+        .vend-console-plate {
+          flex: 0 0 auto;
+          text-align: center;
+          padding: 3px 6px 4px;
+          border: 1.5px solid var(--sk-line);
+          border-radius: 8px;
+          background: linear-gradient(180deg, var(--sk-face) 0%, var(--sk-lo) 100%);
+          box-shadow: inset 0 1px 0 rgba(255,255,255,0.6), inset 0 -2px 3px var(--sk-shade);
+        }
+        .vend-console-brand {
+          display: block;
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 9.5px;
+          letter-spacing: 0.2em;
+          line-height: 11px;
+          color: var(--sk-ink-soft);
+        }
+        .vend-console-mark {
+          display: block;
+          font-family: "Geist", system-ui, sans-serif;
+          font-weight: 800;
+          font-size: clamp(14px, calc(var(--vend-cab) * 0.048), 21px);
+          letter-spacing: 0.14em;
+          line-height: 1.15;
+          color: var(--sk-ink);
+        }
+        .vend-console-bal { flex: 0 0 auto; display: flex; flex-direction: column; gap: 2px; }
+        .vend-console-ballabel {
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.12em;
+          line-height: 13px;
+          color: var(--sk-ink);
+        }
+        .vend-console-balrow {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 12px;
+          font-weight: 600;
+          letter-spacing: 0.06em;
+          color: var(--sk-ink);
+        }
+        .vend-console-balrow .vend-ledwell { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+        /* The three machine keys with the board's lamps ABOVE them, not inside:
+           on a console this narrow a 7px dot plus a word does not fit one 52px
+           cap, and the board draws the lamp on the plate anyway. Lit on the
+           armed machine, dark-seated glass on the other two (selection STATE,
+           never a value). */
+        .vend-console-keys { flex: 0 0 auto; display: flex; gap: 5px; }
+        .vend-console-key { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .vend-console-key > button { width: 100%; font-size: 11px !important; padding: 0 3px !important; letter-spacing: 0.02em !important; }
+        .vend-console-lamp { width: 7px; height: 7px; border-radius: 4px; flex: 0 0 auto; }
+        .vend-console-block { flex: 0 0 auto; display: flex; flex-direction: column; gap: 3px; }
+        .vend-console-label {
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.1em;
+          line-height: 14px;
+          color: var(--sk-ink);
+          text-wrap: pretty;
+          text-wrap: balance;
+        }
+        .vend-console-block .vend-stepper-row { gap: 6px !important; }
+        /* The value box between the two keys. The base .vend-select paints a
+           21px "affordance tab" behind the chevron (R3) and reserves 28px of
+           right padding for it; at the console's 64-107px box that tab is a
+           third of the control and the value ran under it. The console keeps
+           the CHEVRON (the thing that says "this opens a list") and drops the
+           tab, so the digits get the width back. */
+        .vend-console-block .vend-stepper-row > select {
+          min-width: 0 !important;
+          font-size: 13px !important;
+          padding: 0 16px 0 6px !important;
+          background-image:
+            linear-gradient(45deg, transparent 50%, var(--sk-ink) 50%),
+            linear-gradient(135deg, var(--sk-ink) 50%, transparent 50%),
+            linear-gradient(180deg, #090b0e 0%, ${T.well} 100%) !important;
+          background-position: right 9px center, right 4px center, center !important;
+          background-size: 5px 5px, 5px 5px, 100% 100% !important;
+        }
+        /* THE NARROW-CONSOLE READOUT (measured, not a breakpoint guess).
+           A stepper row is 44 + value + 44 with 12px of gaps, so on the
+           tightest laptop fold in the gate set (1366x768: console 184px,
+           inner 164px) the value box is 64px. "20 PACKS - MAX", the desktop
+           long form, needs 109px there and would be clipped mid-word.
+           Stacking the value onto its own row was built and MEASURED FIRST and
+           is why this comment exists: it made the select 30px tall, i.e. under
+           the 44px touch floor, and cost 100px of console height. So the VALUE
+           gets shorter instead of the control getting smaller, exactly as
+           portrait already does at 86px: the count alone, with the unit and
+           the ceiling read from the label directly above it. Nothing moves,
+           nothing shrinks, every target stays 44px. */
+        .vend-console-totals { flex: 0 0 auto; display: flex; gap: 6px; }
+        .vend-console-tot { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .vend-console-tot > span:first-child {
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          line-height: 13px;
+          color: var(--sk-ink);
+        }
+        .vend-console-tot .vend-ledwell { justify-content: flex-start; }
+        /* The primary key scales its legend with the cabinet so
+           "VEND 20 PACKS - 20.00" cannot outgrow the plate on the tightest
+           laptop fold. The KEY itself does not shrink: it stays the tallest,
+           widest, only ringed control on the console. */
+        .vend-console .vend-cta {
+          flex: 0 0 auto;
+          font-size: clamp(11px, calc(var(--vend-cab) * 0.0305), 16px) !important;
+          letter-spacing: 0.04em !important;
+          padding: 14px 4px !important;
+          white-space: nowrap;
+          overflow: hidden;
+        }
+        /* ONE LINE, and this needs the belt AND the braces. The CTA sets
+           white-space:nowrap, which is shorthand for text-wrap-mode:nowrap,
+           and the label span carries .vend-balance, whose text-wrap:balance
+           RESETS text-wrap-mode back to wrap. So the inherited nowrap was
+           being cancelled by a rule that looks like it only touches line
+           balancing, and the key rendered VEND 3 / PACKS with the separator
+           dangling on the first line. Caught on the render, not in review. */
+        .vend-console .vend-cta > span { white-space: nowrap; text-wrap: nowrap; }
+        .vend-console .vend-cta .vend-ledwell { padding: 2px 5px; }
+        .vend-console-row { flex: 0 0 auto; display: flex; gap: 6px; align-items: stretch; }
+        .vend-console-row > *:first-child { flex: 1 1 auto; min-width: 0; }
+        .vend-console-row .vend-hwkey { font-size: 11px !important; padding: 0 6px !important; }
+        .vend-console-row > .vend-hwkey:last-child { flex: 0 0 44px; font-size: 16px !important; }
+        /* LAST VENDS, and the honest arithmetic behind it. The console's
+           height IS the cabinet body's height, and the ten fixed elements
+           above it measure 595px inside the 595px plate a 1440x900 laptop
+           gives them. So on 900px and below there is no room for a history
+           row, and letting the block merely SHRINK produced the worst of both:
+           a chip sawn in half at the bottom of the plate (seen on the settled
+           render, not in review). It is therefore shown only where a full row
+           actually fits, and hidden everywhere else rather than clipped.
+           TIM-CALL: the board has no history block either, so the question is
+           whether LAST VENDS keeps this slack-driven home, moves into the
+           receipt, or is dropped from desktop the way it already is from
+           portrait. Nothing about the receipt or the verify path moves either
+           way; this is presentation only. */
+        .vend-console-history {
+          display: none;
+          flex: 1 1 auto;
+          min-height: 0;
+          flex-wrap: wrap;
+          align-content: flex-start;
+          gap: 5px;
+          overflow-y: auto;
+          overscroll-behavior: contain;
+        }
+        /* Declared AFTER the block above on purpose: a media query adds no
+           specificity, so the unconditional display declaration has to lose on source
+           order (the trap this file has been bitten by before). */
+        @media (min-width: 941px) and (min-height: 1000px) {
+          .vend-console-history { display: flex; }
+        }
+        .vend-console-legal {
+          flex: 0 0 auto;
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 9.5px;
+          letter-spacing: 0.02em;
+          line-height: 12px;
+          text-align: center;
+          color: var(--sk-ink-soft);
+          text-wrap: pretty;
+          text-wrap: balance;
+        }
+        .vend-console .vend-machine-caption {
+          flex: 0 0 auto;
+          font-family: "Geist Mono", ui-monospace, monospace;
+          font-size: 12px;
+          line-height: 14px;
+          text-align: center;
+          color: var(--sk-ink-soft);
+          margin-top: 0 !important;
+        }
+        .vend-console .vend-disclosure-slot-desk { flex: 0 0 auto; margin-top: -2px; }
         .vend-shell { display: grid; grid-template-columns: minmax(0, 560px) 320px; gap: 24px; align-items: start; position: relative; }
         /* ── PORTRAIT phones: ONE SCREEN, no page scroll (SPEC-PORTRAIT-0831).
            Four bands top→bottom: slim top strip (identity · BALANCE · display
@@ -3874,15 +4421,15 @@ export function VendingExperience(): React.ReactElement {
           .vend-portrait-row > .vend-stepper-cluster {
             box-sizing: border-box;
             padding: 3px 6px 4px;
-            border: 1.5px solid ${T.inkLine};
+            border: 1.5px solid var(--sk-line);
             border-radius: 11px;
             background:
-              radial-gradient(circle at 6px 6px, ${T.creamDeep} 0 2px, rgba(0,0,0,0) 2.4px),
-              radial-gradient(circle at calc(100% - 6px) 6px, ${T.creamDeep} 0 2px, rgba(0,0,0,0) 2.4px),
-              linear-gradient(180deg, ${T.creamHi} 0%, ${T.cream} 55%, ${T.creamLo} 100%);
+              radial-gradient(circle at 6px 6px, var(--sk-deep) 0 2px, rgba(0,0,0,0) 2.4px),
+              radial-gradient(circle at calc(100% - 6px) 6px, var(--sk-deep) 0 2px, rgba(0,0,0,0) 2.4px),
+              linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 55%, var(--sk-lo) 100%);
             box-shadow:
               inset 0 2px 0 rgba(255,255,255,0.75),
-              inset 0 -2px 3px rgba(120,108,84,0.28),
+              inset 0 -2px 3px var(--sk-shade),
               0 3px 8px rgba(0,0,0,0.42);
           }
           /* ── R4 · autisk nit: BOTH screws, and the label starts after one ──
@@ -3899,7 +4446,7 @@ export function VendingExperience(): React.ReactElement {
              which at 17 characters is worth ~14px. Measured after at 360w:
              plaque 153.6 inside 160, both screws painted, no ellipsis. */
           .vend-portrait-row > .vend-stepper-cluster > .vend-stepper-label {
-            color: ${T.inkText};
+            color: var(--sk-ink);
             margin-left: 7px;
             letter-spacing: 0.06em;
             padding: 0 5px;
@@ -3972,19 +4519,19 @@ export function VendingExperience(): React.ReactElement {
             right: -1.5px;
             top: 7.5px;
             bottom: 7.5px;
-            border: 1.5px solid ${T.inkLine};
+            border: 1.5px solid var(--sk-line);
             border-radius: 9px;
-            background: linear-gradient(180deg, var(--tier-key-top, ${T.creamHi}) 0%, var(--tier-key-bottom, ${T.creamLo}) 100%);
+            background: linear-gradient(180deg, var(--tier-key-top, var(--sk-hi)) 0%, var(--tier-key-bottom, var(--sk-lo)) 100%);
             box-shadow:
               inset 0 2px 0 rgba(255,255,255,0.9),
-              inset 0 -2px 2px rgba(120,108,84,0.35),
-              0 2px 0 ${T.creamDeep};
+              inset 0 -2px 2px var(--sk-shade),
+              0 2px 0 var(--sk-deep);
           }
           /* The hit-extender button carries no visible face, so its pressed
              state has to be written onto the ::before cap or CLEAR would be
              the one key on the machine that does not depress. */
           .vend-codebar .vend-key-clear:active:not(:disabled)::before {
-            box-shadow: inset 0 3px 5px rgba(90, 80, 60, 0.55), inset 0 -1px 0 rgba(255,255,255,0.5);
+            box-shadow: inset 0 3px 5px var(--sk-shade), inset 0 -1px 0 rgba(255,255,255,0.5);
           }
         }
         /* Portrait-only band components. These classes are rendered ONLY inside
@@ -4025,16 +4572,16 @@ export function VendingExperience(): React.ReactElement {
              by only the 2px ink line + 2px of skirt. */
           padding: 0 12px 2px;
           box-sizing: border-box;
-          border: 2px solid ${T.inkLine};
+          border: 2px solid var(--sk-line);
           border-top: none;
           border-radius: 0 0 12px 12px;
           background:
-            radial-gradient(circle at 7px 7px, ${T.creamDeep} 0 2.2px, rgba(0,0,0,0) 2.6px),
-            radial-gradient(circle at calc(100% - 7px) 7px, ${T.creamDeep} 0 2.2px, rgba(0,0,0,0) 2.6px),
-            linear-gradient(180deg, ${T.creamHi} 0%, ${T.cream} 55%, ${T.creamLo} 100%);
+            radial-gradient(circle at 7px 7px, var(--sk-deep) 0 2.2px, rgba(0,0,0,0) 2.6px),
+            radial-gradient(circle at calc(100% - 7px) 7px, var(--sk-deep) 0 2.2px, rgba(0,0,0,0) 2.6px),
+            linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 55%, var(--sk-lo) 100%);
           box-shadow:
             inset 0 -2px 0 rgba(255,255,255,0.55),
-            inset 0 2px 3px rgba(120,108,84,0.30),
+            inset 0 2px 3px var(--sk-shade),
             0 3px 10px rgba(0,0,0,0.45);
           position: relative;
           z-index: 3;
@@ -4052,7 +4599,7 @@ export function VendingExperience(): React.ReactElement {
              specificity — the trap this file has been bitten by before.) */
           letter-spacing: 0.07em;
           /* Ink on cream now: 13.20:1 (it was near-white on a dark wash). */
-          color: ${T.inkText};
+          color: var(--sk-ink);
           min-width: 0;
           white-space: nowrap;
           overflow: hidden;
@@ -4077,7 +4624,7 @@ export function VendingExperience(): React.ReactElement {
           font-weight: 700;
           letter-spacing: 0.06em;
           line-height: 12px;
-          color: ${T.inkSoft};
+          color: var(--sk-ink-soft);
           min-width: 0;
           white-space: nowrap;
           overflow: hidden;
@@ -4103,7 +4650,7 @@ export function VendingExperience(): React.ReactElement {
         .vend-topstrip-cut > button { font-size: 12px !important; padding: 0 9px !important; }
         /* Ink on cream (6.44:1) — the old #b7c1d0 was tuned for the dark wash
            this band no longer has. */
-        .vend-topstrip-ballabel { letter-spacing: 0.1em; color: ${T.inkSoft}; font-size: 12px; line-height: 13px; }
+        .vend-topstrip-ballabel { letter-spacing: 0.1em; color: var(--sk-ink-soft); font-size: 12px; line-height: 13px; }
         /* The balance is an LED well here too (SPEC-INKHW C). It keeps the
            SAME 17px line box the plain span had, so band 1 does not grow and
            --vend-chrome is unaffected: the well's 1.5px borders and 1px
@@ -4234,14 +4781,14 @@ export function VendingExperience(): React.ReactElement {
           min-height: 44px;
           min-width: 44px;
           padding: 0 10px;
-          color: ${T.inkText};
-          border: 1.5px solid ${T.inkLine};
+          color: var(--sk-ink);
+          border: 1.5px solid var(--sk-line);
           border-radius: 9px;
-          background: linear-gradient(180deg, var(--tier-key-top, ${T.creamHi}) 0%, var(--tier-key-bottom, ${T.creamLo}) 100%);
+          background: linear-gradient(180deg, var(--tier-key-top, var(--sk-hi)) 0%, var(--tier-key-bottom, var(--sk-lo)) 100%);
           box-shadow:
             inset 0 2px 0 rgba(255,255,255,0.9),
-            inset 0 -2px 2px rgba(120,108,84,0.35),
-            0 3px 0 ${T.creamDeep},
+            inset 0 -2px 2px var(--sk-shade),
+            0 3px 0 var(--sk-deep),
             0 4px 6px rgba(0,0,0,0.4);
           cursor: pointer;
           touch-action: manipulation;
@@ -4251,11 +4798,11 @@ export function VendingExperience(): React.ReactElement {
            (fixed skeleton), exactly like the console's other keys. */
         .vend-key[aria-pressed="true"] {
           box-shadow:
-            inset 0 0 0 2px #00F0FF,
-            inset 0 0 9px rgba(0, 240, 255, 0.14),
+            inset 0 0 0 2px var(--sk-accent),
+            inset 0 0 9px var(--sk-accent-dim),
             inset 0 2px 0 rgba(255,255,255,0.9),
-            0 3px 0 ${T.creamDeep},
-            0 0 12px rgba(0, 240, 255, 0.14);
+            0 3px 0 var(--sk-deep),
+            0 0 12px var(--sk-accent-dim);
         }
         .vend-key-clear { font-size: 12px; padding: 0 12px; }
         .vend-keypad { display: flex; align-items: center; gap: 6px; }
@@ -4314,11 +4861,11 @@ export function VendingExperience(): React.ReactElement {
              vanished). They get their own small CREAM NAMEPLATE instead: the
              same enamel the console is made of, ink text on it at 13.20:1,
              sized to the words so the control zone keeps its no-plank read. */
-          color: ${T.inkText};
+          color: var(--sk-ink);
           align-self: flex-start;
           max-width: 100%;
-          background: linear-gradient(180deg, ${T.creamHi} 0%, ${T.creamLo} 100%);
-          border: 1px solid ${T.inkLine};
+          background: linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-lo) 100%);
+          border: 1px solid var(--sk-line);
           border-radius: 5px;
           padding: 0 6px;
           box-shadow: 0 1px 2px rgba(0,0,0,0.5);
@@ -4358,7 +4905,7 @@ export function VendingExperience(): React.ReactElement {
           font-weight: 700;
           line-height: 14px;
           padding: 0 6px;
-          border: 1px solid ${T.inkLine};
+          border: 1px solid var(--sk-line);
           border-radius: 5px;
           background: linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
           box-shadow: inset 0 1px 3px rgba(0,0,0,0.8);
@@ -4400,7 +4947,10 @@ export function VendingExperience(): React.ReactElement {
              the real layout — trimmed root padding, tighter column gap, slimmer
              card padding — so BALANCE + picker + VEND + CUTSCENE all clear the
              393px fold while every control keeps its true >=44px height. */
-          .vend-root { padding: 6px 12px 10px !important; }
+          .vend-root {
+            padding: 6px 12px 10px !important;
+            --vend-cab: min(200px, calc((100dvh - 156px) * 0.6842));
+          }
           /* ── R3 · BLOCKER B2: 852x393 is a TWO-COLUMN console ─────────────
              The single 300px control column stacked 667.5px into a 377px fold:
              overflowY 291 in ready and 385 in settled, with BOTH steppers
@@ -4464,7 +5014,7 @@ export function VendingExperience(): React.ReactElement {
              the rail grows to 114px mid-vend on this viewport, so reserving
              only its ready height would reproduce B3 in landscape. */
           .vend-stage .vend-turntable {
-            max-width: min(200px, calc((100dvh - 156px) * 0.6842)) !important;
+            max-width: var(--vend-cab) !important;
           }
           .vend-rail {
             box-sizing: border-box;
@@ -4554,7 +5104,17 @@ export function VendingExperience(): React.ReactElement {
            the two max-width:940px blocks, so portrait and compact landscape
            are untouched. */
         @media (min-width: 941px) {
-          .vend-root { padding-top: 16px !important; padding-bottom: 20px !important; }
+          .vend-root {
+            padding-top: 16px !important;
+            padding-bottom: 20px !important;
+            /* THE cabinet canvas width, published once. The stage, the
+               turntable, the side console, the shared plateau and the right
+               turntable arrow are ALL derived from this single expression, so
+               the console cannot drift from the cabinet it is bolted to. It is
+               the same height-driven min() blocker B1 introduced; nothing about
+               the cabinet's size changes, it just has a name now. */
+            --vend-cab: min(520px, calc((100dvh - 250px) * 0.6842));
+          }
           /* ── R3 · BLOCKER B1: the desktop stage is HEIGHT-DRIVEN ───────────
              The old note here argued the fold could not hold cabinet + rail +
              keypad and so left the stage at its native 938px. Measured on the
@@ -4587,7 +5147,7 @@ export function VendingExperience(): React.ReactElement {
           /* !important: the turntable carries an inline max-width:520 (it owns
              the aspect box), and an inline declaration outranks any selector. */
           .vend-stage .vend-turntable {
-            max-width: min(520px, calc((100dvh - 250px) * 0.6842)) !important;
+            max-width: var(--vend-cab) !important;
           }
           /* ...and the CONTROL column, which is the other half of B1: at
              1920x1080 the stage already fits (938 + 36 of padding) and the
@@ -4658,6 +5218,34 @@ export function VendingExperience(): React.ReactElement {
            so it never needed a height query, and keeping it behind one is
            exactly why 1920x1080 was left overflowing. What remains here is
            the control column's own short-fold diet. */
+        /* SHORT LAPTOP FOLDS and the console's own height budget. The
+           console's height IS the cabinet body's height, and the cabinet is
+           height-driven, so on a 768px or 800px fold the plate is 477-507px
+           tall and the eleven-element stack has to be trimmed to fit it
+           without a scrollbar. What goes is what already goes on these folds
+           elsewhere in the file: the odds caption (the three keys, their lamps
+           and the room glow still say which machine is armed, and the odds
+           live in the help panel) and a couple of pixels of rhythm. Above
+           820px of viewport the caption is back. */
+        @media (min-width: 941px) and (max-height: 820px) {
+          .vend-console { gap: 3px; padding: 8px 8px 8px; }
+          .vend-console .vend-machine-caption { display: none; }
+          .vend-console .vend-disclosure-slot-desk { min-height: 14px; line-height: 14px; }
+          .vend-console .vend-cta { padding-top: 8px !important; padding-bottom: 8px !important; }
+          .vend-console-plate { padding: 2px 6px 2px; }
+          .vend-console-key { gap: 2px; }
+          .vend-console-legal { line-height: 11px; }
+        }
+        /* The 768px laptop fold, and only it. Every other trim above was
+           rhythm; this one drops a WORD, so it is scoped as tightly as it can
+           be. The SWOOBZ wordmark is not lost with it: the cabinet's own
+           marquee paints it at every viewport, two inches to the left of this
+           plate, and the help panel names the game. Measured at 1366x768 after
+           the trims: console content 463px in a 473px plate, so the nameplate
+           still has room to be a nameplate instead of a scrollbar. */
+        @media (min-width: 941px) and (max-height: 790px) {
+          .vend-console-brand { display: none; }
+        }
         @media (min-width: 941px) and (max-height: 900px) {
           /* The control column gives back its decorative pixels so the
              WHOLE history card clears the fold, not just its first row: the
@@ -4839,7 +5427,7 @@ export function VendingExperience(): React.ReactElement {
           line-height: 15px;
           color: ${T.dimLift};
         }
-        .vend-codepanel .vend-codehint { color: ${T.inkSoft}; margin-top: 6px; }
+        .vend-codepanel .vend-codehint { color: var(--sk-ink-soft); margin-top: 6px; }
         /* ── R3 · jesse NO 8: a select must not read like a readout ────────
            The price and pack-count selects wore the SAME dark LED well as the
            BALANCE and TOTAL displays, so the two pressable numbers on the
@@ -4854,7 +5442,7 @@ export function VendingExperience(): React.ReactElement {
           appearance: none;
           background-image:
             url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='11' height='7' viewBox='0 0 11 7'><path d='M1 1l4.5 4.5L10 1' fill='none' stroke='%23F6F1E2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>"),
-            linear-gradient(180deg, ${T.creamHi} 0%, ${T.creamLo} 100%),
+            linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-lo) 100%),
             linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
           background-repeat: no-repeat, no-repeat, no-repeat;
           background-position: right 8px center, right 2px center, center;
@@ -4867,7 +5455,7 @@ export function VendingExperience(): React.ReactElement {
           box-shadow:
             inset 0 4px 7px rgba(0,0,0,0.9),
             inset 0 -1px 0 rgba(255,255,255,0.05),
-            0 0 0 1px ${T.creamDeep};
+            0 0 0 1px var(--sk-deep);
         }
         .vend-select:disabled { background-image: none, none, linear-gradient(180deg, #090b0e 0%, ${T.well} 100%); }
         @media (prefers-reduced-motion: reduce) {
@@ -4952,6 +5540,7 @@ export function VendingExperience(): React.ReactElement {
               and made it a dead button (flow-QA CRITICAL, 2026-07-22). */}
           <div
             aria-hidden
+            className="vend-plateau"
             style={{
               position: 'absolute',
               pointerEvents: 'none',
@@ -5059,6 +5648,108 @@ export function VendingExperience(): React.ReactElement {
           >
             ▶
           </button>
+          {/* ── THE SIDE CONSOLE (SPEC-INKHW D1) ──────────────────────
+              Bolted to the cabinet's right flank: same top edge, same bottom
+              edge, its own four screws, its own ink line, one shared plateau.
+              Stack order is the board's, top to bottom: nameplate, BALANCE
+              well with the coin slot, the three machine keys under their
+              lamps, PACK PRICE, PACKS, TOTAL / MAX WIN, the VEND key, then
+              CUTSCENE and the help key. Every control here is the SAME atom
+              the portrait tree and the compact-landscape band use; only the
+              arrangement is new, so a control cannot behave differently
+              depending on where it is mounted. */}
+          {consoleAttached && (
+            <aside
+              className={`vend-console${consoleCompact ? ' is-compact' : ''}`}
+              aria-label="Machine console"
+            >
+              <span aria-hidden className="vend-screw is-tl" />
+              <span aria-hidden className="vend-screw is-tr" />
+              <span aria-hidden className="vend-screw is-bl" />
+              <span aria-hidden className="vend-screw is-br" />
+              <div className="vend-console-plate">
+                <span className="vend-console-brand">SWOOBZ ORIGINALS</span>
+                <span className="vend-console-mark">AUTOMAT</span>
+              </div>
+              <div className="vend-console-bal">
+                <span className="vend-console-ballabel">BALANCE</span>
+                {/* Same span nesting as the plaque it replaces, on purpose:
+                    the balance is read by gates through the span that carries
+                    "USDC", and the unit stays ink on the enamel beside the
+                    readout rather than inside the LED well. */}
+                <span className="vend-console-balrow">
+                  <Led size={15} coin>
+                    {formatUsdc(displayBalanceLamports)}
+                  </Led>
+                  USDC
+                </span>
+              </div>
+              <div className="vend-console-keys">{consoleMachineKeys}</div>
+              <div className="vend-machine-caption">
+                {`${TIER_DISPLAY_LABEL[machine]} · 1 IN ${GOLD_ONE_IN_BY_TIER[machine]} VENDS GOLD · UP TO ${formatMultiplier(PACK_MAX_MULTIPLIER_BPS_BY_TIER[machine]).replace('.00x', 'x')}`}
+              </div>
+              <div className="vend-console-block">
+                <div className="vend-console-label">PACK PRICE · USDC</div>
+                {priceStepper}
+              </div>
+              <div className="vend-console-block">
+                <div className="vend-console-label">PACKS THIS VEND · MAX {MAX_PACKS} AT ONCE</div>
+                {packsStepper}
+              </div>
+              <div className="vend-console-totals">
+                <div className="vend-console-tot">
+                  <span>TOTAL</span>
+                  <Led size={12}>{formatUsdc(c.totalCostLamports)}</Led>
+                </div>
+                <div className="vend-console-tot">
+                  <span>MAX WIN</span>
+                  <Led size={12}>{formatUsdc(c.maxWinLamports)}</Led>
+                </div>
+              </div>
+              {vendCta}
+              <div className="vend-disclosure-slot vend-disclosure-slot-desk">
+                {overBalance ? <span>{disclosureCopy}</span> : ''}
+              </div>
+              <div className="vend-console-row">
+                {cutsceneToggle}
+                {helpButton}
+              </div>
+              {historyRows.length > 0 && (
+                <div className="vend-console-history">
+                  {historyRows.slice(0, 8).map((h, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        fontFamily: T.mono,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        lineHeight: '13px',
+                        textAlign: 'center',
+                        padding: '3px 6px',
+                        borderRadius: 7,
+                        border: `1.5px solid ${h.goldCount > 0 ? T.gold : T.inkLine}`,
+                        background: `linear-gradient(180deg, #090b0e 0%, ${T.well} 100%)`,
+                        boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.75), 0 1px 0 rgba(255,255,255,0.5)',
+                        letterSpacing: '0.04em',
+                        color: h.goldCount > 0 ? T.gold : h.won ? T.amber : T.dim,
+                        textShadow: h.won || h.goldCount > 0 ? `0 0 6px ${T.amberGlow}` : 'none',
+                      }}
+                    >
+                      {formatUsdc(h.totalPayoutLamports)}
+                      <div style={{ fontSize: 9.5, lineHeight: '11px', fontWeight: 600, opacity: 0.8 }}>
+                        {formatMultiplier(h.aggregateBps)}
+                        {h.goldCount > 0 ? ` · ${h.goldCount}G` : ''}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="vend-console-legal vend-balance">
+                RTP 96.50% · PROVABLY FAIR · PLAY SAFE · SET LIMITS
+              </div>
+              <span aria-hidden className="vend-doodle" />
+            </aside>
+          )}
           {/* Pack rail: one chip per vended pack, synced to the tray landing. */}
           <div
             className="vend-rail"
@@ -5201,14 +5892,20 @@ export function VendingExperience(): React.ReactElement {
               </div>
             </div>
           </div>
-        ) : (
-        /* ── Control column (own stacking layer: the 3D turntable's side
-            machines must never paint over the controls). ── */
+        ) : consoleAttached ? null : (
+        /* ── COMPACT-LANDSCAPE control band. Desktop and wide landscape now
+            get the ATTACHED console instead (SPEC-INKHW D1); this two-column
+            band survives only on the 852x393 class of fold, where the console
+            is geometrically too narrow to hold a 44px stepper (see
+            `consoleAttached`). It takes the per-machine SKIN like everything
+            else, because that half of Tim's correction applies everywhere.
+            Own stacking layer: the 3D turntable's side machines must never
+            paint over the controls. ── */
         <div className="vend-controls" style={{ display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', zIndex: 3 }}>
           <Card className="vend-card-id">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <div>
-                <div style={{ fontFamily: T.mono, fontSize: 10, letterSpacing: '0.22em', color: T.inkSoft }}>
+                <div style={{ fontFamily: T.mono, fontSize: 10, letterSpacing: '0.22em', color: 'var(--sk-ink-soft)' }}>
                   SWOOBZ ORIGINALS
                 </div>
                 <div
@@ -5217,12 +5914,12 @@ export function VendingExperience(): React.ReactElement {
                     fontSize: 22,
                     letterSpacing: '0.06em',
                     marginTop: 2,
-                    color: T.inkText,
+                    color: 'var(--sk-ink)',
                   }}
                 >
                   AUTOMAT
                 </div>
-                <div className="vend-id-sub" style={{ fontSize: 12, color: T.inkSoft, marginTop: 2 }}>
+                <div className="vend-id-sub" style={{ fontSize: 12, color: 'var(--sk-ink-soft)', marginTop: 2 }}>
                   The multiplier vending machine
                 </div>
               </div>
@@ -5240,10 +5937,10 @@ export function VendingExperience(): React.ReactElement {
                 fontSize: 13,
                 fontWeight: 600,
                 letterSpacing: '0.08em',
-                color: T.inkText,
+                color: 'var(--sk-ink)',
                 marginTop: 12,
                 paddingTop: 9,
-                borderTop: `1px solid ${T.creamDeep}`,
+                borderTop: '1px solid var(--sk-deep)',
               }}
             >
               <span>BALANCE</span>
@@ -5265,7 +5962,7 @@ export function VendingExperience(): React.ReactElement {
               style={{
                 fontFamily: T.mono,
                 fontSize: 9.5,
-                color: T.inkSoft,
+                color: 'var(--sk-ink-soft)',
                 textAlign: 'center',
                 marginTop: 7,
                 letterSpacing: '0.04em',
@@ -5285,7 +5982,7 @@ export function VendingExperience(): React.ReactElement {
                 fontFamily: T.mono,
                 // F7: an always-on line never renders under 12px.
                 fontSize: 12,
-                color: T.inkSoft,
+                color: 'var(--sk-ink-soft)',
                 textAlign: 'center',
                 marginTop: 8,
               }}
@@ -5327,7 +6024,7 @@ export function VendingExperience(): React.ReactElement {
                 fontSize: 13,
                 fontWeight: 600,
                 letterSpacing: '0.08em',
-                color: T.inkText,
+                color: 'var(--sk-ink)',
                 marginTop: 12,
               }}
               className="vend-card-money-row"
@@ -5344,7 +6041,7 @@ export function VendingExperience(): React.ReactElement {
                 fontSize: 13,
                 fontWeight: 600,
                 letterSpacing: '0.08em',
-                color: T.inkText,
+                color: 'var(--sk-ink)',
                 marginTop: 6,
               }}
               className="vend-card-money-row"
@@ -5451,7 +6148,7 @@ export function VendingExperience(): React.ReactElement {
                      hardware. It now sits inside the card's own padding on
                      both axes: no negative lift, and 3px of clearance from the
                      screw's inner edge. The 44px target is untouched. */
-                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: T.inkText, marginRight: 3 }}
+                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: 'var(--sk-ink)', marginRight: 3 }}
                 >
                   ×
                 </button>
@@ -5463,8 +6160,8 @@ export function VendingExperience(): React.ReactElement {
                   Both now use the same ink pair every other cream panel uses,
                   measured on this material: inkText 13.20:1 for the headings,
                   inkSoft 6.44:1 for the body. */}
-              <div style={{ fontSize: 13, color: T.inkSoft, lineHeight: 1.65 }}>
-                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>The machines</div>
+              <div style={{ fontSize: 13, color: 'var(--sk-ink-soft)', lineHeight: 1.65 }}>
+                <div style={{ color: 'var(--sk-ink)', fontWeight: 700, marginBottom: 4 }}>The machines</div>
                 <div style={{ marginBottom: 12 }}>
                   Three machines stand on the turntable. Switch with the arrows, the arrow keys or
                   the buttons:
@@ -5488,36 +6185,54 @@ export function VendingExperience(): React.ReactElement {
                     </div>
                   ))}
                 </div>
-                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>Buying packs</div>
+                <div style={{ color: 'var(--sk-ink)', fontWeight: 700, marginBottom: 4 }}>Buying packs</div>
                 <div style={{ marginBottom: 12 }}>
                   Pick a pack price and how many packs to vend (1 to {MAX_PACKS}, all in one buy).
                   Every pack holds one multiplier of its own price. TOTAL is what you pay; MAX WIN
                   is the ceiling if every pack hit the top.
                 </div>
-                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>The reveal</div>
+                <div style={{ color: 'var(--sk-ink)', fontWeight: 700, marginBottom: 4 }}>The reveal</div>
                 <div style={{ marginBottom: 12 }}>
                   With CUTSCENE on, your packs rip open as cards: tap to fast-forward, tap again to
                   continue, or press SKIP for the result. While the machine is still vending, the
                   big button becomes SKIP and shows all packs at once. Gold cards are the rare big
                   multipliers.
                 </div>
-                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>Slot codes</div>
-                <div style={{ marginBottom: 12 }}>
-                  You can point at the shelves you want your packs pulled from. Punch a code like
-                  A1, or tap the glass. It is a preference, nothing more: pick where your packs come
-                  from, your odds are the same either way. Every pack is decided the moment you
-                  press VEND, from the committed seed and the pack's position in your order, and no
-                  slot is luckier than another. Pick fewer slots than packs and the machine fills
-                  the rest itself.
-                </div>
-                <div style={{ color: T.inkText, fontWeight: 700, marginBottom: 4 }}>Fairness</div>
+                {/* R5 - jesse YELLOW: the help panel taught a feature the
+                    screen did not have. On 360x740 (and on compact landscape)
+                    slot-picking is NOT OFFERED by design - the glass hit-cells
+                    would fall under the 44px touch floor - yet this section
+                    still said "tap the glass", so a new player on a small phone
+                    went looking for a control that was not there.
+
+                    The section is now gated on the SAME condition that decides
+                    whether the picker exists at all (`slotPickOffered`, the
+                    measured canvas width), so the manual and the machine can
+                    never disagree. Where it is off, one plain line says so
+                    rather than leaving a silent hole. */}
+                <div style={{ color: 'var(--sk-ink)', fontWeight: 700, marginBottom: 4 }}>Slot codes</div>
+                {slotPickOffered ? (
+                  <div style={{ marginBottom: 12 }}>
+                    You can point at the shelves you want your packs pulled from. Punch a code like
+                    A1, or tap the glass. It is a preference, nothing more: pick where your packs come
+                    from, your odds are the same either way. Every pack is decided the moment you
+                    press VEND, from the committed seed and the pack's position in your order, and no
+                    slot is luckier than another. Pick fewer slots than packs and the machine fills
+                    the rest itself.
+                  </div>
+                ) : (
+                  <div style={{ marginBottom: 12 }}>
+                    Slot codes are available on larger screens. They never change your odds.
+                  </div>
+                )}
+                <div style={{ color: 'var(--sk-ink)', fontWeight: 700, marginBottom: 4 }}>Fairness</div>
                 <div style={{ marginBottom: 12 }}>
                   Every machine pays 96.50 of every 100 staked over the long run. Outcomes are
                   locked the moment you press VEND: the seed hash is shown during the vend, and the
                   receipt reveals the seed and re-checks every pack on your own screen (the
                   "ROUND VERIFIED" line).
                 </div>
-                <div style={{ fontFamily: T.mono, fontSize: 12, color: T.inkSoft, textAlign: 'center' }}>
+                <div style={{ fontFamily: T.mono, fontSize: 12, color: 'var(--sk-ink-soft)', textAlign: 'center' }}>
                   PLAY SAFE · SET LIMITS BEFORE YOU PLAY
                 </div>
               </div>
