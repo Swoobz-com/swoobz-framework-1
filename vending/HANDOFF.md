@@ -1,5 +1,72 @@
 # HANDOFF — AUTOMAT (originals/vending) · for the next Fable 5 session
 
+**⚡ START HERE (2026-09-03 avond, Fable 5.1 orchestrator-sessie r18→r21 + CMO-zip) — lees dít blok, dan de LAATSTE blokken helemaal
+onderaan (BOUWRONDE 18 → DESKTOP-AUDIT → 19 → 19b → AUTISK RE-MEASURE → 19c → 20 → 21 → STATIC HOSTING ZIP). Het oudere ⚡-blok
+daaronder (3 sep 06:03) is de eindstand van de presentatiebouw r1-r17 en blijft geldig voor alles wat hier niet genoemd wordt.**
+
+### Stand: originals HEAD `bcce858` (+HANDOFF). Alles gecommit, alle gates groen, geldbestanden byte-identiek (c5fe160b · 79a41988 · 84e26afb).
+Tims drie opdrachten van vandaag zijn gebouwd en door hem gezien in screenshots:
+1. **Knoppen zoals de preview** (`vending-run/shots-dashboard-options/option-2.png` = Ink Hardware, Tims gekozen richting): r18 — elke key
+   (.vend-hwkey/.vend-key/.vend-cta/.vend-collect) is een verhoogde mechanische keycap per skin (`--sk-cap-edge`/`--sk-cap-contact`,
+   CAP_DROP_PX 4, CAP_SINK_PX 2 op :active, 3px speculaire lip — GEEN witte wash, die zakte OBSIDIAN-labels naar 3.08:1), LED-lampjes in
+   counterbore, wells met 1px bezel. Contrast worst TIDE 12.58 · STORM 8.69 · OBSIDIAN 10.79.
+2. **Pack price intypen**: r18 `<input inputMode=decimal aria-label="Pack price" class=vend-priceinput>` (Enter/blur commit, Escape revert
+   via ref, komma ok, cent-vloer); r20 **cap verwijderd op Tims woord** — enige grens = provider `wagerReducer` 0.10..balance. Daarom
+   fit-to-well (`useFitRun`/`MoneyLed`/`FitLine`: canvas measureText in LAYOUT-px, vloer 11px, daaronder K/M/B-vorm): 1024×600 toont
+   TOTAL `20.0K`/MAX WIN `20.0M`, 1366×768 CTA-well `20.0K`, alle andere folds volle cijfers.
+3. **Desktop: "heel veel ruimte, alignment niet goed"** → autisk-audit (console-grid was exact; fouten zaten BUITEN de pair) → r19/19b/19c:
+   kast-cap 520→780 (`CAB_CSS_MAX_PX`, canvas supersampled), verticaal gecentreerd waar het gratis is, nis-ratio-vloer .80, console in
+   6 GROEPEN (`ConsoleGroup`, `.vend-console-air` cap .09×cab, nameplate op de top-schroeven / foot op de bodem), verzonken PRICE/PACKS/
+   TOTALS sub-plaat, gelijke TOTAL/MAX WIN, pijlen 8px van de pair op de machine-midlijn (ook compact-tier, freeze alleen voor die 2 boxen
+   opgeheven), type schaalt `--vend-ts` tot 1.3× op 780, settled-bon schaalt mee (card→plateau 0.2403·cab). Portrait + compact A/B 0 boxes.
+   **De derde plaat (r19) is op Tims ruling WEER WEG (r21: "niet heel mooi, graag in betting dashboard")**: SLOT CODE is nu een sub-plaat
+   IN de console tussen geld-sub-plaat en VEND, op folds met cab ≥ 655 (`KEYPAD_CONSOLE_MIN_CAB`, gemeten: 1920×1080 + 2560); laptop-folds
+   (1440×900, 1366×768) houden de code-band ONDER de machine op pair-breedte en betalen daar ~97px kast.
+4. **CMO-zip**: `swoobz-games-export/swoobz-games-export/AUTOMAT-static-2026-09-03.zip` (69.5 MiB) — recept onderaan; te groot voor
+   chat-levering (30 MiB-limiet), Tim heeft het pad.
+
+### Tim-calls die OPEN staan (vraag ze in deze volgorde; elk verandert wat er gebouwd wordt)
+- **Laptop-folds (1366×768 / 1440×900)**: één-regel code-band (readout + 9 keys op één lijn, ~50px i.p.v. 142) zodat de kast daar zijn
+  maat terugkrijgt? Of de compact keypad accepteren? (r21 OPEN 1.)
+- **Compact-tier (<768px hoog, bv. 1280×720, ongemaximaliseerd venster) heeft GEEN slot-picker** (C10). Tim begreep het niet; uitgelegd
+  op 3 sep: speler krijgt daar random slots, odds identiek. Acceptabel of keypad-rij eronder (~50px)?
+- **LAST VENDS** heeft geen thuis in de 1080p-console (cab 665 < `HIST_IN_FOOT_MIN_CAB` 690); de bon toont de ronde. Laten?
+- Tim-calls **a-o** uit het oudere ⚡-blok staan nog allemaal (zij-machines, COLLECT/MAX WIN-copy, opening-audio, USDC op compact, …).
+- (p) typ-cap en (q) derde plaat zijn DICHT (r20/r21). (h) 1366×768-keypad was dicht in r19 maar is met r21 weer de band → valt onder de
+  eerste bullet.
+
+### Wat de volgende sessie WEL kan doen zonder Tim
+- Kleine restanten uit r21: 0/3-teller `#b7c1d0` op crème ≈1.6:1 (a11y-nit → well-amber token); READY→SETTLED verschuiven groepen op de
+  airs als een history-rij mount (2560 dy −26) → history-rij reserveren; r18-worst `ctaScroll=1` op cab-354 folds in het 20M-worst-case
+  (pre-existing); bon-top mid-rij B (shelf-lijn kost −14% hoogte, gedocumenteerde keuze).
+- Blinde QA-vloot op HEAD (autisk laatste re-measure was op r19b; r19c/r20/r21 alleen orchestrator + codotty-gates): autisk desktop
+  (`vending-run/_autisk-desk-*.mjs` + `shots-audit-desktop-r19b/` als vergelijk), jesse comprehension op de console met SLOT CODE-groep,
+  swoobz-brand-cohesion-qa (Probe 11 slop-gate: 0 flags op 273 strings vandaag), mobile-touch op de frozen tiers.
+- WebP-conversie van room-plates + skin (71 van de 72 MB in de zip) — code-wijziging in de loaders, ~5× kleinere zip.
+
+### Learnings van vandaag (gebankt: global memory `subagent-api-cutoff-handoff`, AGENT_MEMORY LCENTRECOST/LFITLAYOUTPX/LFLOORMEASURE)
+- **API-cutoffs (529/500) op een dikke agent**: na 2× niet meer resumen — `git diff --stat` + tsc checken, en een VERSE agent (ander
+  model) briefen met "de werkkopie is je spec" + zijn gate-scripts; orchestrator-correcties in die brief vouwen. Werkte in één pass.
+- **Geen backticks in de CSS-template-literal**, ook niet in een comment (29 JSX-fouten 1400 regels verderop). Drie keer gebeten vandaag.
+- **Centreren mag de kast nooit verkleinen** (LCENTRECOST): Tims klacht was lege ruimte; een marge die uit het hoogtebudget komt werkt
+  ertegen. Centreer-marge = `max(0, min(M, 100dvh−chrome−canvasH))`, alleen gratis slack.
+- **Fit-to-well meet in layout-px, niet bbox** (LFITLAYOUTPX): tijdens de opening-dolly is de bbox geschaald → font fitte te klein en bleef.
+- **Drempels meten, niet rekenen** (LFLOORMEASURE): de keypad-in-console-drempel was op breedte 544 maar op hoogte 655 (foot comprimeert
+  eerst, `flex 0 1 auto`); "fit" = scrollHeight ≤ clientHeight ÉN foot-kinderen passen in de foot.
+- **Gates meten pin-fout, niet ratio**: alle nis-gates waren groen terwijl de nis 2.1× de machine was (cover-clamp). Ratio-gate toegevoegd.
+- **Screenshots "committed" waren mid-edit** (input toonde draft, TOTAL oud): commit-claims altijd zelf her-draaien (price-gate 18/18 op 5294).
+- **Statische build**: runtime-image-paden zijn absoluut (`/skin/…`) → in de dist-kopie relatief sed'en, bewijzen onder een subpad.
+- Opus-endpoint was vanavond onstabiel; Fable-agents liepen door. Codotty-rondes van ~300k tokens zijn de grens — knip eerder.
+
+### Run-book (ongewijzigd, kort)
+Tims server = 5283 (NOOIT aanraken; `npm run dev` in vending-run) · orchestrator 5294 · QA/codotty 5295-5299, altijd `--strictPort`, eigen
+PID killen. `npx tsc --noEmit` + `npx vitest run` (37/37) VANUIT `vending-run/`. Gate-bibliotheek: `_orch-r5-gates.mjs` (42 rijen),
+`_orch-r5-tierdiff.mjs`, `_codotty-r20-ab.mjs` (portrait+compact A/B tegen een HEAD-kopie `_r21-head.html`), `_codotty-r18-cap/-price/
+-worst.mjs`, `_codotty-r19b-groups/-type.mjs`, `_codotty-r19c-settled/-20pack.mjs`, `_codotty-r21-keypad/-keys.mjs`, nopop. Stale-module
+law: marker van je laatste edit in de geserveerde bundle checken vóór een gate telt. Makers committen nooit; commit in de nested
+`originals/`-repo met HANDOFF-blok erbij. Shots per ronde in `vending-run/shots-r<N>/`.
+
+
 **⚡ START HERE (2026-09-03, orchestrator-sessie 1 sep 20:50 → 3 sep 06:03): DE PRESENTATIEBOUW IS KLAAR — autisk GO
 op bouwronde 16, ronde 17 = polish, originals HEAD 29bc41c. Lees dít blok, dan het EINDSTAND-blok HELEMAAL ONDERAAN
 (BOUWRONDE 17) en de QA-logs daarboven; de 🟧/🟨-blokken hieronder zijn de ONTWERP-geschiedenis van 1 sep.**
