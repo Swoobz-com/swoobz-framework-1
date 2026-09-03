@@ -1359,3 +1359,16 @@ andere folds volle cijfers (1366×768 MAX WIN @11.57px). Worst-case-basis nu `wo
 nieuwste boven, `NO VENDS YET`), tierdiff 0.00 in beide modi. Default = ongewijzigd. Shots `vending-run/shots-r20/plate-{default,tall}-*`.
 Tim-call (p) hiermee dicht; (q) = tall of default → Tim kijkt naar de shots / `?plate=tall` op 5283. Uitleg C10 aan Tim gegeven:
 compact-tier (<768px hoog, bv. 1280×720) heeft geen slot-picker; vraag = acceptabel of keypad-rij eronder (~50px).
+
+### BOUWRONDE 21 = GECOMMIT (2026-09-03) — DERDE PLAAT WEG, SLOT CODE IN HET BETTING DASHBOARD (Tims ruling)
+Tim: "ik vind de extra plate niet heel mooi, graag in betting dashboard toevoegen". Console-groep `vend-console-slotcode` (sub-plaat,
+2 schroeven) tussen geld-sub-plaat en VEND: legend (2 nowrap-helften) · ENTER CODE-well 44px + 0/3 + CLEAR · A-D · 1-5 · hint; in elke
+fase gemount (idle `· · ·`). Drempel GEMETEN (`_codotty-r21-threshold.mjs`): breedte cab ≥544.4, hoogte cab ≥655 (foot onsamengedrukt)
+→ `KEYPAD_CONSOLE_MIN_CAB 655`: 1920×1080 (665) + 2560 (780) = console; 1440×900/1366×768/… = band onder de pair op pair-breedte
+(r19-fallback) en betalen 142px chrome → kast 541.9→444.7 / 451.6→354.4. `HIST_IN_FOOT_MIN_CAB 690` → LAST VENDS-rij niet in de foot op
+1080p (Tim-call). Tall-plaat/ledger/plate-consts verwijderd; r20 tall-gates retired. Gates: r5 42/42 · tierdiff 0.00 · A/B 6/6 0 moved ·
+groups 7/7 (1920 air 8.2, 2560 28.9) · keypad 9/9 · keys 5/5 · settled/20pack PASS · r18 60/60·19/19·12/14 (2 pre-existing ctaScroll=1
+op cab-354 folds in het 20M-worst-case). Shots `vending-run/shots-r21/`. LAW LFLOORMEASURE-0903 in AGENT_MEMORY.
+OPEN: (1) laptop-folds 1366×768/1440×900 verliezen ~97px kast door de band → optie één-regel-band (~50px) volgende ronde; (2) LAST VENDS
+geen thuis op 1080p; (3) 0/3-teller 1.6:1 op crème (a11y-nit); (4) READY→SETTLED verschuiven groepen op de airs als een history-rij mount.
+Tim-calls nog open: a-o · C10 compact-tier zonder picker.
