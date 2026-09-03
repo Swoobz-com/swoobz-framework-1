@@ -1348,3 +1348,14 @@ r19b behouden (451.6/541.9/665/780), centreer-marge `max(0, min(M, 100dvh−108�
 −45/−48/−50 geaccepteerd).** Gates: r5 ALL PASS · tierdiff 0.00 · A/B portrait 0 · type 0 wrap · r18 60/60·18/18·6/6 · settled/20pack
 PASS · nopop hand-over ≤.07. Shots `vending-run/shots-r19c/`. NEXT: autisk blind re-audit van HEAD (optioneel) → Tim kijkt op 5283.
 OPEN Tim-calls: a-o · (p) typ-cap 10.00 · (q) rechterkolom onder de code-plaat (mural?) · C10 1280×720 zonder picker.
+
+### BOUWRONDE 20 = GECOMMIT (2026-09-03) — TYP-CAP WEG (Tim) · FIT-TO-WELL · ?plate=tall OPTIE
+Tim: "remove the cap price" → `PRICE_TYPED_MAX` verwijderd; enige grens = provider `wagerReducer` (0.10..balance). Wells kunnen nu
+"20000000.00" krijgen → `useFitRun` (canvas measureText in LAYOUT-px — bbox tijdens de dolly fitte op een geschaalde box, law
+LFITLAYOUTPX-0903) zet `--vend-fit` op TOTAL/MAX WIN/BALANCE/CTA-well (`MoneyLed`) + bon PAID OUT/NET (`FitLine`), vloer 11px, daaronder
+compacte vorm K/M/B (`formatUsdcCompact`). Fallback-folds: 1024×600 TOTAL `20.0K` + MAX WIN `20.0M`; 1366×768 CTA-well `20.0K`; alle
+andere folds volle cijfers (1366×768 MAX WIN @11.57px). Worst-case-basis nu `worstCaseTotals(balance,tier)` als `data-worst-*`.
+`?plate=tall` (`PLATE_TALL_FLAG`, alleen op .vend-wide): derde plaat tot de pair-bodem, 5e rij = LAST VENDS ledger-well (LED-materiaal,
+nieuwste boven, `NO VENDS YET`), tierdiff 0.00 in beide modi. Default = ongewijzigd. Shots `vending-run/shots-r20/plate-{default,tall}-*`.
+Tim-call (p) hiermee dicht; (q) = tall of default → Tim kijkt naar de shots / `?plate=tall` op 5283. Uitleg C10 aan Tim gegeven:
+compact-tier (<768px hoog, bv. 1280×720) heeft geen slot-picker; vraag = acceptabel of keypad-rij eronder (~50px).
