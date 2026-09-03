@@ -1372,3 +1372,11 @@ op cab-354 folds in het 20M-worst-case). Shots `vending-run/shots-r21/`. LAW LFL
 OPEN: (1) laptop-folds 1366×768/1440×900 verliezen ~97px kast door de band → optie één-regel-band (~50px) volgende ronde; (2) LAST VENDS
 geen thuis op 1080p; (3) 0/3-teller 1.6:1 op crème (a11y-nit); (4) READY→SETTLED verschuiven groepen op de airs als een history-rij mount.
 Tim-calls nog open: a-o · C10 compact-tier zonder picker.
+
+### STATIC HOSTING ZIP VOOR DE CMO (2026-09-03) — recept
+`AUTOMAT-static-2026-09-03.zip` (69.5 MiB, 101 entries) staat in `swoobz-games-export/swoobz-games-export/`. Recept (vanuit vending-run/):
+`npx vite build --base ./ --outDir dist-cmo` → `sed -i 's#"/room-templates/#"./room-templates/#g; s#"/skin/#"./skin/#g' dist-cmo/assets/*.js`
+(de runtime-image-paden in de bron zijn absoluut; relatief maken in de dist-kopie zodat het ook in een submap host) → README-HOSTING.txt
+erin → `Compress-Archive dist-cmo\* ..\AUTOMAT-static-<datum>.zip`. Bewezen met `_orch-cmo-smoke.mjs`: headless Chrome onder `/cmo/`
+subpad, 0 failed requests, 0 console errors, canvas 780×1140, VEND aanwezig (`shots-r21/cmo-smoke-1920.png`). Fonts komen van Google
+Fonts (host = online). Zip is 35M room-plates + 36M skin PNGs — webp-conversie zou het ~5× kleiner maken (code-wijziging, niet gedaan).
