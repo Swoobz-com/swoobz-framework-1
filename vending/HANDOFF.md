@@ -1201,3 +1201,19 @@ munt-gleuf op compact vereist "USDC" droppen (copy). Learning LROUNDING-0902: in
   statusband = enig donker glas onder crème chassis.
 
 ### BUNDEL → BOUWRONDE 16 (codotty): autisk B1/B2/N1/help/safe-area/caret + jesse MAX WIN/settled-600/TAP-once/tray-fade/help-×
+
+### BOUWRONDE 16 = GECOMMIT — orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37)
+(1) `--vend-legal-h` gemeten reserve: rip-laag + settled-overlay eindigen op `max(--vend-panel-h, --vend-legal-h)` → SKIP/ribbon/
+TAP TO CONTINUE krijgen hun rij by construction; 0px overlap op 12 folds × on/off × 3/20 packs; control rood. (2) Seed-regel als
+flex-rij: hash absorbeert (`flex 0 400 auto`, floor 5ch), staart rigide (0.1px shrink = 1 karakter door floor/ceil), portrait
+dropt de staart → 0 razored glyphs. (3) TOTAL/MAX WIN-rij gesplitst op worst case (`totBasis`), tracking 0, compact padding 4 →
+1296 well-readings 0 overflow, worst "200000.00" 3.08px slack. (4) Chip-rij = declared grid (`repeat(measured cols)`) — de r15-pad
+WRAPTE VOORBIJ de orphan → nu pads in cellen; 1-20 packs 0 lone chips. (5) Bon-body eigen 8px thumb + fades + 22px pad; RG-pill
+via dezelfde reserve 0 overlap; fit-meting op ResizeObserver (1-frame race was de flakiness). (6) "Twee taps" NIET REPRODUCEERBAAR
+op de terminale staat (jesse's probe klikte mid-reveal = geldige fast-forward): 24/24 één klik → bon; `rip-ribbon` class voor de
+gate. (7) Tray-conveyor mount alleen hele chips (band zegt al "VENDING 8/20"). (8) Help padding-right 14, round 8, ✕ = getekend kruis
+(was ×-teken) — 1366×760 scrolt nu 28px (eerlijk gemeld). (9) Safe-area `max(4px, env())` → glyph +2.5px, legal 4px van de rand.
+(10) Caret in well-amber: 10.81:1 op 3 skins (was 1.03-1.06 op TIDE/STORM). (11) Header-seam box 0, painted 10-12px vs pair-seam
+8.7-9.9 (Δ1.3-2.1 zit in het canvas). Alle standing gates groen, 4 must-fail controls rood op commando.
+LAWS gebankt: Range-rects behouden pre-ellipsis layout (LCLIPGATE); vite-watcher op OneDrive-pad serveert stale module → marker
+van de laatste edit checken vóór een gate telt (LSTALEMOD).

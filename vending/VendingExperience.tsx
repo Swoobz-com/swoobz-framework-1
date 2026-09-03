@@ -1299,10 +1299,85 @@ const HELP_FADE_TOP_PX = 18
 /** At or under this much overflow the scroller stops being a scrollport. See
  *  the `helpScrolls` measurement — a 1px residual is not content, it is
  *  rounding, and Windows answers it with a full scrollbar track. */
-const HELP_OVERFLOW_ROUND_PX = 2
+/** R16 · item 8. Raised from 2 to 8: autisk measured a 7px residual at
+ *  1366x760 that was enough to summon the whole track for content the reader
+ *  cannot reach anyway. The r10 rule ("round a rounding away") applied to the
+ *  number the r10 build actually produces. */
+const HELP_OVERFLOW_ROUND_PX = 8
 /** The help panel's own scrollbar width, painted by the ::-webkit-scrollbar
  *  suite rather than by the platform (see the rule and R12 item 3). */
 const HELP_SCROLLBAR_PX = 8
+/** R16 · item 8. The scroller's right padding. The card gives the text 16px on
+ *  the LEFT and gave it 0 on the right, so the copy ran into the 8px bar with
+ *  no gutter at all. 14px leaves 6px of air between the last glyph and the
+ *  thumb and reads symmetrical against the card's own 16. */
+const HELP_PAD_RIGHT_PX = 14
+/** R16 · item 5. The receipt body is the second long scroller in the game and
+ *  it was the only one still wearing the platform's own bar: 15px of Windows
+ *  chrome down a dark plaque, with a chip row sawn in half at the cut edge
+ *  (measured at 1024x600, 20 packs). It gets the help panel's treatment —
+ *  our own 8px thumb, both cut edges faded, and a bottom pad longer than the
+ *  fade so the last row is whole once the reader reaches it. */
+const RECEIPT_SCROLLBAR_PX = 8
+const RECEIPT_FADE_PX = 16
+const RECEIPT_PAD_BOTTOM_PX = 22
+/** R16 · item 1 + 5. The gap kept between the bottom of any overlay that
+ *  covers the machine (the rip cutscene, the settled receipt) and the top of
+ *  the compliance line under it. The line is a legal claim: it is never
+ *  translucently overprinted and never sliced by a card edge. */
+const LEGAL_CLEAR_PX = 8
+/** R16 · item 9. Portrait safe-area floor. env(safe-area-inset-*) is 0 in
+ *  every browser the gates run in, so a rule written against env() alone is a
+ *  rule that is never exercised: the top strip's wordmark measured a glyph box
+ *  1.5px ABOVE y=0. The inset is max(this, env()), so the clearance is real on
+ *  a notchless device and grows to the notch on a real one. */
+const SAFE_TOP_PX = 4
+const SAFE_BOTTOM_PX = 3
+/** ── R16 · item 3 · THE MONEY WELLS ARE SIZED FOR THE WORST CASE ──────────
+ *  Not for the number that happens to be showing. The console's two readouts
+ *  shared their row 50/50 and the digits took whatever that left: at 1024x600
+ *  the well is 64px of client width and HARD x 20 packs x 10.00 writes
+ *  "200000.00" at 81px, so 25.06px of amber painted straight over the well's
+ *  rim and out onto the cream plate (jesse's RED; reproduced at 1024x600,
+ *  1366x760, 1280x720, 900x700 and 1366x768).
+ *  The two facts are not the same width and never were: TOTAL tops out at
+ *  20 x 10.00 = "200.00" and MAX WIN at 20 x 10.00 x 1000 = "200000.00". So
+ *  the row is split by what each fact CAN say, and the split is a CONSTANT —
+ *  it does not move when the value does (RG-C5: geometry never reads a
+ *  number). Tracking is spent first, exactly as the stepper wells already do
+ *  (R8 · N1): five monospace digits are already a grid and the label above
+ *  carries the unit, so 0.08em buys nothing here and costs 0.96px per glyph.
+ *  Advance is Geist Mono's 0.6em at the wells' 12px, which is the size the
+ *  spec floors money digits at and the size they keep. */
+const MONEY_CH_PX = 12 * 0.6
+const TOTAL_MAX_CHARS = 6
+const MAXWIN_MAX_CHARS = 9
+/** Well chrome = padding both sides + the 1.5px rim both sides. */
+const WELL_PAD_FULL = 8
+const WELL_PAD_COMPACT = 4
+const WELL_RIM_PX = 3
+/** R16 - items 1 + 5. How much of the stage's floor an overlay has to leave
+ *  alone: the distance from the stage's own bottom edge up to the top of the
+ *  compliance line, plus its clearance. Walked through offsetTop/offsetParent
+ *  rather than rects, so the opening camera's transform cannot scale it. */
+function legalReserve(el: HTMLElement | null, stage: HTMLElement | null): number {
+  if (!el || !stage) return 0
+  let y = 0
+  let n: HTMLElement | null = el
+  while (n && n !== stage) {
+    y += n.offsetTop
+    n = n.offsetParent as HTMLElement | null
+  }
+  if (n !== stage) return 0
+  return Math.max(0, Math.ceil(stage.offsetHeight - y) + LEGAL_CLEAR_PX)
+}
+
+const totBasis = (chars: number, pad: number): number =>
+  Math.ceil(chars * MONEY_CH_PX + pad * 2 + WELL_RIM_PX)
+/** The gap between the two totals columns. 4px on both tiers now (was 6): the
+ *  2px is the difference between 2.9px of slack at the tightest fold and
+ *  0.9px, and a gap is the cheapest thing on the row to spend. */
+const TOTALS_GAP_PX = 4
 
 /** Turntable geometry: machines stand on a circle of this radius (px) and the
  *  plateau rotates 120° per step — the two background machines stay visible. */
@@ -2225,7 +2300,12 @@ function PackRipCutscene({
         right: 'var(--vend-clear-r, 0px)',
         // Stop above the code panel (0 when there is none): the rip covers the
         // cabinet and its rail, never the machine's own hardware below it.
-        bottom: 'var(--vend-panel-h, 0px)',
+        // R16 · item 1: and above the compliance line, for the same reason a
+        // level up — the rail's legal claim is hardware too. Everything this
+        // layer pins to its own floor (the SKIP key, the total ribbon, TAP TO
+        // CONTINUE) now has a reserved row above the line by construction
+        // instead of by a hope about where 14px from the bottom lands.
+        bottom: 'max(var(--vend-panel-h, 0px), var(--vend-legal-h, 0px))',
         zIndex: REVEAL_RIP_Z,
         borderRadius: 18,
         overflow: 'hidden',
@@ -2707,6 +2787,7 @@ function PackRipCutscene({
           growing through it. */}
       <div
         ref={ribbonRef}
+        className="rip-ribbon"
         style={{
           position: 'absolute',
           left: 0,
@@ -2839,20 +2920,49 @@ function SettledPanel({
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  /* ── R15 · N1 · THE CHIP GRID IS BALANCED, NEVER 2 + 1 ────────────────────
-     The receipt's chips were loose children of a wrapping, centred row, so the
-     last row held whatever was left over: at 1024x600 the row is 226px of
-     inner width and a chip is 78px, which is two columns — and a three-pack
-     round rendered 2 + 1, a lone chip centred under a full row (autisk's nit).
-     Balancing needs the COLUMN COUNT, which is a measurement, so it is
-     measured: the row's own inner width and the widest chip actually rendered
-     (never a guessed 78, which a font fallback or a five-figure payout would
-     make wrong). A row that cannot hold two columns is left alone — one chip
-     per line is a column, not an orphan.
-     What closes the defect is the PAD: when the last row would hold exactly
-     one chip, invisible chips of the same box are appended until the grid is
-     rectangular (3 -> 2+2, 7 -> 3+3+3). They are aria-hidden and carry no
-     text, so nothing reaches the census, the slop gate or a screen reader. */
+  /* R16 - item 4 - THE CHIP GRID IS A GRID.
+     r15 balanced a WRAPPING FLEX ROW by appending invisible chip-shaped pads
+     when the last line would hold exactly one chip. The measurement was right
+     and the mechanism was not: a pad only balances the line it LANDS on, and a
+     flex line has no way to promise it lands there. Measured on the r15 build
+     at 1024x600 with three packs, the row rendered as THREE lines -
+     [2 chips][1 chip][1 pad] - i.e. the pad wrapped past the orphan it existed
+     to keep company (autisk r15, reproduced here before the fix).
+     A grid cannot make that mistake. The column count is still MEASURED (the
+     row's own inner width and the widest chip actually rendered, never a
+     guessed 78 that a font fallback or a five-figure payout would make wrong),
+     but it is DECLARED now: repeat(cols, <widest>px), centred. Every chip
+     lands in a column, a short last row leaves its columns empty instead of
+     centring one chip under a full line, and nothing invisible is left in the
+     DOM for a census, a slop gate or a screen reader to trip over.
+     Three chips in a two-column receipt is still two rows - no arrangement of
+     three items in lines of two is anything else - but the third one now sits
+     column-aligned under the first instead of floating in the middle.
+     The balancing cells come BACK on top of the grid, and this is the part
+     r15 could not have: in a declared grid a pad occupies the next CELL by
+     definition, so "the pad landed on a line of its own" is not a state the
+     layout can reach. They keep the r15 gate's promise (no last row holding a
+     single cell) with a mechanism that can keep it. */
+  /* R16 · item 5. The receipt body's own scroll state, measured exactly the
+     way the help panel's is: does it scroll at all (a residual under
+     HELP_OVERFLOW_ROUND_PX is rounding, not content), and is it scrolled
+     off the top (which is the only thing that makes the top edge a real cut). */
+  const receiptScrollRef = useRef<HTMLDivElement | null>(null)
+  const [receiptScrolls, setReceiptScrolls] = useState(false)
+  const [receiptScrolled, setReceiptScrolled] = useState(false)
+  useEffect(() => {
+    const el = receiptScrollRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const read = (): void => {
+      const node = receiptScrollRef.current
+      if (!node) return
+      setReceiptScrolls(node.scrollHeight - node.clientHeight > HELP_OVERFLOW_ROUND_PX)
+    }
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const chipRowRef = useRef<HTMLDivElement | null>(null)
   const [chipGrid, setChipGrid] = useState({ cols: 0, w: 0 })
   const chipCount = outcome.packs.length
@@ -2877,19 +2987,30 @@ function SettledPanel({
         widest = Math.max(widest, (kid as HTMLElement).offsetWidth)
       }
       if (inner <= 0 || widest <= 0) return
-      setChipGrid({
-        cols: Math.max(1, Math.floor((inner + SETTLED_CHIP_GAP_PX) / (widest + SETTLED_CHIP_GAP_PX))),
-        w: widest,
-      })
+      const cols = Math.max(
+        1,
+        Math.min(
+          chipCount,
+          Math.floor((inner + SETTLED_CHIP_GAP_PX) / (widest + SETTLED_CHIP_GAP_PX)),
+        ),
+      )
+      // Guarded: this observer watches a box its own output resizes, and an
+      // unconditional setState per observation is a measure -> render ->
+      // measure loop. Declaring the columns at the WIDEST chip also makes the
+      // fixed point stable - forcing every chip to the widest one can never
+      // make a later reading wider than the reading it came from.
+      setChipGrid((prev) => (prev.cols === cols && prev.w === widest ? prev : { cols, w: widest }))
     }
     read()
     const ro = new ResizeObserver(read)
     ro.observe(el)
     return () => ro.disconnect()
   }, [chipCount])
+  // How many empty cells the last row has. aria-hidden, textless, zero-height:
+  // nothing reaches the census, the slop gate or a screen reader.
   const chipPad =
-    chipGrid.cols > 1 && chipCount > chipGrid.cols && chipCount % chipGrid.cols === 1
-      ? chipGrid.cols - 1
+    chipGrid.cols > 1 && chipCount > chipGrid.cols && chipCount % chipGrid.cols !== 0
+      ? chipGrid.cols - (chipCount % chipGrid.cols)
       : 0
   // A NET WIN is payout >= stake — never "payout > 0" (RG-C2: a partial return
   // is a loss and must not wear win styling).
@@ -2967,9 +3088,23 @@ function SettledPanel({
       })
     }
     measure()
+    // R16 - item 5. resize + scroll were not the only ways this box can move.
+    // --vend-legal-h is a MEASURED reserve that lands a frame after the
+    // settlement mounts, and when it did, the overlay got shorter while the
+    // card kept the maxHeight it had been given from the taller box - so the
+    // card hung out of its own positioner's floor and sliced the compliance
+    // line it was supposed to stop above (measured at every compact fold,
+    // 13px of overlap on the first line and 3px on the second). The box now
+    // reports its own changes.
+    const ro =
+      typeof ResizeObserver !== 'undefined' && overlayRef.current
+        ? new ResizeObserver(measure)
+        : null
+    if (ro && overlayRef.current) ro.observe(overlayRef.current)
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', measure, { passive: true })
     return () => {
+      ro?.disconnect()
       window.removeEventListener('resize', measure)
       window.removeEventListener('scroll', measure)
     }
@@ -2993,7 +3128,12 @@ function SettledPanel({
           left: 'var(--vend-clear-l, 0px)',
           // R8 · N2: stop at the console, never under it. See --vend-clear-r.
           right: 'var(--vend-clear-r, 0px)',
-          bottom: 'var(--vend-panel-h, 0px)',
+          // R16 · item 5: and above the compliance line. The receipt card is
+          // centred on the CABINET while the rail is centred on the PAIR, so
+          // the card's edge fell in the middle of the legal line and sliced it
+          // ("...LY FAIR / ...MITS" left showing at 1024x600). Same reserve as
+          // the rip layer, same reason.
+          bottom: 'max(var(--vend-panel-h, 0px), var(--vend-legal-h, 0px))',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -3050,10 +3190,12 @@ function SettledPanel({
             read scrolls here; the way OUT (COLLECT) is a sibling below, so it
             can never be scrolled or folded away. */}
         <div
+          ref={receiptScrollRef}
+          className={`vend-receipt-scroll${receiptScrolls ? '' : ' is-static'}${receiptScrolled ? ' is-scrolled' : ''}`}
+          onScroll={(e) => setReceiptScrolled(e.currentTarget.scrollTop > 0)}
           style={{
             flex: '1 1 auto',
             minHeight: 0,
-            overflowY: 'auto',
             overscrollBehavior: 'contain',
           }}
         >
@@ -3146,8 +3288,15 @@ function SettledPanel({
           ref={chipRowRef}
           className="vend-chiprow"
           style={{
-            display: 'flex',
-            flexWrap: 'wrap',
+            // The first frame lays out naturally (wrapping flex): that is the
+            // frame the column measurement is TAKEN from, because a chip
+            // inside a declared column reports its cell's width, not its own.
+            ...(chipGrid.cols > 0
+              ? {
+                  display: 'grid',
+                  gridTemplateColumns: `repeat(${chipGrid.cols}, ${chipGrid.w}px)`,
+                }
+              : { display: 'flex', flexWrap: 'wrap' }),
             gap: SETTLED_CHIP_GAP_PX,
             justifyContent: 'center',
             margin: '14px 0',
@@ -3157,12 +3306,7 @@ function SettledPanel({
             <PackChip key={p.packIndex} pack={p} />
           ))}
           {Array.from({ length: chipPad }, (_, i) => (
-            <span
-              key={`pad${i}`}
-              aria-hidden
-              className="vend-chip-pad"
-              style={{ width: chipGrid.w }}
-            />
+            <span key={`pad${i}`} aria-hidden className="vend-chip-pad" />
           ))}
         </div>
         <details ref={verifyRef} style={{ marginTop: 12 }}>
@@ -3401,12 +3545,24 @@ export function VendingExperience(): React.ReactElement {
   //     children of that box, so without this they would grow over the panel
   //     and push their own bottom-anchored controls (SKIP, the total ribbon)
   //     below a laptop fold. The overlays stop exactly above the panel.
+  //   railLegalH — R16 · items 1 + 5. The compliance line lives INSIDE the
+  //     stage box on the compact tier (it is the rail's ready/settled
+  //     content), and both overlays that cover the machine are absolute
+  //     children of that same box: the cutscene painted its 70%-opaque
+  //     SKIP key straight across the line (measured 119.7x14px at 1024x600,
+  //     127.5x14 at 900x700) and the settled receipt sliced it in half
+  //     ("...LY FAIR / ...MITS", 239.6px of a 376.4px line). A legal claim is
+  //     not something an overlay gets to half-print, so the overlays now STOP
+  //     above it, exactly the way they already stop above the code panel. One
+  //     measured reserve, two defects, no copy touched and no line hidden.
   const turntableRef = useRef<HTMLDivElement | null>(null)
   const moneyStripRef = useRef<HTMLDivElement | null>(null)
   const codePanelRef = useRef<HTMLDivElement | null>(null)
+  const railLegalRef = useRef<HTMLDivElement | null>(null)
   const [stageCanvasW, setStageCanvasW] = useState(0)
   const [moneyStripH, setMoneyStripH] = useState(0)
   const [codePanelH, setCodePanelH] = useState(0)
+  const [railLegalH, setRailLegalH] = useState(0)
   /** R6 · finding 5: the code panel's own CONTENT width, measured live (the
    *  transform:scale trap, learning 13 — the camera scales this box during the
    *  opening, so the number comes from clientWidth + computed padding, which
@@ -3476,6 +3632,27 @@ export function VendingExperience(): React.ReactElement {
               Math.max(ARROW_REST_INSET, Math.round(Math.max(needLeft, needRight))),
             )
           }
+        } else if (e.target === railLegalRef.current || e.target === stageRef.current) {
+          // R16 - items 1 + 5, second cut. The first one published the LINE's
+          // own height and the overlays came out 1px short of it on every fold
+          // that had a reserve at all: the rail has its own bottom padding and
+          // border under the line, and neither is in the line's box. The
+          // honest quantity is the DISTANCE from the stage's floor to the top
+          // of the line, so that is what is measured - walked up the offsetTop
+          // chain, which is layout and therefore immune to the opening
+          // camera's scale (learning 13, and the r15 C2 trap where an integer
+          // offset API hid a sub-pixel drift). Re-taken when the STAGE resizes
+          // too: the line does not change size when the cabinet does, so an
+          // observer watching only the line goes stale on a resize.
+          // Only ever RAISED from a real measurement. The stage is observed
+          // too, and during the vending phase the compliance line is not
+          // rendered at all - so a stage observation taken then would compute
+          // the reserve from a null element and publish 0, which is exactly
+          // the race that left the receipt slicing the line on two folds in
+          // one gate run and two different folds in the next. Zeroing is the
+          // reset effect's job and nothing else's.
+          const reserve = legalReserve(railLegalRef.current, stageRef.current)
+          if (reserve > 0) setRailLegalH(reserve)
         } else if (e.target === codePanelRef.current) {
           setCodePanelH(Math.round(h.height))
           const el = e.target as HTMLElement
@@ -3483,19 +3660,33 @@ export function VendingExperience(): React.ReactElement {
           setCodePanelInnerW(
             el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0),
           )
+        } else if (e.target === moneyStripRef.current) {
+          setMoneyStripH(Math.round(h.height))
         }
-        else setMoneyStripH(Math.round(h.height))
       }
     })
     if (turntableRef.current) ro.observe(turntableRef.current)
     if (moneyStripRef.current) ro.observe(moneyStripRef.current)
     if (codePanelRef.current) ro.observe(codePanelRef.current)
+    if (railLegalRef.current) ro.observe(railLegalRef.current)
+    if (stageRef.current) ro.observe(stageRef.current)
     return () => ro.disconnect()
     // Re-armed when a band MOUNTS or unmounts (the code panel appears with
-    // slot-pick); a bare re-run every render would rebuild the observer in a
-    // measure -> setState -> measure loop.
+    // slot-pick, the rail's legal line with the compact tier); a bare re-run
+    // every render would rebuild the observer in a measure -> setState ->
+    // measure loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPortrait, slotPickOffered])
+  }, [isPortrait, slotPickOffered, consoleTierCompact, phaseKind])
+
+  // R16. The reserve is STICKY across the vending phase, where the compliance
+  // line is deliberately not rendered (r14 - F6) but no overlay exists either.
+  // Zeroing it there meant the rip layer mounted on the next settlement with a
+  // 0px reserve and corrected itself a frame later - a pop, and the exact
+  // defect the measured --vend-panel-h reserve exists to avoid. It is dropped
+  // only when the layout that puts a legal line under the machine goes away.
+  useEffect(() => {
+    if (!consoleTierCompact || isPortrait) setRailLegalH(0)
+  }, [consoleTierCompact, isPortrait])
 
   // ── THE ROOM FRAME + THE OPENING (SPEC-OPENING-0901) ──────────────────────
   // The plate is not "cover, center bottom" any more: it is SIZED AND PLACED so
@@ -3938,6 +4129,54 @@ export function VendingExperience(): React.ReactElement {
     if (state.phase.kind === 'settled') return state.phase.outcome.packs
     return state.dispensed
   }, [state])
+  /* ── R16 · item 7 · THE CONVEYOR CARRIES WHOLE CHIPS ──────────────────────
+     r14 made the rail a right-aligned nowrap conveyor with a 26px fade on
+     its left edge (CHIPSTRIP_FADE_PX), which fixed the scrollbar
+     and was supposed to soften the chips sliding under it. Photographed at a
+     twenty-pack vend it does not: a chip is 78px wide and the fade is 26, so
+     the leading chip is razored at the strip's edge and its digits sit PAST
+     the fade at almost full ink — the top row read "00" where the pack said
+     "10.00" (jesse r15, cutscene OFF).
+     The count is a measurement, so it is measured. The strip reports its own
+     inner width and the widest chip actually rendered, and only the chips that
+     fit WHOLE are mounted; the ones that do not are not drawn at half a glyph,
+     they are not drawn. Nothing is lost that the band does not already say out
+     loud one line below ("VENDING 8/20"). 0 means "not measured yet" and
+     renders the lot, exactly as before, for the one frame before the observer
+     answers. The fade stays: it is what keeps the newest chip's POP from
+     starting on a hard edge. */
+  const chipStripRef = useRef<HTMLDivElement | null>(null)
+  const [chipStripFit, setChipStripFit] = useState(0)
+  useEffect(() => {
+    const el = chipStripRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const read = (): void => {
+      const node = chipStripRef.current
+      if (!node) return
+      const cs = getComputedStyle(node)
+      const inner =
+        node.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+      const gap = parseFloat(cs.columnGap || cs.gap) || 0
+      let widest = 0
+      for (const kid of Array.from(node.querySelectorAll('.vend-chip'))) {
+        // Layout box, never the painted rect: a chip mounts under vendChipPop,
+        // whose first keyframe is scale(0.85), and a transform does not move
+        // the layout box (learning 13, and the r15 chip-grid trap).
+        widest = Math.max(widest, (kid as HTMLElement).offsetWidth)
+      }
+      if (inner <= 0 || widest <= 0) return
+      const fit = Math.max(1, Math.floor((inner + gap) / (widest + gap)))
+      setChipStripFit((prev) => (prev === fit ? prev : fit))
+    }
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [phaseKind, consoleTierCompact, isPortrait, railPacks.length])
+  const railChips = useMemo<readonly PackResult[]>(
+    () => (chipStripFit > 0 && railPacks.length > chipStripFit ? railPacks.slice(-chipStripFit) : railPacks),
+    [railPacks, chipStripFit],
+  )
 
   const committedCount =
     state.phase.kind === 'settled' ? state.phase.outcome.packCount : state.packCount
@@ -4561,6 +4800,14 @@ export function VendingExperience(): React.ReactElement {
         // own bottom-anchored controls keep their place on the cabinet.
         ['--vend-panel-h' as string]:
           !isPortrait && slotPickOffered && codePanelH > 0 ? `${codePanelH + 8}px` : '0px',
+        // R16 · items 1 + 5. MEASURED height of the compliance line inside the
+        // stage box, plus its clearance. Both machine-covering overlays (the
+        // rip cutscene and the settled receipt) add it to their own bottom
+        // clamp, so the SKIP key can no longer land ON the line and the
+        // receipt card can no longer saw it in half. 0px on every layout whose
+        // compliance line lives outside the stage (FULL: the console plaque;
+        // portrait: the money strip) — those trees are untouched.
+        ['--vend-legal-h' as string]: `${railLegalH}px`,
         minHeight: '100dvh',
         // R3 · part of blocker B1. In the default content-box, `minHeight:
         // 100dvh` means "a viewport of CONTENT plus my padding", so the page
@@ -4913,6 +5160,11 @@ export function VendingExperience(): React.ReactElement {
           overflow-y: auto;
           overscroll-behavior: contain;
           padding-bottom: ${HELP_PAD_BOTTOM_PX}px;
+          /* R16 · item 8. The card gives the copy 16px on the LEFT and this
+             box gave it 0 on the right, so every line ran straight into the
+             8px thumb with no gutter at all. 14px reads symmetrical against
+             the card's own padding and leaves 6px of air to the thumb. */
+          padding-right: ${HELP_PAD_RIGHT_PX}px;
           /* R10: faded at BOTH cut edges now (the header left the scroller, so
              the top edge is a real cut too), and the track is the card's own
              palette instead of the Windows system chrome — a grey native
@@ -4944,7 +5196,7 @@ export function VendingExperience(): React.ReactElement {
           mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, #000 ${HELP_FADE_TOP_PX}px, #000 calc(100% - ${HELP_FADE_PX}px), rgba(0, 0, 0, 0) 100%);
         }
         /* Rounded away: see HELP_OVERFLOW_ROUND_PX. */
-        .vend-help-scroll.is-static { overflow-y: hidden; }
+        .vend-help-scroll.is-static { overflow-y: hidden; padding-right: 0; }
         .vend-help-scroll::-webkit-scrollbar { width: ${HELP_SCROLLBAR_PX}px; }
         .vend-help-scroll::-webkit-scrollbar-track { background: transparent; }
         .vend-help-scroll::-webkit-scrollbar-thumb {
@@ -4967,6 +5219,60 @@ export function VendingExperience(): React.ReactElement {
         /* The header the ✕ hangs on: chrome above the scroller, on the card's
            own plate, with the same 18px the card's top padding gives it. */
         .vend-help-head { padding-bottom: 6px; }
+        /* ── R16 · item 5 · THE RECEIPT BODY IS A SCROLLER WE OWN ──────────
+           At 1024x600 with twenty packs the receipt is 180px taller than the
+           card that holds it, and until now it answered that with the
+           PLATFORM's bar: 15px of Windows chrome down a dark plaque, a chip
+           row sawn horizontally in half at the cut edge, and no fade at either
+           end to say the cut was a cut (jesse r15, photographed).
+           It gets exactly what the help panel already has and for the same
+           reasons, so there is one idiom for "a scrolling region on this
+           machine" rather than two: our own 8px thumb in the panel's palette,
+           the ::-webkit-scrollbar-button boxes collapsed (a stepper arrow
+           belongs to an OS, not to a bolted plaque), the standard properties
+           kept behind @supports for engines that have no ::-webkit-scrollbar
+           to style (Chrome IGNORES the whole webkit suite the moment a
+           non-auto scrollbar-width is set — the r12 law), a fade at BOTH cut
+           edges, and a bottom pad longer than the fade so the last row is
+           fully opaque once the reader reaches it. */
+        .vend-receipt-scroll {
+          /* overflow lives HERE, not on the element: an inline style beats a
+             class, so an inline overflow:auto would make .is-static a
+             decoration. */
+          overflow-y: auto;
+          padding-right: ${RECEIPT_SCROLLBAR_PX + 6}px;
+          padding-bottom: ${RECEIPT_PAD_BOTTOM_PX}px;
+          -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
+          mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
+        }
+        /* The TOP fade only once there IS something above the cut edge (the
+           r11 rule: at scrollTop 0 nothing is cut, and fading the eyebrow on
+           the one frame every player sees is a defect, not a polish). */
+        .vend-receipt-scroll.is-scrolled {
+          -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0, #000 ${RECEIPT_FADE_PX}px, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
+          mask-image: linear-gradient(180deg, rgba(0,0,0,0) 0, #000 ${RECEIPT_FADE_PX}px, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
+        }
+        /* A box that does not scroll is not a cut edge, so it is not faded and
+           it does not reserve a bar. Same test the help panel uses. */
+        .vend-receipt-scroll.is-static {
+          overflow-y: hidden;
+          padding-right: 0;
+          -webkit-mask-image: none;
+          mask-image: none;
+        }
+        .vend-receipt-scroll::-webkit-scrollbar { width: ${RECEIPT_SCROLLBAR_PX}px; }
+        .vend-receipt-scroll::-webkit-scrollbar-track { background: transparent; }
+        .vend-receipt-scroll::-webkit-scrollbar-thumb {
+          background: rgba(122, 134, 152, 0.55);
+          border-radius: ${RECEIPT_SCROLLBAR_PX / 2}px;
+        }
+        .vend-receipt-scroll::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+        @supports not selector(::-webkit-scrollbar) {
+          .vend-receipt-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(122, 134, 152, 0.55) transparent;
+          }
+        }
         /* ── THE LED WELL: every money digit on the console ─────────────── */
         .vend-ledwell {
           position: relative;
@@ -5193,11 +5499,10 @@ export function VendingExperience(): React.ReactElement {
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
         .vend-chip { opacity: 0; animation: vendChipPop 320ms cubic-bezier(0.22, 1.2, 0.36, 1) forwards; }
-        /* R15 · N1. The balancing cell: a chip-shaped hole, never painted and
-           never in the accessibility tree. flex-basis is the measured chip
-           width (inline), and it may not grow or shrink or the row it balances
-           would stop being rectangular. */
-        .vend-chip-pad { flex: 0 0 auto; height: 0; visibility: hidden; }
+        /* R16 - item 4. The balancing cell. It has no width of its own any
+           more: the grid column is the width, which is exactly the thing the
+           r15 flex version had to guess and got wrong. */
+        .vend-chip-pad { height: 0; visibility: hidden; }
         @media (prefers-reduced-motion: reduce) {
           .vend-chip { animation: none; opacity: 1; }
         }
@@ -5539,14 +5844,26 @@ export function VendingExperience(): React.ReactElement {
            worst clearance 4.98px (was -7.91px), and the glyph clears the
            chevron by >= 4.19px everywhere. Every target on the row is still
            44px: none of this comes out of a key. */
+        /* ── R16 · item 10 · THE CARET IS AN LED, NOT INK ─────────────────
+           The compact chevron was drawn in var(--sk-ink), i.e. in the SKIN's
+           ink — which is correct on cream enamel and wrong here, because the
+           box it is drawn on is the constant dark LED well. On OBSIDIAN the
+           ink is cream and the mark is obvious; on TIDE it is #1A1D21 on
+           #0E1116 (1.06:1) and on STORM #14181F on #0E1116 (1.03:1), i.e. the
+           affordance that says "this opens a list" was invisible on two of the
+           three machines — Tim's law 1 inverted, again.
+           It goes to the well's own amber (10.81:1 on this face, the same
+           token the digits beside it already use) and is therefore CONSTANT
+           across skins, exactly like the digits and the well: the caret is
+           part of the readout's material, not part of the plate's. */
         .vend-console-block .vend-stepper-row > select {
           min-width: 0 !important;
           font-size: 13px !important;
           letter-spacing: 0 !important;
           padding: 0 12px 0 4px !important;
           background-image:
-            linear-gradient(45deg, transparent 50%, var(--sk-ink) 50%),
-            linear-gradient(135deg, var(--sk-ink) 50%, transparent 50%),
+            linear-gradient(45deg, transparent 50%, ${T.amber} 50%),
+            linear-gradient(135deg, ${T.amber} 50%, transparent 50%),
             linear-gradient(180deg, #090b0e 0%, ${T.well} 100%) !important;
           background-position: right 6px center, right 1px center, center !important;
           background-size: 5px 5px, 5px 5px, 100% 100% !important;
@@ -5568,8 +5885,21 @@ export function VendingExperience(): React.ReactElement {
            portrait already does at 86px: the count alone, with the unit and
            the ceiling read from the label directly above it. Nothing moves,
            nothing shrinks, every target stays 44px. */
-        .vend-console-totals { flex: 0 0 auto; display: flex; gap: 6px; }
-        .vend-console-tot { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        .vend-console-totals { flex: 0 0 auto; display: flex; gap: ${TOTALS_GAP_PX}px; }
+        .vend-console-tot { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+        /* R16 · item 3. Each column's flex-basis is the width its OWN worst
+           case needs; the shared leftover is split evenly, so on a roomy
+           console both wells still grow. Shrink is left at 1 rather than 0
+           because a console narrower than the two bases (reachable only under
+           the 600px fold, below every viewport in the gate set) must give the
+           digits a smaller box, not push the plate open. */
+        .vend-console-totals > .vend-console-tot:first-child {
+          flex: 1 1 ${totBasis(TOTAL_MAX_CHARS, WELL_PAD_FULL)}px;
+        }
+        .vend-console-totals > .vend-console-tot:last-child {
+          flex: 1 1 ${totBasis(MAXWIN_MAX_CHARS, WELL_PAD_FULL)}px;
+        }
+        .vend-console-tot .vend-ledwell { letter-spacing: 0; }
         .vend-console-tot > span:first-child {
           font-family: "Geist Mono", ui-monospace, monospace;
           font-size: 12px;
@@ -5696,6 +6026,15 @@ export function VendingExperience(): React.ReactElement {
            Width-only media would also catch landscape phones and hand them the
            stack — where the first paint is machine-glass only (mobile-QA
            CRITICAL) — hence the orientation clause. */
+        /* R16 - item 2, the portrait half. 246px of rail at 360x740 against a
+           287px minimum sentence: there is no size at or above the 11px floor
+           that fits it, so the tail leaves and the hash keeps the whole width,
+           which is the same call the compact console made in r14 and for the
+           same arithmetic. The claim is unchanged in textContent and the
+           receipt states it again in full. */
+        @media (max-width: 940px) and (orientation: portrait) {
+          .vend-seedline > .vend-seedtail { display: none; }
+        }
         @media (max-width: 940px) and (orientation: portrait) {
           .vend-root {
             /* The non-stage bands: 300px of top strip + rail + control zone +
@@ -5854,9 +6193,10 @@ export function VendingExperience(): React.ReactElement {
                  393  1.00  18.18px · 10.00  9.60px
                  412  1.00  27.68px · 10.00  19.10px                        */
             padding: 0 18px 0 6px !important;
+            /* R16 · item 10, the portrait half of the same mark. */
             background-image:
-              linear-gradient(45deg, transparent 50%, var(--sk-ink) 50%),
-              linear-gradient(135deg, var(--sk-ink) 50%, transparent 50%),
+              linear-gradient(45deg, transparent 50%, ${T.amber} 50%),
+              linear-gradient(135deg, ${T.amber} 50%, transparent 50%),
               linear-gradient(180deg, #090b0e 0%, ${T.well} 100%) !important;
             background-position: right 9px center, right 4px center, center !important;
             background-size: 5px 5px, 5px 5px, 100% 100% !important;
@@ -6034,11 +6374,19 @@ export function VendingExperience(): React.ReactElement {
           row-gap: 0;
           min-height: 44px;
           margin: -6px -6px 0;
-          /* No vertical padding: the 44px keys ARE the band's height, and the
-             badge row is bought back out of the identity column's own leading
-             (wordmark 19 + badge 12 = 31, under the key's 44), so band 1 grows
-             by only the 2px ink line + 2px of skirt. */
-          padding: 0 12px 2px;
+          /* No vertical padding beyond the SAFE AREA: the 44px keys ARE the
+             band's height, and the badge row is bought back out of the
+             identity column's own leading (wordmark 19 + badge 12 = 31, under
+             the key's 44), so band 1 grows by only the 2px ink line + 2px of
+             skirt — plus the notch inset.
+             R16 · item 9: the strip's own top sits at y=0 by design (it hangs
+             off the viewport edge), and the wordmark's glyph box measured
+             1.5px ABOVE it — text touching the physical edge of the screen on
+             all three portrait folds. A rule written against env() alone would
+             have measured 0 in every browser the gates run in and shipped the
+             same defect with a comment attached, so the inset has a real
+             floor and grows to the notch where there is one. */
+          padding: max(${SAFE_TOP_PX}px, env(safe-area-inset-top, 0px)) 12px 2px;
           box-sizing: border-box;
           border: 2px solid var(--sk-line);
           border-top: none;
@@ -6467,7 +6815,12 @@ export function VendingExperience(): React.ReactElement {
           bottom: 0;
           z-index: 4;
           pointer-events: none;
-          padding: 3px 10px calc(3px + env(safe-area-inset-bottom, 0px));
+          /* R16 · item 9. Same floor as the top strip: the compliance line's
+             glyph box measured 4px off the last row, which holds, but it held
+             by the strip's own 3px rather than by anything that says "keep off
+             the edge". max() states it, and it is the term that grows on a
+             device with a home indicator. */
+          padding: 3px 10px max(${SAFE_BOTTOM_PX}px, env(safe-area-inset-bottom, 0px));
           text-align: center;
           background: linear-gradient(180deg, rgba(4, 6, 9, 0) 0%, rgba(4, 6, 9, 0.72) 48%, rgba(4, 6, 9, 0.92) 100%);
         }
@@ -6847,6 +7200,26 @@ export function VendingExperience(): React.ReactElement {
              both sides. The well keeps its 8px padding, so BALANCE is still
              spaced exactly like TOTAL and MAX WIN. */
           .vend-console .vend-coinslot { display: none; }
+          /* ── R16 · item 3 · THE TIGHTEST PLATE IN THE GAME ────────────────
+             139px of inner console at 1024x600, and the two readouts have to
+             hold 6 and 9 monospace digits at 12px inside their rims. With the
+             4px gap that is 135px to spend and the worst case needs
+             ${totBasis(TOTAL_MAX_CHARS, WELL_PAD_COMPACT)} +
+             ${totBasis(MAXWIN_MAX_CHARS, WELL_PAD_COMPACT)}px of column, so
+             the WELL's padding gives way here — the last lever before the
+             type, which the spec floors at 12px, or the label, which is what
+             tells a first-time player what the number IS. The rim is
+             untouched: it is the thing that makes the readout read as inset
+             (F7), and it is what "digits inside the rim" is measured against. */
+          .vend-console .vend-console-tot .vend-ledwell {
+            padding: 2px ${WELL_PAD_COMPACT}px;
+          }
+          .vend-console .vend-console-totals > .vend-console-tot:first-child {
+            flex: 1 1 ${totBasis(TOTAL_MAX_CHARS, WELL_PAD_COMPACT)}px;
+          }
+          .vend-console .vend-console-totals > .vend-console-tot:last-child {
+            flex: 1 1 ${totBasis(MAXWIN_MAX_CHARS, WELL_PAD_COMPACT)}px;
+          }
           .vend-topstrip-land::after {
             content: '';
             position: absolute;
@@ -6884,7 +7257,16 @@ export function VendingExperience(): React.ReactElement {
           .vend-topstrip-land {
             flex: 0 0 100%;
             max-width: calc(var(--vend-cab) * ${PAIR_W_RATIO.toFixed(6)});
-            margin: -8px auto 6px;
+            /* R16 · item 11. The rail's own box sat 6px above the cabinet BOX,
+               and the cabinet's painted chassis starts about 10px inside that
+               box (the canvas' own top margin), so the seam a player actually
+               sees was ~16px of room between two pieces of the same machine —
+               against the 10px seam where the console is bolted to the
+               cabinet's flank. The box gap goes to 0, which puts the painted
+               gap on the same order as the seam it has to match. The strip's
+               own skirt (the 2px ink line + the seat shadow) is what keeps the
+               two plates from touching. */
+            margin: -8px auto 0;
             min-height: 44px;
             padding: 0 10px 2px;
             border-radius: 0 0 12px 12px;
@@ -7149,8 +7531,28 @@ export function VendingExperience(): React.ReactElement {
           color: #b7c1d0;
           text-align: center;
         }
+        /* ── R16 · item 2 · THE SEED SENTENCE ENDS WHERE IT MEANS TO ──────
+           Every run on this line is nowrap and there is no whitespace text
+           node between the three spans, so the line had NO break opportunity
+           at all: at 1366x768 it ran 27px past a rail that clips, and the
+           claim read "... REVEALED ON THE REC". r14 solved this on the COMPACT
+           tier by dropping the tail and letting the hash ellipsis; the rule
+           was never given to the tier that actually overflowed, because the
+           r14 gate measured FULL at three packs on one fold.
+           It is a flex row now, at every width, and the two runs that MAY give
+           way say so with their shrink factors: the HASH first (it is a
+           prefix of a value the receipt reveals in full, so a shorter prefix
+           costs the reader nothing), and only if that is not enough does the
+           tail phrase ellipsis — deliberately, with a mark, never mid-glyph.
+           The label group in front never shrinks: "SEED COMMITTED" is the
+           claim itself. Measured, not scoped to a breakpoint, so portrait —
+           which overflowed by 155px at 360x740 and had never been looked at —
+           is covered by the same three declarations. */
         .vend-seedline {
-          display: block;
+          display: flex;
+          justify-content: center;
+          align-items: baseline;
+          min-width: 0;
           font-size: 11px;
           line-height: 13px;
           margin-top: 3px;
@@ -7159,7 +7561,47 @@ export function VendingExperience(): React.ReactElement {
         /* The one lever F2 needs everywhere: a label group that owns its own
            separator and can never be broken across it. */
         .vend-nb { white-space: nowrap; }
-        .vend-seedhash { white-space: nowrap; }
+        .vend-seedline > .vend-nb:first-child { flex: 0 0 auto; }
+        .vend-seedhash {
+          white-space: nowrap;
+          /* The hash gives way FIRST and gives way HARD. Flex distributes
+             shrink by factor x base size, so the first cut of this rule (a
+             factor of 4 against a 110px hash and a 177px tail) let the tail
+             absorb 29% of the deficit and the sentence painted "REVEALED ON
+             THE RECEI…" at 1366x768 - a deliberate end, but the wrong run
+             ending. At 40 the hash is exhausted before the tail loses a
+             character, and the tail only truncates on a rail too narrow to
+             hold the claim at all (portrait). Floored at 5ch so the prefix
+             never disappears entirely: a hash you cannot see is not a
+             commitment a player can check against the receipt.
+             400, not 40: flex resolves shrink in ONE proportional pass, so at
+             40 the tail still gave up 1.3px at 412x915 - and 1.3px of a
+             monospace run is a whole character replaced by an ellipsis. At 400
+             the tail's share is 0.14px, i.e. nothing, until the hash hits its
+             5ch floor and freezes; only then does the tail start to give, and
+             that is exactly the cascade this line wants. */
+          flex: 0 400 auto;
+          min-width: 5ch;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        /* RIGID. Not because it could never be shrunk, but because shrinking
+           it by a SUB-PIXEL still costs a whole character: the tail's content
+           is 170.5px, flex handed it 170.4, clientWidth floors to 170 and
+           scrollWidth ceils to 171, and Chrome answers a 1px overflow with an
+           ellipsis - the paint read "REVEALED ON THE RECEIP…" while every
+           number in the gate said the run was whole. So the tail never gives
+           and the hash gives everything: the narrowest rail that shows a tail
+           is 372.4px (1366x768) against 287px of fixed runs, which leaves the
+           hash 85px, well over its 5ch floor. Portrait, where the arithmetic
+           genuinely does not close, drops the tail exactly as the compact
+           console already does. The overflow pair stays as the belt. */
+        .vend-seedline > .vend-seedtail {
+          flex: 0 0 auto;
+          min-width: 0;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
         /* The CTA's label, split so the line break has somewhere legal to go.
            Inline by default: FULL renders the same glyphs in the same places
            it always did. */
@@ -7919,12 +8361,12 @@ export function VendingExperience(): React.ReactElement {
                 rail is overflow:hidden in both tiers now — a status band cannot
                 produce a scrollbar, whatever is put in it. */}
             {phaseKind !== 'settled' && railPacks.length > 0 && (
-              <div className="vend-chipstrip">
-                {railPacks.map((p, i) => (
+              <div className="vend-chipstrip" ref={chipStripRef}>
+                {railChips.map((p, i) => (
                   <PackChip
                     key={p.packIndex}
                     pack={p}
-                    delayMs={reduced ? 0 : i === railPacks.length - 1 ? CHIP_SYNC_MS : 0}
+                    delayMs={reduced ? 0 : i === railChips.length - 1 ? CHIP_SYNC_MS : 0}
                     hidden={cutsceneOn && !reduced}
                   />
                 ))}
@@ -7959,7 +8401,7 @@ export function VendingExperience(): React.ReactElement {
                 stating the round then, and two claims on one 42px band is the
                 crowding this round is undoing. */}
             {consoleTierCompact && phaseKind !== 'vending' && (
-              <div className="vend-raillegal vend-balance">
+              <div className="vend-raillegal vend-balance" ref={railLegalRef}>
                 {/* R14 · F2 + F6. TWO LINES BY DECISION, NOT BY WRAP. The band
                     is 333px of usable width and the line needs 330px at 11px
                     with no tracking at all, i.e. it fits only if the webfont
@@ -8152,9 +8594,34 @@ export function VendingExperience(): React.ReactElement {
                      right:7 and the card's own padding is 16, so 3px of margin
                      leaves 2. 5px of margin measures the 4px the rest of the
                      machine uses. The 44px target is untouched. */
-                  style={{ ...btnBase, borderRadius: 22, fontSize: 15, color: 'var(--sk-ink)', marginRight: 5 }}
+                  style={{
+                    ...btnBase,
+                    borderRadius: 22,
+                    color: 'var(--sk-ink)',
+                    marginRight: 5,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                 >
-                  ×
+                  {/* R16 · item 8. It was the MULTIPLICATION SIGN, on a machine
+                      whose every chip, caption and receipt line ends in a
+                      multiplier: "2.50x", "UP TO 1000x", "1.77x". jesse read
+                      the close key as one of them. It is a drawn cross now —
+                      two strokes in the plate's own ink, at the same weight as
+                      the chevrons — so it cannot be read as a value, and the
+                      button carries no text at all, which also takes one
+                      ambiguous glyph out of the census and the slop gate. The
+                      accessible name is unchanged (aria-label="Close") and the
+                      44px target is unchanged. */}
+                  <svg aria-hidden width="13" height="13" viewBox="0 0 13 13" fill="none">
+                    <path
+                      d="M2 2l9 9M11 2l-9 9"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
                 </button>
               </div>
               <div
