@@ -1217,3 +1217,11 @@ gate. (7) Tray-conveyor mount alleen hele chips (band zegt al "VENDING 8/20"). (
 8.7-9.9 (Δ1.3-2.1 zit in het canvas). Alle standing gates groen, 4 must-fail controls rood op commando.
 LAWS gebankt: Range-rects behouden pre-ellipsis layout (LCLIPGATE); vite-watcher op OneDrive-pad serveert stale module → marker
 van de laatste edit checken vóór een gate telt (LSTALEMOD).
+- **autisk r16: GO.** Alle r14/15-blockers + jesse's 5 items CLOSED op de productie-bundle (markers geverifieerd in dist), 12/13
+  claims bevestigd, standing gates groen op de ONGEWIJZIGDE r15-library. OPEN (cosmetisch, één fold): lone chip 1024×600 3 packs
+  [2,1] — de r16-pad houdt cel 2 dus de orphan staat nu links → 3 kolommen als 3 passen / laatste rij centreren. FOUT: help-legal
+  onder de 18px bottom-fade in ongescrolde staat → in card-footer buiten scroller. Nits: bon-fade 16→32px; help-thumb te donker;
+  1366×760 help scrolt 28px onnodig; seed-spatie `·1aee…`; TOTAL/MAX WIN wells ongelijk breed; tray rechterrand ≤1.5px; 20-pack
+  ladder 10×2; `|∨|`-merk leest als glyph. Ongetest: echte iPhone safe-area (env() = 0 in desktop Chrome).
+  LAWS: een must-fail control kan zelf blind zijn (perturbeer de GEMETEN nodes); draai de vorige ronde's gate-library
+  ONGEWIJZIGD tegen de nieuwe build.
