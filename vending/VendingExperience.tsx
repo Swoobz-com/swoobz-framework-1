@@ -90,6 +90,60 @@ const PRICE_LADDER: readonly bigint[] = [
   10_000_000n,
 ]
 
+/** R18 · TYPED PRICE (Tim: "zou je ook kunnen toevoegen dat mensen een pack
+ *  price kunnen intypen?"). The ladder's two ends are also the TYPED bounds.
+ *
+ *  The floor is free: the provider already clamps to MIN_WAGER (0.10), which is
+ *  the ladder's first rung, so the UI and the money agree without being told.
+ *
+ *  THE CEILING IS A UI CAP AND IT IS A MEASURED ONE, not a preference. The
+ *  provider clamps a wager to the BALANCE (1000.00 at open), and the totals row
+ *  is laid out on a CONSTANT worst case — `totBasis(MAXWIN_MAX_CHARS)` with
+ *  MAXWIN_MAX_CHARS = 9, i.e. "200000.00" = 20 packs x 10.00 x 1000x, which r16
+ *  measured as fitting with 3.08px of slack at the tightest fold. A typed
+ *  1000.00 makes MAX WIN "20000000.00" — TWELVE characters, 21.6px of amber
+ *  painted straight over the well's rim onto the plate, on exactly the fold
+ *  jesse already filed that defect on once. Widening the wells is not available
+ *  either: r17 MEASURED equal-width totals wells and they came out 7.44px SHORT
+ *  at 1024x600.
+ *  So the typed value is capped at the ladder's top rung. The cap is in the UI
+ *  only — no provider state, no money file, no reducer changes — and it is a
+ *  MODULE CONST derived from the ladder, so raising the ladder raises the cap
+ *  and nothing else has to be remembered. Entering more is not an error: the
+ *  readout re-reads from committed state and visibly SNAPS to 10.00, which is
+ *  the same feedback the provider's own balance clamp gives. */
+const PRICE_TYPED_MIN = PRICE_LADDER[0]
+const PRICE_TYPED_MAX = PRICE_LADDER[PRICE_LADDER.length - 1]
+/** USDC is 6-decimal; a cent is 10_000 lamports. */
+const USDC_CENT_LAMPORTS = 10_000n
+
+/** Parse a typed price into lamports, or null if it says nothing.
+ *
+ *  Accepts "1", "1.5", "2,50", "0.25", " 3.00 " and a leading "$"/"USDC" is NOT
+ *  accepted — the label above the box already says USDC and a parser that
+ *  guesses is a parser that mis-guesses. The comma IS accepted because half the
+ *  world types it as the decimal mark and the box only ever holds one number.
+ *  Rounds DOWN to the cent (the display has two decimals; committing a value
+ *  the readout cannot show is how a control starts lying), then clamps to the
+ *  ladder's two ends. */
+function parseTypedPrice(raw: string): bigint | null {
+  const t = raw.trim().replace(',', '.')
+  if (t === '' || !/^\d*\.?\d*$/.test(t) || !/\d/.test(t)) return null
+  const [whole, frac = ''] = t.split('.')
+  // Six decimals of USDC, built as an integer so no float ever touches money.
+  const micros = `${whole || '0'}${(frac + '000000').slice(0, 6)}`
+  let v: bigint
+  try {
+    v = BigInt(micros)
+  } catch {
+    return null
+  }
+  v = (v / USDC_CENT_LAMPORTS) * USDC_CENT_LAMPORTS
+  if (v < PRICE_TYPED_MIN) v = PRICE_TYPED_MIN
+  if (v > PRICE_TYPED_MAX) v = PRICE_TYPED_MAX
+  return v
+}
+
 /** The value readouts between the − / + keys are MONEY, so they are LED wells,
  *  not keys: amber Geist Mono on the recessed dark face (SPEC-INKHW B). */
 const selectStyle: React.CSSProperties = {
@@ -766,6 +820,19 @@ type ConsoleSkin = {
    *  the plate is as dark as the well, so that reading has to be drawn. Per
    *  skin, because how much rim a material needs IS the material. */
   wellRim: string
+  /** R18 · THE KEYCAP'S DROP EDGE. `deep` is the plate's own deep tone (screw
+   *  seat, well ring) and it was doing double duty as the underside of every
+   *  key — which is exactly why the caps read FLAT against the approved board:
+   *  #B9AE92 under a #CFC5A9 cap is a 1.15:1 step, i.e. a line the eye reads as
+   *  part of the same surface. A cap's underside is the SHADOWED SIDE WALL of a
+   *  part standing off the plate; it is a material of its own and it is darker
+   *  than anything else the plate paints. Per skin, because the wall is made of
+   *  whatever the cap is made of. */
+  capEdge: string
+  /** The soft contact shadow the cap throws ON the plate — what makes it sit ON
+   *  the enamel rather than being drawn into it. Warm-neutral on the two
+   *  enamels, near-black on lacquer. */
+  capContact: string
 }
 
 const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
@@ -788,6 +855,10 @@ const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
     // Enamel already frames its own wells; the rim is a whisper, present only
     // so the three skins share one mechanism rather than two.
     wellRim: 'rgba(255,255,255,0.06)',
+    // Two full steps under the cap's own bottom stop (#CFC5A9): the side wall
+    // of a cream cap in the plate's own light.
+    capEdge: '#9B8F76',
+    capContact: 'rgba(86, 76, 55, 0.40)',
   },
   // STORM — silver / steel-blue enamel off the cabinet's #c3ccd8 → #8d99a8
   // body, with the room's own silver-blue lamp as the accent.
@@ -806,6 +877,8 @@ const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
     screwHi: '#EDF2F8',
     screwLo: '#6E7A88',
     wellRim: 'rgba(217,225,234,0.10)',
+    capEdge: '#5C6774',
+    capContact: 'rgba(32, 44, 60, 0.44)',
   },
   // OBSIDIAN — black lacquer off the cabinet's #33373f → #1a1d23 body, ember
   // gold accent (the same lamp the room already uses for this tier), and the
@@ -827,6 +900,10 @@ const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
     // The one that had to be drawn: black well on black lacquer. Cool, not
     // ember — an ember rim would read as a lit state, and the well is not one.
     wellRim: 'rgba(185,192,204,0.34)',
+    // Lacquer has almost nothing left below #1A1D23, so the wall is carried by
+    // the CONTACT shadow instead and the edge only has to be a hard line.
+    capEdge: '#080A0D',
+    capContact: 'rgba(0, 0, 0, 0.66)',
   },
 }
 
@@ -836,6 +913,96 @@ const CONSOLE_SKIN: Readonly<Record<VendingTierId, ConsoleSkin>> = {
  *  same part rather than three different parts. Cream lacquer would look
  *  painted; black lacquer with no lit lip would look flat. */
 const SKIN_LIP = 'rgba(255,255,255,0.85)'
+
+/* ── R18 · THE KEYCAP (Tim: "de knoppen van de machine zien er niet uit als de
+   preview") ───────────────────────────────────────────────────────────────────
+   The approved board (`shots-dashboard-options/option-2.png`) draws every key
+   as a PHYSICAL MOULDED CAP: a domed face that is lightest along its top lip
+   and falls away toward the bottom, a rim a shade darker than the face, a hard
+   4px SIDE WALL under the cap, and a soft shadow the cap throws onto the plate.
+   What shipped was a plate-coloured rectangle with a 1px ink border, a
+   top→bottom ramp and a 3px underside painted in `--sk-deep` — the plate's own
+   deep tone. Every one of those four cues was present in NAME and absent in
+   CONTRAST: #B9AE92 under a #CFC5A9 cap is a 1.15:1 step, which the eye reads
+   as one surface, not as a part standing off another.
+
+   So the cap is now built from five layers, and every one of them is a
+   BOX-SHADOW or a BACKGROUND — never a size, a padding or a margin. That is
+   deliberate and it is the constraint the whole change is built inside: shadows
+   paint outside the border box and contribute nothing to layout, so the three
+   machine skins stay dimensionally identical (tierdiff 0.00), every key keeps
+   its 44px target, and not one box on the console moves by a pixel.
+
+     1. CAP_LIP_BAND — the specular. It is a 3px LIP at the very top edge, not
+        a wash down the face, and that is a MEASURED decision, not a taste one.
+        The first build of this round put a 0.40-alpha white wash over the top
+        46% of every cap. On the two enamels it was free-to-positive (the r5
+        a11y probe read STORM's key labels 12.74 -> 14.19). On OBSIDIAN it was
+        a REGRESSION: that probe samples a key's background 4px below its top
+        edge, and 4px down a 44px cap is inside the wash, so the cream legend
+        went from 7.24:1 to 3.08:1 on five separate controls. Cream on lacquer
+        is a light-on-dark legend and ANY light added to the face is subtracted
+        from its contrast. A 3px lip puts the specular where the cap actually
+        turns over and gives the whole face back to the label; the dome ramp
+        and the wall carry the "raised" read, which is what they were for.
+     2. the face ramp — hi → face → lo instead of hi → lo, so the cap has a
+        shoulder at 54% and a bottom that turns under. A two-stop ramp is a
+        wedge; a three-stop ramp is a dome.
+     3. CAP_LIP — the lit top edge, 1.5px.
+     4. the drop edge — CAP_DROP_PX of `--sk-cap-edge` (the new per-skin side
+        wall) capped by a 1px line of `--sk-line`, so the wall ENDS somewhere
+        instead of dissolving into the plate.
+     5. `--sk-cap-contact` — the soft shadow on the plate, 7px of blur two
+        pixels below the wall's foot.
+
+   PRESSED: the cap sinks 2px and the wall collapses 4px → 1px, so the key's
+   bottom edge travels 5px in total while its top travels 2 — which is what a
+   moulded cap on a rubber dome actually does, and it is why the press reads as
+   contact rather than as a slide. 60ms, module-const, identical for every key
+   and every value (RG-C5), and `prefers-reduced-motion` drops the transition
+   while KEEPING the state, so the press still happens — instantly. */
+/** The specular lip. Pixel stops, not percentages: the highlight belongs to the
+ *  cap's top EDGE RADIUS, which is the same on a 44px key and on the 60px VEND
+ *  cap, so a percentage stop would smear it down the taller one — and it is the
+ *  taller one whose label has the least room to spare. */
+const CAP_SHEEN = 'rgba(255,255,255,0.34)'
+const CAP_SHEEN_MID = 'rgba(255,255,255,0.12)'
+const CAP_LIP = 'rgba(255,255,255,0.95)'
+/** The cap's side wall, in px. 4 is the board's; it is also the largest value
+ *  that keeps the contact shadow clear of the label under the tightest key row
+ *  (the compact two-row stepper, 4px of gap). */
+const CAP_DROP_PX = 4
+const CAP_DROP_PRESSED_PX = 1
+const CAP_SINK_PX = 2
+
+/** The moulded face: sheen over a three-stop dome. `--tier-key-top/bottom` stay
+ *  the override hook they have always been (skinUi feeds them hi/lo), so a
+ *  future skin still changes the cap by changing the skin. */
+const CAP_FACE_BG = [
+  `linear-gradient(180deg, ${CAP_SHEEN} 0, ${CAP_SHEEN_MID} 1px, rgba(255,255,255,0) 3px)`,
+  `linear-gradient(180deg, var(--tier-key-top, var(--sk-hi)) 0%, var(--sk-face) 54%, var(--tier-key-bottom, var(--sk-lo)) 100%)`,
+].join(', ')
+
+/** Everything about a resting cap that is not its face. Written as an array so
+ *  the ENGAGED and the VEND variants can prepend their ring and still inherit
+ *  the identical body — one cap, three dressings. */
+const CAP_BODY_SHADOW: readonly string[] = [
+  `inset 0 1.5px 0 ${CAP_LIP}`,
+  'inset 0 0 0 1px rgba(255,255,255,0.20)',
+  'inset 0 -4px 5px var(--sk-shade)',
+  `0 ${CAP_DROP_PX}px 0 var(--sk-cap-edge)`,
+  `0 ${CAP_DROP_PX + 1}px 0 var(--sk-line)`,
+  `0 ${CAP_DROP_PX + 2}px 7px var(--sk-cap-contact)`,
+]
+const CAP_SHADOW = CAP_BODY_SHADOW.join(', ')
+/** The collapsed wall. Used by the sheet's `:active` rule and by COLLECT. */
+const CAP_SHADOW_PRESSED = [
+  'inset 0 2px 5px var(--sk-shade)',
+  'inset 0 0 0 1px rgba(255,255,255,0.10)',
+  'inset 0 -1px 0 rgba(255,255,255,0.30)',
+  `0 ${CAP_DROP_PRESSED_PX}px 0 var(--sk-cap-edge)`,
+  `0 ${CAP_DROP_PRESSED_PX + 1}px 3px var(--sk-cap-contact)`,
+].join(', ')
 
 /** Per-machine UI theme: the same six CSS variables the console has always
  *  read from, now sourced from the skin table so plate, key, frame and label
@@ -1014,8 +1181,26 @@ const CTA_WELL_LINE_PX = CTA_LINE_PX - 2 * 2 - 2 * 1
 const LAMP_LIT = '#FFB63A'
 const LAMP_GLOW = 'rgba(255, 182, 58, 0.55)'
 const LAMP_BEZEL = '#0E1116'
-const LAMP_SHADOW_LIT = `0 0 7px ${LAMP_GLOW}, inset 0 1px 1px rgba(255, 236, 200, 0.55), 0 0 0 1px ${LAMP_BEZEL}`
-const LAMP_SHADOW_UNLIT = `inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 0 1px ${LAMP_BEZEL}`
+/* R18 · THE LAMP SITS IN A BEZEL, NOT ON THE PLATE. The board draws each
+   indicator as a bulb DOWN INSIDE a small counterbore: a dark ring, a shadow
+   the plate casts into it from above, and a hairline of plate-light on the far
+   rim. What shipped was a flat disc printed on the enamel, which is why the
+   three dots read as ink rather than as hardware. Both states get the identical
+   seat — a lamp that changes SHAPE when it lights is a different part — and
+   only what is inside it changes. Ring, seat shadow and rim light are shadows,
+   so the dot's 7px box is untouched. */
+const LAMP_SEAT = [
+  `0 0 0 1px ${LAMP_BEZEL}`,
+  'inset 0 1px 1.5px rgba(0,0,0,0.75)',
+  '0 0 0 2px var(--sk-cap-edge)',
+  '0 1px 0 1px rgba(255,255,255,0.34)',
+]
+const LAMP_SHADOW_LIT = [
+  `0 0 7px ${LAMP_GLOW}`,
+  'inset 0 1px 1px rgba(255, 236, 200, 0.55)',
+  ...LAMP_SEAT,
+].join(', ')
+const LAMP_SHADOW_UNLIT = ['inset 0 1px 2px rgba(0, 0, 0, 0.85)', ...LAMP_SEAT].join(', ')
 
 const SKIN_EASE_MS = 700
 /** The turntable's own curve (`transform 700ms cubic-bezier(0.35,0.9,0.3,1)`),
@@ -1041,6 +1226,8 @@ const SKIN_COLOR_VARS: readonly (readonly [string, string])[] = [
   ['--sk-screw-hi', CONSOLE_SKIN.easy.screwHi],
   ['--sk-screw-lo', CONSOLE_SKIN.easy.screwLo],
   ['--sk-well-rim', CONSOLE_SKIN.easy.wellRim],
+  ['--sk-cap-edge', CONSOLE_SKIN.easy.capEdge],
+  ['--sk-cap-contact', CONSOLE_SKIN.easy.capContact],
   ['--tier-led', TIER_ROOMS.easy.led],
   // R8: the ROOM's own two skinned surfaces. They were the last pair still
   // declaring an inert `transition: background` on a gradient.
@@ -1728,13 +1915,10 @@ const btnBase: React.CSSProperties = {
   fontWeight: 700,
   border: '1.5px solid var(--sk-line)',
   borderRadius: 9,
-  background: `linear-gradient(180deg, var(--tier-key-top, var(--sk-hi)) 0%, var(--tier-key-bottom, var(--sk-lo)) 100%)`,
-  boxShadow: [
-    'inset 0 2px 0 rgba(255,255,255,0.9)',
-    'inset 0 -2px 2px var(--sk-shade)',
-    '0 3px 0 var(--sk-deep)',
-    '0 4px 6px rgba(0,0,0,0.4)',
-  ].join(', '),
+  // R18: the moulded cap. Face + body are module consts so the SmallBtn
+  // family, the keypad, VEND and COLLECT cannot drift apart.
+  background: CAP_FACE_BG,
+  boxShadow: CAP_SHADOW,
   color: 'var(--sk-ink)',
   cursor: 'pointer',
   minHeight: 44,
@@ -1781,12 +1965,21 @@ function SmallBtn({
           ? [
               'inset 0 0 0 2px var(--sk-accent)',
               'inset 0 0 9px var(--sk-accent-dim)',
-              'inset 0 2px 0 rgba(255,255,255,0.9)',
-              '0 3px 0 var(--sk-deep)',
               '0 0 12px var(--sk-accent-dim)',
+              // R18: the selected key is the SAME cap wearing a ring. Before,
+              // the engaged branch replaced the whole shadow list and so
+              // quietly dropped the key one plane below its two neighbours —
+              // the selected machine's key was the flattest thing in the row.
+              ...CAP_BODY_SHADOW,
             ].join(', ')
           : btnBase.boxShadow,
-        opacity: disabled ? 0.45 : 1,
+        // R18: a real key does not go flat when it is inactive — it goes QUIET.
+        // 0.45 faded the wall and the contact shadow out with the label (opacity
+        // composites the whole element, shadows included) and left a flat
+        // rectangle, which is the exact defect this round is closing. 0.62 keeps
+        // the cap standing and still reads unmistakably as unavailable; it also
+        // only ever RAISES the label's contrast against the plate.
+        opacity: disabled ? 0.62 : 1,
       }}
     >
       {children}
@@ -3414,7 +3607,19 @@ function SettledPanel({
             // btnBase is now a CREAM key with a cream underside; COLLECT lives
             // on the dark receipt and keeps its own dark bevel, or the panel
             // grows a pale lip that belongs to a different object.
-            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 0 18px rgba(0,240,255,0.22)',
+            // R18: it is still a KEY, though, and it was the one member of the
+            // family with no wall at all — a flat cyan rectangle on a dark
+            // panel. It gets the same 4px underside, drawn in the receipt's own
+            // black instead of in the console's enamel, so the whole machine
+            // has exactly ONE key idiom in exactly two finishes.
+            boxShadow: [
+              'inset 0 1px 0 rgba(255,255,255,0.14)',
+              'inset 0 -3px 5px rgba(0,0,0,0.55)',
+              `0 ${CAP_DROP_PX}px 0 #05070a`,
+              `0 ${CAP_DROP_PX + 1}px 0 rgba(0,240,255,0.28)`,
+              `0 ${CAP_DROP_PX + 2}px 8px rgba(0,0,0,0.62)`,
+              '0 0 18px rgba(0,240,255,0.22)',
+            ].join(', '),
             flex: '0 0 auto',
             width: '100%',
             marginTop: 12,
@@ -3455,6 +3660,23 @@ export function VendingExperience(): React.ReactElement {
   /** R11: whether the help scroller has anything ABOVE its top cut edge. Drives
    *  the top fade, which otherwise washed the first heading on open. */
   const [helpScrolled, setHelpScrolled] = useState(false)
+  /** R18 · the typed price's DRAFT. Non-null exactly while the box is being
+   *  edited; the readout falls back to committed state the instant it is not,
+   *  so there is only ever ONE source of truth for the number on screen and it
+   *  is the provider's. A draft is a string, never a number: "2." and "0" are
+   *  legal things to be halfway through typing and neither is a price. */
+  const [priceDraft, setPriceDraft] = useState<string | null>(null)
+  /** The same draft, readable SYNCHRONOUSLY. Escape has to (a) drop the draft
+   *  and (b) blur — and blur fires the commit handler, which in a state-only
+   *  version still closes over the draft as it was at the last render and
+   *  therefore committed the very value Escape was cancelling. Measured: typing
+   *  "4" and pressing Escape committed 4.00. The ref is the value the commit
+   *  reads; the state is only what the box renders. */
+  const priceDraftRef = useRef<string | null>(null)
+  const setPriceDraftBoth = (v: string | null): void => {
+    priceDraftRef.current = v
+    setPriceDraft(v)
+  }
   // Pack-rip cutscene: player-toggleable; reduced-motion always skips it.
   const [cutsceneOn, setCutsceneOn] = useState(true)
   const [ripDone, setRipDone] = useState(false)
@@ -4123,7 +4345,18 @@ export function VendingExperience(): React.ReactElement {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         setShowHelp(false)
-      } else if (e.key === 'ArrowLeft') stepTier(-1)
+        return
+      }
+      // R18: the arrows rotate the turntable — UNLESS a form control has the
+      // keystroke. The price box is a text field now, and ArrowLeft inside it
+      // means "move the caret one character", not "switch to the previous
+      // machine". The code handler below has carried this exemption since it
+      // was written; this one never needed it until there was something to
+      // type into. Same test, same three tag names, so the two handlers cannot
+      // disagree about what a form control is.
+      const t = e.target as HTMLElement | null
+      if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return
+      if (e.key === 'ArrowLeft') stepTier(-1)
       else if (e.key === 'ArrowRight') stepTier(1)
     }
     window.addEventListener('keydown', onKey)
@@ -4450,21 +4683,28 @@ export function VendingExperience(): React.ReactElement {
           gap: 4,
           borderColor: 'var(--sk-line)',
           background: live
-            ? 'linear-gradient(180deg, var(--sk-hi) 0%, var(--sk-face) 52%, var(--sk-lo) 100%)'
-            : 'linear-gradient(180deg, var(--sk-face) 0%, var(--sk-lo) 100%)',
+            ? CAP_FACE_BG
+            : `linear-gradient(180deg, ${CAP_SHEEN_MID} 0, rgba(255,255,255,0) 3px), linear-gradient(180deg, var(--sk-face) 0%, var(--sk-lo) 100%)`,
+          // R18: VEND is the biggest cap of the SAME family — one taller wall
+          // (the primary action is the tallest part on the console) and the
+          // cyan ring OUTSIDE the cap, exactly as the board draws it.
           boxShadow: live
             ? [
                 '0 0 0 2px var(--sk-accent)',
                 '0 0 16px var(--sk-accent-dim)',
-                'inset 0 2px 0 rgba(255,255,255,0.95)',
-                'inset 0 -3px 3px var(--sk-shade)',
-                '0 5px 0 var(--sk-deep)',
-                '0 7px 10px rgba(0,0,0,0.45)',
+                `inset 0 1.5px 0 ${CAP_LIP}`,
+                'inset 0 0 0 1px rgba(255,255,255,0.20)',
+                'inset 0 -5px 6px var(--sk-shade)',
+                `0 ${CAP_DROP_PX + 1}px 0 var(--sk-cap-edge)`,
+                `0 ${CAP_DROP_PX + 2}px 0 var(--sk-line)`,
+                `0 ${CAP_DROP_PX + 4}px 10px var(--sk-cap-contact)`,
               ].join(', ')
             : [
-                'inset 0 2px 0 rgba(255,255,255,0.6)',
-                'inset 0 -2px 3px var(--sk-shade)',
-                '0 3px 0 var(--sk-deep)',
+                'inset 0 1.5px 0 rgba(255,255,255,0.55)',
+                'inset 0 -3px 4px var(--sk-shade)',
+                `0 ${CAP_DROP_PX}px 0 var(--sk-cap-edge)`,
+                `0 ${CAP_DROP_PX + 1}px 0 var(--sk-line)`,
+                `0 ${CAP_DROP_PX + 2}px 6px var(--sk-cap-contact)`,
               ].join(', '),
           color: live ? 'var(--sk-ink)' : 'var(--sk-ink-soft)',
           opacity: live ? 1 : 0.72,
@@ -4517,6 +4757,19 @@ export function VendingExperience(): React.ReactElement {
     c.totalCostLamports > 0n &&
     c.totalCostLamports > state.balanceLamports
   const disclosureCopy = 'TOTAL EXCEEDS BALANCE · LOWER PACKS OR PRICE'
+  /** Commit the draft, or drop it. Garbage and empty are NOT an error state:
+   *  the draft is discarded and the readout re-renders from committed state,
+   *  which is the whole feedback the control needs. A value outside the bounds
+   *  is clamped by `parseTypedPrice` and then clamped AGAIN by the provider
+   *  (balance), so what the player sees after committing is always what the
+   *  money layer actually holds. */
+  const commitPriceDraft = (): void => {
+    const draft = priceDraftRef.current
+    if (draft === null) return
+    const parsed = parseTypedPrice(draft)
+    if (parsed !== null) c.setWager(parsed)
+    setPriceDraftBoth(null)
+  }
   const priceStepper = (
     <div className="vend-stepper-row" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <SmallBtn
@@ -4530,25 +4783,47 @@ export function VendingExperience(): React.ReactElement {
       >
         −
       </SmallBtn>
-      <select
+      {/* R18 · THE PRICE IS TYPED, NOT PICKED (Tim). It stays the same LED
+          well in the same box — same class hooks, same inline atom, same
+          44px/52px heights, same width in all three tiers — because the row's
+          geometry is load-bearing (r16 item 3 sized the totals against it) and
+          this change is about INPUT, not layout. What goes is the list and its
+          chevron: a text box that draws a "this opens a list" mark is the same
+          lie in the opposite direction as r3's readout-that-was-a-select.
+          The ladder keys keep working and are still the fast path; typing is
+          the escape hatch for the value between two rungs. */}
+      <input
+        type="text"
+        inputMode="decimal"
         aria-label="Pack price"
-        value={state.wagerPerPackLamports.toString()}
-        onChange={(e) => c.setWager(BigInt(e.target.value))}
+        value={priceDraft ?? formatUsdc(state.wagerPerPackLamports)}
         disabled={phaseKind === 'vending'}
-        className="vend-select"
+        className="vend-priceinput"
+        autoComplete="off"
+        spellCheck={false}
         style={selectStyle}
-      >
-        {!PRICE_LADDER.includes(state.wagerPerPackLamports) && (
-          <option value={state.wagerPerPackLamports.toString()} style={selectOptionStyle}>
-            {formatUsdc(state.wagerPerPackLamports)}
-          </option>
-        )}
-        {PRICE_LADDER.map((p) => (
-          <option key={p.toString()} value={p.toString()} style={selectOptionStyle}>
-            {formatUsdc(p)}
-          </option>
-        ))}
-      </select>
+        // Tap-and-type replaces the value: the box holds one number and the
+        // player who touches it means to change it, not to append to it.
+        onFocus={(e) => {
+          setPriceDraftBoth(formatUsdc(state.wagerPerPackLamports))
+          e.currentTarget.select()
+        }}
+        onChange={(e) => setPriceDraftBoth(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            commitPriceDraft()
+            e.currentTarget.blur()
+          } else if (e.key === 'Escape') {
+            // Revert, and do not let the keystroke reach the window handler
+            // that closes the help overlay.
+            e.stopPropagation()
+            setPriceDraftBoth(null)
+            e.currentTarget.blur()
+          }
+        }}
+        onBlur={commitPriceDraft}
+      />
       <SmallBtn
         onClick={() => {
           const cur = state.wagerPerPackLamports
@@ -4845,6 +5120,8 @@ export function VendingExperience(): React.ReactElement {
         ['--sk-screw-hi' as string]: CONSOLE_SKIN[tier].screwHi,
         ['--sk-screw-lo' as string]: CONSOLE_SKIN[tier].screwLo,
         ['--sk-well-rim' as string]: CONSOLE_SKIN[tier].wellRim,
+        ['--sk-cap-edge' as string]: CONSOLE_SKIN[tier].capEdge,
+        ['--sk-cap-contact' as string]: CONSOLE_SKIN[tier].capContact,
         // The turntable arrows' overhang, published as a variable so the ▶
         // can be placed outside the PAIR (cabinet + console) in CSS while the
         // JS keeps owning the viewport-edge clamp.
@@ -5120,13 +5397,9 @@ export function VendingExperience(): React.ReactElement {
         .vend-hwkey:active:not(:disabled),
         .vend-key:active:not(:disabled),
         .vend-cta:active:not(:disabled) {
-          transform: translateY(3px);
-          box-shadow:
-            inset 0 3px 5px var(--sk-shade),
-            inset 0 -1px 0 rgba(255,255,255,0.5),
-            0 0 0 0 var(--sk-deep),
-            0 1px 2px rgba(0,0,0,0.35) !important;
-          filter: brightness(0.965);
+          transform: translateY(${CAP_SINK_PX}px);
+          box-shadow: ${CAP_SHADOW_PRESSED} !important;
+          filter: brightness(0.955);
         }
         /* R7 · nit (d). See CTA_LINE_PX. */
         .vend-cta { line-height: ${CTA_LINE_PX}px; }
@@ -5144,12 +5417,18 @@ export function VendingExperience(): React.ReactElement {
         }
         /* COLLECT presses too, in the dark register of the receipt it sits on. */
         .vend-collect:active:not(:disabled) {
-          transform: translateY(2px);
-          box-shadow: inset 0 2px 5px rgba(0,0,0,0.6) !important;
+          transform: translateY(${CAP_SINK_PX}px);
+          box-shadow:
+            inset 0 2px 5px rgba(0,0,0,0.6),
+            0 1px 0 rgba(0,0,0,0.9),
+            0 2px 4px rgba(0,0,0,0.55),
+            0 0 12px rgba(0,240,255,0.16) !important;
           filter: brightness(0.94);
         }
+        /* The PRESS survives reduced motion — it is state, not decoration.
+           Only its 60ms clock goes, so the cap sinks on the same frame. */
         @media (prefers-reduced-motion: reduce) {
-          .vend-hwkey, .vend-key, .vend-cta { transition: none; }
+          .vend-hwkey, .vend-key, .vend-cta, .vend-collect { transition: none; }
         }
         /* Corner screw: a cream fastener with an ink slot, seated in a shallow
            counterbore. Two per plate, no more. */
@@ -5382,7 +5661,14 @@ export function VendingExperience(): React.ReactElement {
                needs. It is a COLOUR in an existing shadow slot, so no geometry
                moves and the tier-diff stays 0.00. */
             inset 0 0 0 1px var(--sk-well-rim),
-            0 1px 0 rgba(255,255,255,0.55);
+            0 1px 0 rgba(255,255,255,0.55),
+            /* R18 · the well's BEZEL. The board seats every readout in a thin
+               metal rim; on the build the well's dark face met the enamel with
+               nothing between them, so the readouts read as holes CUT in the
+               plate rather than as parts SET INTO it. One hairline of the cap's
+               own edge tone is the whole difference, and at 1px it costs a
+               quarter of the 4px totals gutter — measured, not guessed. */
+            0 0 0 1px var(--sk-cap-edge);
           white-space: nowrap;
         }
         /* The coin plate is a piece of HARDWARE bolted beside the readout, not
@@ -5935,11 +6221,22 @@ export function VendingExperience(): React.ReactElement {
            token the digits beside it already use) and is therefore CONSTANT
            across skins, exactly like the digits and the well: the caret is
            part of the readout's material, not part of the plate's. */
-        .vend-console-block .vend-stepper-row > select {
+        /* R18 · every stepper-value rule below is stated for BOTH element
+           types. The price box is an <input> now and the packs box is still a
+           <select>, and they are the same atom in the same slot: if one of
+           these rules ever applied to only one of them the two rows would stop
+           being the same width, which is precisely the geometry r16 sized the
+           totals against. The CARET declarations stay select-only — a text box
+           that paints "this opens a list" is a lie — so each rule is split into
+           a SIZING half (both) and a MARK half (select). */
+        .vend-console-block .vend-stepper-row > select,
+        .vend-console-block .vend-stepper-row > input {
           min-width: 0 !important;
           font-size: 13px !important;
           letter-spacing: 0 !important;
           padding: 0 12px 0 4px !important;
+        }
+        .vend-console-block .vend-stepper-row > select {
           background-image:
             linear-gradient(45deg, transparent 50%, ${T.amber} 50%),
             linear-gradient(135deg, ${T.amber} 50%, transparent 50%),
@@ -5950,7 +6247,8 @@ export function VendingExperience(): React.ReactElement {
         /* Declared straight after the base rule so it wins on SOURCE ORDER at
            equal specificity — the media-query trap this file logged in r5. */
         @media (orientation: landscape) and (max-height: ${CONSOLE_WELL_STEP_H}px) {
-          .vend-console-block .vend-stepper-row > select { font-size: 12px !important; }
+          .vend-console-block .vend-stepper-row > select,
+          .vend-console-block .vend-stepper-row > input { font-size: 12px !important; }
         }
         /* THE NARROW-CONSOLE READOUT (measured, not a breakpoint guess).
            A stepper row is 44 + value + 44 with 12px of gaps, so on the
@@ -6247,7 +6545,8 @@ export function VendingExperience(): React.ReactElement {
              is its LONGEST option ("20 PACKS · MAX"), which otherwise pushes
              the whole column past the viewport width. */
           .vend-portrait-row .vend-stepper-row { min-width: 0; }
-          .vend-portrait-row .vend-stepper-row > select {
+          .vend-portrait-row .vend-stepper-row > select,
+          .vend-portrait-row .vend-stepper-row > input {
             min-width: 0 !important;
             width: 0 !important; /* intrinsic contribution 0; flex-grow fills it */
             font-size: 13px !important;
@@ -6272,7 +6571,9 @@ export function VendingExperience(): React.ReactElement {
                  393  1.00  18.18px · 10.00  9.60px
                  412  1.00  27.68px · 10.00  19.10px                        */
             padding: 0 18px 0 6px !important;
-            /* R16 · item 10, the portrait half of the same mark. */
+          }
+          /* R16 · item 10, the portrait half of the same mark. Select only. */
+          .vend-portrait-row .vend-stepper-row > select {
             background-image:
               linear-gradient(45deg, transparent 50%, ${T.amber} 50%),
               linear-gradient(135deg, ${T.amber} 50%, transparent 50%),
@@ -6339,7 +6640,8 @@ export function VendingExperience(): React.ReactElement {
             padding: 0 5px;
           }
           .vend-portrait-row .vend-stepper-row > button,
-          .vend-portrait-row .vend-stepper-row > select { min-height: 52px !important; }
+          .vend-portrait-row .vend-stepper-row > select,
+          .vend-portrait-row .vend-stepper-row > input { min-height: 52px !important; }
           /* The code bar has to fit the rail box the old glass hint used: a
              taller rail shrinks the cabinet, and the cabinet's WIDTH is what
              keeps the glass hit-cells above the 44px touch floor at 390x844
@@ -6629,7 +6931,8 @@ export function VendingExperience(): React.ReactElement {
              "10.0(", the pair gives "10.00". The BOX is untouched at 71px, so
              no target moves and no row reflows. Above this breakpoint the box
              is 86-97px and the base 13px / 0 20px 0 6px already fits. */
-          .vend-portrait-row .vend-stepper-row > select {
+          .vend-portrait-row .vend-stepper-row > select,
+          .vend-portrait-row .vend-stepper-row > input {
             /* R6: 15px >= the 14px affordance zone inherited above (the mark
                and its lead-in). The LEFT padding is what actually buys the
                clearance here — the value is left-aligned, so its right edge is
@@ -6759,25 +7062,21 @@ export function VendingExperience(): React.ReactElement {
           color: var(--sk-ink);
           border: 1.5px solid var(--sk-line);
           border-radius: 9px;
-          background: linear-gradient(180deg, var(--tier-key-top, var(--sk-hi)) 0%, var(--tier-key-bottom, var(--sk-lo)) 100%);
-          box-shadow:
-            inset 0 2px 0 rgba(255,255,255,0.9),
-            inset 0 -2px 2px var(--sk-shade),
-            0 3px 0 var(--sk-deep),
-            0 4px 6px rgba(0,0,0,0.4);
+          background: ${CAP_FACE_BG};
+          box-shadow: ${CAP_SHADOW};
           cursor: pointer;
           touch-action: manipulation;
         }
-        .vend-key:disabled { opacity: 0.42; cursor: default; }
+        /* R18: raised, quiet — see the opacity note on SmallBtn. */
+        .vend-key:disabled { opacity: 0.62; cursor: default; }
         /* Engaged = a teal LED ring in the key's groove; the cap stays cream
            (fixed skeleton), exactly like the console's other keys. */
         .vend-key[aria-pressed="true"] {
           box-shadow:
             inset 0 0 0 2px var(--sk-accent),
             inset 0 0 9px var(--sk-accent-dim),
-            inset 0 2px 0 rgba(255,255,255,0.9),
-            0 3px 0 var(--sk-deep),
-            0 0 12px var(--sk-accent-dim);
+            0 0 12px var(--sk-accent-dim),
+            ${CAP_SHADOW};
         }
         .vend-key-clear { font-size: 12px; padding: 0 12px; }
         /* ── R6 · autisk r4 finding 5: NO GLYPH IS EVER SLICED ──────────────
@@ -7473,7 +7772,8 @@ export function VendingExperience(): React.ReactElement {
             flex-wrap: wrap;
             gap: 4px !important;
           }
-          .vend-console .vend-console-block .vend-stepper-row > select {
+          .vend-console .vend-console-block .vend-stepper-row > select,
+          .vend-console .vend-console-block .vend-stepper-row > input {
             /* !important on the flex pair: the select carries an inline
                'flex: 1 1 0%' (it is the shared stepper atom), and an inline
                declaration outranks any selector — the same trap the turntable's
@@ -7919,6 +8219,54 @@ export function VendingExperience(): React.ReactElement {
            and gain the two things a readout will never have: a drawn chevron
            in the key's own cream, on a raised cream tab, and a real pressed
            state that sinks the well. */
+        /* ── R18 · THE TYPED PRICE BOX ────────────────────────────────────
+           Same LED well, same box, no list mark. Everything here is either an
+           input-only reset (a UA text field arrives with its own appearance and
+           its own webkit spin buttons) or the two things a text field has that
+           a select does not: a caret and a selection colour, both taken from
+           the well's own amber so the box reads as ONE material while it is
+           being edited. The sizing is NOT here — it is in the tier rules above,
+           shared with the select, which is what keeps the two stepper rows the
+           same width in all three tiers. */
+        .vend-priceinput {
+          -webkit-appearance: none;
+          appearance: none;
+          /* MEASURED, not assumed. A <select> is a replaced widget and Chrome
+             gives it 'box-sizing: border-box'; a text <input> gets the CSS
+             initial 'content-box', so the shared inline atom's min-height 44
+             plus 1.5px of border per side rendered the price box 46px tall
+             against the packs box's 44 (54 vs 52 in portrait) — the two halves
+             of the same stepper, two pixels apart. Nothing else in this file
+             resets it globally, so it is reset here. */
+          box-sizing: border-box;
+          background: linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
+          caret-color: ${T.amber};
+        }
+        .vend-priceinput::selection { background: ${T.amberGlow}; color: ${T.amber}; }
+        .vend-priceinput::-webkit-outer-spin-button,
+        .vend-priceinput::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        /* Focus is a LIT WELL, not a browser ring: the machine's own amber at
+           the strength the marquee uses, so the state belongs to this cabinet.
+           It is drawn as a SHADOW outside the box, so taking focus moves
+           nothing — the r7 law about controls under a thumb applies to a
+           caret too. */
+        /* !important, and not by preference: the box wears the shared stepper
+           atom, which carries its resting shadow as an INLINE style, and an
+           inline declaration outranks any selector — the trap this file has
+           logged twice (the turntable's max-width in r3, the two-row stepper's
+           flex in r13). Without it the focus ring is DECLARED and never
+           painted, which on a text field means a keyboard user has no idea
+           where they are. Caught on the render, not in review. */
+        .vend-priceinput:focus {
+          outline: none;
+          box-shadow:
+            inset 0 2px 5px rgba(0,0,0,0.75),
+            inset 0 0 0 1px var(--sk-well-rim),
+            inset 0 0 10px ${T.amberGlow},
+            0 0 0 2px ${T.amber},
+            0 0 12px ${T.amberGlow} !important;
+        }
+        .vend-priceinput:disabled { cursor: default; }
         .vend-select {
           -webkit-appearance: none;
           appearance: none;
