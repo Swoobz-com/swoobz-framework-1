@@ -1,9 +1,41 @@
 # HANDOFF — AUTOMAT (originals/vending) · for the next Fable 5 session
 
-**⚡ START HERE: the 🟧 SESSION 2026-09-01 (AVOND, RONDE 6 KANTINE) block directly below,
-then the 🟨 DESIGN ROUNDS block — together they are the governing brief. The dashboard
-DESIGN is at candidate **6A (kantine-alkoof)** awaiting Tim's approval; NOTHING is built
-yet. Do not start implementing until Tim approves a composition board.**
+**⚡ START HERE (2026-09-03, orchestrator-sessie 1 sep 20:50 → 3 sep 06:03): DE PRESENTATIEBOUW IS KLAAR — autisk GO
+op bouwronde 16, ronde 17 = polish, originals HEAD 29bc41c. Lees dít blok, dan het EINDSTAND-blok HELEMAAL ONDERAAN
+(BOUWRONDE 17) en de QA-logs daarboven; de 🟧/🟨-blokken hieronder zijn de ONTWERP-geschiedenis van 1 sep.**
+
+### Wat er staat (gebouwd in 17 codotty-rondes, elk orchestrator-geverifieerd + gecommit; geldbestanden byte-identiek)
+- Kamer = kantine-plate `t12-ink-canteen-wide.png` v2 (zonder klok) + portrait-plate, lege nis; de live canvas-kast staat erin.
+- Opening (SPEC-OPENING-0901): zwart → TL flikkert aan (≤.40/stap, clamp, load-time assert) → dolly met de kast op het
+  alkoof-midden → console komt via OPAKE wipe → pair centreert; CLICK/TAP TO SKIP, reduced-motion = geen opening, no-pop 0.00.
+- Console ALTIJD AAN DE KAST (SPEC-INKHW sectie D+E, Tims ruling): FULL-tier ≥768px hoog, COMPACT-tier eronder (topstrip =
+  header-rail van de pair); per-machine skin TIDE crème/teal · STORM staalblauw · OBSIDIAN zwart lak; amber LED-wells constant;
+  700ms `@property`-ease op de turntable-curve; uniforme reveal-scrim; chassis-slab in de naad; code-panelen op de pair-as.
+- Portrait = bestaand bandpatroon (paneel onder de machine, topstrip met tier-badge, geldstrip, safe-area). Phone-landscape
+  (852×393 e.d.) = gestileerde rotate-gate (arithmetisch: console ≈ .356×hoogte).
+- Gates (alle groen, alle in `vending-run/_orch-r*.mjs` + `_autisk-r*.mjs`, must-fail controls): `_orch-r5-gates` (15 folds ×
+  ready/vending/settled + help + rotate), tierdiff 0.00, nopop 0.00, ease/scrim, headed scrollbar-gate, a11y 45/45, census 0
+  sub-11px, slop 0, separator-gate 0. Gates draaien vanuit `vending-run/`, headed voor overflow, op `vite preview` met marker-check.
+
+### TIM-CALLS (a-o) — beantwoord deze eerst; samen = één copy/art-ronde (themotty/artotty) + korte QA
+a. Zij-machines van de turntable staan buiten de nis met lichtgevende marquee: cullen / dimmen / laten?
+b. Settled-bon + cutscene-SKIP: donker Glass-Box-register houden (brand-QA) of crème hardware (autisk/jesse)?
+c. "MAX WIN" → "PAYOUT CAP"?   d. "COLLECT" → "DONE"/"NEXT VEND" (saldo is al bijgewerkt vóór de knop)?
+e. Geluid bij de opening (TL-buzz/neon) als aparte audio-ronde met re-pin?
+f. "GOLD VEND" als kop boven NET +0.25: drempel of andere kop?   g. "CUTSCENE · ON" → "PACK OPENING · ON"?
+h. Desktop keypad op 1366/1280 toont 3 van 5 kolommen (past niet bij 44px): ~36px keys of cijferrij weg <1440?
+i. LAST VENDS alleen bij ≥1000px hoog: in de bon of van desktop af?
+j. Statusband onder de kast = enig donker glas onder crème chassis: crème maken of bewust laten?
+k. ENTER CODE-readout blijft in de donkere band (crème kost slot-pick op 1366×768).
+l. Phone-landscape heeft geen spel, alleen de rotate-gate. Akkoord?
+m. Portrait toont nergens de 1-in-N goudkans.   n. STORM-caption op 852×393 = 3.75:1 (kleurregister).
+o. Op compact verdwijnt de muntgleuf uit het saldo tenzij "USDC" daar weg mag.
+Ongetest door iedereen: echte iPhone safe-area (`env()` = 0 in desktop Chrome).
+
+### Run-book (kort)
+Tims server = 5283 (NOOIT aanraken); orchestrator 5294, preview 5296, QA 5295-5299; `cd vending-run && npx vite --port N
+--strictPort` detached; `npx tsc --noEmit` + `npx vitest run` (37/37) vanuit `vending-run/`; hashes vendingMath c5fe160b ·
+vendingProvider 79a41988 · vendingAudio 84e26afb; makers committen nooit; commit in de nested `originals/`-repo.
 
 ## 🟧 SESSION 2026-09-01 (avond) — RONDE 6: DE SCHOOLKANTINE · zero-context brief
 
