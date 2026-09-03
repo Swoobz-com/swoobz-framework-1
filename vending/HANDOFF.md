@@ -1267,3 +1267,32 @@ foot` buiten scroller en mask, 10.5:1, string identiek. (3) Bon-fade 32px; help-
 6.83/6.82 via `white-space: pre`; tray rechter-mask 6px; gelijke totals-wells GEWEIGERD op meting (−7.44px op 1024×600).
 Pre-existing (A/B tegen r16 identiek): nopop "worst jump" 18px = mid-dolly camera-sampling, hand-over 0.00.
 **EINDSTAND 2026-09-03: autisk GO op r16 + r17-polish. Presentatiebouw klaar voor Tim. Tim-calls a-o open (zie eerdere blokken).**
+
+### BOUWRONDE 18 = GECOMMIT a60c369 (2026-09-03, orchestrator Fable 5.1) — KEYCAPS + GETYPTE PACK PRICE
+Tim: "de knoppen van de machine zien er niet uit als de preview" + "kunnen mensen een pack price intypen?".
+(1) Keycaps: elke key (.vend-hwkey/.vend-key/.vend-cta/.vend-collect) is nu een verhoogde mechanische toets per skin —
+`capEdge`/`capContact` tokens (`--sk-cap-edge`/`--sk-cap-contact`, rijden op de 700ms ease), CAP_DROP_PX 4, CAP_SINK_PX 2 op
+:active, 3px speculaire lip (GEEN witte wash: die zakte OBSIDIAN-labels 7.24→3.08:1 — de a11y-gate ving het), LED-lampjes in
+counterbore, wells met 1px bezel, disabled = opacity .62 (stil, niet plat). Contrast worst TIDE 12.58 · STORM 8.69 · OBSIDIAN 10.79.
+(2) PACK PRICE `<select>` → `<input inputMode=decimal aria-label="Pack price" class=vend-priceinput>`: draft tijdens focus,
+Enter/blur commit, Escape revert (via ref — stale-closure bug gevangen), komma toegestaan, floor op de cent, provider clamp
+(0.10..balance) + UI-CAP OP 10.00 (ladder-top): ongecapt zou MAX WIN "19999800.00" 7px buiten de well op 1024×600 schilderen
+(control R18-B bewees het). **TIM-CALL (p): speler kan niet boven 10.00 typen.** Box-sizing reset (input content-box vs select
+border-box: 46 vs 44px). Gates: r5 ALL PASS, tierdiff 0.00, A/B 0/1321 boxes, cap 60/60, price 18/18 (door orchestrator zelf
+her-gedraaid op 5294), worst 4/4+3/3, rm 11/11. Shots `vending-run/shots-r18/`.
+BEKEND: `_orch-r16-lib.mjs setPrice()` zoekt nog een `<select>` → r16/r17 worst-case-arm dood (fix in r19); census 44px-query
+mist `input`. LAW: geen backticks in de CSS-template-literal (comment-backtick = 29 JSX-fouten 1400 regels verderop).
+
+### DESKTOP-AUDIT (autisk, 2026-09-03) — Tim: "op desktop heel veel ruimte, alignment nog niet goed"
+Gemeten op r17-dist (`vending-run/shots-audit-desktop/OVERLAY-*.png`, `_autisk-desk-*.json/.mjs`). Console-grid zelf is EXACT
+(13 kinderen dL/dR 0.00, ritme 6px, lampjes gecentreerd, flush 0.00) — het probleem zit BUITEN de pair:
+A1 `--vend-cab` cap 520 → boven 1010px hoogte groeit niets: 1920×1080 = 24% schermoppervlak, 2560×1440 = 13.7% (920px muur per kant).
+A2 compositie top-gepind (`align-items:flex-start`): midY −31 (1920) / −211 (2560), 96/456px dode vloer.
+A3 alkoof-plate groeit door cover-clamp tot 5375px → nis 2.1× de pair op 2560 (pins ≤.02 groen: gates meten pin-fout, niet ratio).
+A4 ENTER CODE + keypad = stage-breedte, 66-80px smaller dan de pair per kant, matchen geen enkele rand; preview zet de code-plaat
+NAAST de pair als derde paneel — precies in de lege gutter. A5 1366×768 keypad toont 3/5 kolommen (Tim-call h).
+B1 136px lege crème onderin de console op 1920+ (content top-anchored). B2 BALANCE-well eigen rechterstop (979.58 vs 966.27).
+B3 TOTAL/MAX WIN 44/56 (Δ21px). B4 pijlen 80-91px onder pair-midden (`top:44%` op .vend-stage). B5 1px stagger codebar/keypad.
+B6 vier key-lettergroottes (11/13/13.56/16). B7 hint-regel wrapt anders per fold. C1-C10 nits (settled-gat 108px, bon 2.47px over
+de kast, bon-top mid-rij B, CLEAR-key maat, ENTER CODE-well 29px in 44px bar, 1280×720 verliest de picker = Tim-call).
+→ BOUWRONDE 19 (codotty) gedispatcht: A1-A4 + B1-B6 + C1-C6 + lib-fix; A5/C10 geparkeerd op Tim.
