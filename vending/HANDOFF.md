@@ -1314,3 +1314,13 @@ boxes · measure sub11 0/under44 0 op 10 folds · groups 7/7. `_orch-r5-a11y.mjs
 ORCHESTRATOR-RESIDU → r19b (gedispatcht): console-groepen zweven als blok met 115-190px lege crème boven én onder (nameplate moet
 op de top-schroeven, foot op de bodem); derde plaat 633-788px leeg onder de hint → content-hoogte, flush top; type op 2560 leest
 te klein → FULL-type schaalt met --vend-cab tot 1.3× op 780.
+
+### BOUWRONDE 19b = GECOMMIT (2026-09-03) — CONSOLE-VULLING · DERDE PLAAT CONTENT-HOOGTE · TYPE-SCHAAL OP WIDE
+`CONSOLE_EDGE_AIR_PX 20` vast, `.vend-console-air` cap `calc(--vend-cab × .09)` (`CONSOLE_AIR_MAX_FRAC`), `justify-content: safe center`
+→ nameplate op de top-schroeven, foot op de bodem; top-air = bottom-air 22/22/22/57 op 1366/1440/1920/2560, groep-air 12.8/28/58.6/70.2.
+Derde plaat `height:auto` (279-292px), top = console-top 0.00, ▶ 8px voorbij de plaat, midlijn ≤.02. `--vend-ts = clamp(1, 1+(cab/520−1)×.6, 1.3)`
+root-scoped op FULL: key-faces/wells/CTA/nameplate/caption ×1.0; stepper-labels ×.5-share (anders 2e regel op 1920); ENTER CODE-rij
+×.3-share (anders ellipsis). Census 0 wrap-changes/0 sub-11px op 4 folds; r18-worst 6/6 (1920+2560 toegevoegd). LAW nogmaals gebeten:
+backtick in CSS-comment. Shots `vending-run/shots-r19b/`. **DESKTOP = KLAAR VOOR TIMS BLIK op 5283** (`npm run dev` in vending-run).
+OPEN: derde plaat is klein t.o.v. de preview (daar mural erboven — art-call themotty/artotty); Tim-call (p) typ-cap 10.00; Tim-calls a-o
+staan nog; 1280×720 verliest de picker (C10).
