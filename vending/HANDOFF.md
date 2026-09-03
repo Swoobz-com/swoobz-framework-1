@@ -1336,3 +1336,15 @@ option-2?** FOUTEN → r19c: settled derde plaat houdt READY-hoogte (64px gat); 
 mark); stepper −/+ en CLEAR zonder ts-share (13 vs 16.9px in gelijke caps); hint 3 regels + orphan "·" op 1366×768; pair zelf 45-53px
 te hoog (codotty mat het content-blok); 1280×720 pijlen +21.97 (non-wide, onaangeraakt). ¹ Cap 520→780 = freeze-punt verplaatst
 naar vh ≥1258, aandeel daalt nog steeds met de monitor. Evidence `vending-run/shots-audit-desktop-r19b/`.
+
+### BOUWRONDE 19c = GECOMMIT (2026-09-03) — autisk-blockers dicht
+Bon = r17-ontwerp × `max(1, cab/520)` (transform, bodem-verankerd op r17's plateau-lijn): card→plateau 0.2403·cab op 1366/1440/1920/
+2560, inset L/R gelijk ≤.05, 20-pack hoge kaart PASS ×3; bon-top blijft mid-rij B (shelf-lijn kost −14% hoogte < 307px vloer — open nit).
+Derde plaat houdt codebar+hint in ELKE fase (idle `· · ·`, CLEAR dood buiten ready; slop-gate verwierp mijn `—`), air 13/13. Pijlen
+`CODE_PLATE_GAP 68` → ◀/▶ 8px van de pair, midlijn ≤.02, ▶→plaat 16; compact-freeze OPGEHEVEN voor alleen de twee pijl-boxen (1280×720
+/1366×760/1024×600 −22/−22/−25px → midlijn ≤.02). Line-heights × --vend-ts; −/+/CLEAR op key-face-schaal (16.9 @2560); hint 2 nowrap-
+helften. **ORCHESTRATOR-CALL LCENTRECOST-0903: pair centreren kostte 665→598 kast op 1920 (tegen Tims klacht) → GEVETOD; kast-maten
+r19b behouden (451.6/541.9/665/780), centreer-marge `max(0, min(M, 100dvh−108−canvasH))` = alleen gratis (2560 Δ0; 1366/1440/1920
+−45/−48/−50 geaccepteerd).** Gates: r5 ALL PASS · tierdiff 0.00 · A/B portrait 0 · type 0 wrap · r18 60/60·18/18·6/6 · settled/20pack
+PASS · nopop hand-over ≤.07. Shots `vending-run/shots-r19c/`. NEXT: autisk blind re-audit van HEAD (optioneel) → Tim kijkt op 5283.
+OPEN Tim-calls: a-o · (p) typ-cap 10.00 · (q) rechterkolom onder de code-plaat (mural?) · C10 1280×720 zonder picker.
