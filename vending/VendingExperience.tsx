@@ -14,7 +14,7 @@
  * total (only the numbers differ); win/loss CTA treatment is symmetric; no
  * auto-repeat (every vend is an explicit press). No em-dashes in copy.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SHELF_LETTERS, SLOT_COLUMNS, slotCode, VendingMachineCanvas } from './VendingMachineCanvas'
 import {
   playBuildTick,
@@ -32,6 +32,7 @@ import {
   GOLD_ONE_IN_BY_TIER,
   MAX_PACKS,
   MIN_PACKS,
+  ONE_X_BPS,
   PACK_MAX_MULTIPLIER_BPS_BY_TIER,
   settlePackPayout,
   TIER_ORDER,
@@ -96,24 +97,18 @@ const PRICE_LADDER: readonly bigint[] = [
  *  The floor is free: the provider already clamps to MIN_WAGER (0.10), which is
  *  the ladder's first rung, so the UI and the money agree without being told.
  *
- *  THE CEILING IS A UI CAP AND IT IS A MEASURED ONE, not a preference. The
- *  provider clamps a wager to the BALANCE (1000.00 at open), and the totals row
- *  is laid out on a CONSTANT worst case — `totBasis(MAXWIN_MAX_CHARS)` with
- *  MAXWIN_MAX_CHARS = 9, i.e. "200000.00" = 20 packs x 10.00 x 1000x, which r16
- *  measured as fitting with 3.08px of slack at the tightest fold. A typed
- *  1000.00 makes MAX WIN "20000000.00" — TWELVE characters, 21.6px of amber
- *  painted straight over the well's rim onto the plate, on exactly the fold
- *  jesse already filed that defect on once. Widening the wells is not available
- *  either: r17 MEASURED equal-width totals wells and they came out 7.44px SHORT
- *  at 1024x600.
- *  So the typed value is capped at the ladder's top rung. The cap is in the UI
- *  only — no provider state, no money file, no reducer changes — and it is a
- *  MODULE CONST derived from the ladder, so raising the ladder raises the cap
- *  and nothing else has to be remembered. Entering more is not an error: the
- *  readout re-reads from committed state and visibly SNAPS to 10.00, which is
- *  the same feedback the provider's own balance clamp gives. */
+ *  THE CEILING IS THE PROVIDER'S, AND ONLY THE PROVIDER'S. R20 (Tim: "remove
+ *  the cap price"): r18 capped the typed value at the ladder's top rung
+ *  (10.00) because the totals row was laid out on a constant worst case
+ *  ("200000.00", 9 characters) and a typed 1000.00 painted MAX WIN
+ *  "20000000.00" 21.6px over the well's rim at 1024x600. That cap is gone.
+ *  wagerReducer's clamp (MIN_WAGER .. balance) is the one bound left, the
+ *  money files are untouched, and the wells stop PROMISING a width: every
+ *  money readout on the console is a MoneyLed, which measures its string
+ *  against the well it sits in and steps the type down to the largest size
+ *  that fits (floor 11px, the census floor); where even 11px cannot hold the
+ *  string it falls back to the compact money form ("20.0M"). See MoneyLed. */
 const PRICE_TYPED_MIN = PRICE_LADDER[0]
-const PRICE_TYPED_MAX = PRICE_LADDER[PRICE_LADDER.length - 1]
 /** USDC is 6-decimal; a cent is 10_000 lamports. */
 const USDC_CENT_LAMPORTS = 10_000n
 
@@ -140,7 +135,6 @@ function parseTypedPrice(raw: string): bigint | null {
   }
   v = (v / USDC_CENT_LAMPORTS) * USDC_CENT_LAMPORTS
   if (v < PRICE_TYPED_MIN) v = PRICE_TYPED_MIN
-  if (v > PRICE_TYPED_MAX) v = PRICE_TYPED_MAX
   return v
 }
 
@@ -1585,8 +1579,30 @@ const SAFE_BOTTOM_PX = 3
  *  Advance is Geist Mono's 0.6em at the wells' 12px, which is the size the
  *  spec floors money digits at and the size they keep. */
 const MONEY_CH_PX = 12 * 0.6
+/** R20. These two are the totals row's SPLIT basis - how the fixed row is
+ *  shared between the two wells - and nothing more. Until r20 they were also
+ *  the promise that the widest string fits at the authored size, which held
+ *  only because the typed price was capped at 10.00. With the cap gone the
+ *  worst case is a function of the BALANCE x MAX_PACKS x the armed tier's top
+ *  multiplier (worstCaseTotals() below, published on the row as data-worst-*)
+ *  and it is MoneyLed that guarantees the fit, string by string. The split is
+ *  kept at r16's numbers because the compact tier is FROZEN (A/B: 0 boxes
+ *  moved) and on the wide tier the columns are equal anyway. */
 const TOTAL_MAX_CHARS = 6
 const MAXWIN_MAX_CHARS = 9
+/** R20. The true worst case the two totals wells can be asked to show, from
+ *  the state that bounds it: the provider clamps a typed price to the balance,
+ *  the pack count to MAX_PACKS, and the armed machine's table tops out at its
+ *  own multiplier. Presentation only (a gate anchor + the fit's contract);
+ *  no money path reads it. */
+function worstCaseTotals(
+  balanceLamports: bigint,
+  tier: VendingTierId,
+): { total: string; maxWin: string } {
+  const total = balanceLamports * BigInt(MAX_PACKS)
+  const maxWin = (total * PACK_MAX_MULTIPLIER_BPS_BY_TIER[tier]) / ONE_X_BPS
+  return { total: formatUsdc(total), maxWin: formatUsdc(maxWin) }
+}
 /** Well chrome = padding both sides + the 1.5px rim both sides. */
 const WELL_PAD_FULL = 8
 const WELL_PAD_COMPACT = 4
@@ -1793,6 +1809,11 @@ const SETTLED_CARD_W_PX = Math.round(SETTLED_CARD_BODY_SHARE * 436)
  *  stacked under the same pair disagreed about their own left edge by a pixel.
  *  One number; each plate subtracts its own border from it. */
 const PLATE_INSET_PX = 12
+/** R20 · TASK B. The URL flag that builds the TALL third plate (?plate=tall)
+ *  and the plate's bottom padding in that mode: the fastener pair (6px in,
+ *  9px across) sits in it, the ledger well stops above it. */
+const PLATE_TALL_FLAG = 'tall'
+const PLATE_TALL_FOOT_PAD_PX = 21
 /** R19 · B6. ONE size for every KEY FACE on the machine — the keypad's A-D
  *  and 1-5, CLEAR, the help key's "?" and the stepper keys. It was four sizes
  *  (14 / 12 / 16 / 11) on caps that are all the same 44px atom, which is the
@@ -2113,11 +2134,216 @@ function Led({
   return (
     <span
       className={`vend-ledwell${coin ? ' has-coin' : ''}${className ? ` ${className}` : ''}`}
-      style={{ fontSize: size, ...style }}
+      /* R20: the authored size x the fit factor MoneyLed publishes (1 for a
+         plain Led, so nothing else on the machine changes size). The
+         !important tier rules multiply by the same var. */
+      style={{ fontSize: `calc(${size}px * var(--vend-fit, 1))`, ...style }}
     >
       {children}
       {coin && <span aria-hidden className="vend-coinslot" />}
     </span>
+  )
+}
+
+/* ── R20 · TASK A · FIT-TO-WELL ──────────────────────────────────────────────
+   The typed price has no UI cap any more, so a money well can be asked to show
+   "20000000.00" (balance 1000 x 20 packs x HARD's 1000x) in a box that was cut
+   for "200000.00". The well does not grow (the split is frozen, see
+   TOTAL_MAX_CHARS) and the row does not blank-fill: the STRING is measured in
+   the well's own font (canvas measureText at the natural size, tracking added
+   per glyph) against the well's inner width, and the type steps down to the
+   largest size that fits, floored at FIT_FLOOR_PX - the same 11px every other
+   face on the machine is censused against. If even the floor cannot hold it
+   the readout falls back to the compact money form (formatUsdcCompact:
+   "20.0M"; the unit label beside the well is unchanged). Which wells hit the
+   fallback on which folds is a MEASURED fact reported per round, not a
+   surprise: at 1024x600 the MAX WIN well is 68px inside its rims and the
+   TOTAL well 47px, so the worst case reads "20.0M" and "20.0K" there and full
+   digits everywhere else.
+   The fit is geometry answering a string's WIDTH; it reads nothing about wins,
+   streaks or session (RG-C5) and applies identically to a stake and a payout.
+   'self' measures the well's own content box (the totals and BALANCE wells are
+   flex items with a px basis or min-width:0, so their box is the row's, not
+   the string's); 'row' measures the room the PARENT row leaves beside the
+   well's same-line siblings (the VEND key, whose well is content-sized). */
+const FIT_FLOOR_PX = 11
+/** The compact units, largest first. 6-decimal lamports. */
+const COMPACT_MONEY_UNITS: readonly { div: bigint; suffix: string }[] = [
+  { div: 1_000_000_000_000_000n, suffix: 'B' },
+  { div: 1_000_000_000_000n, suffix: 'M' },
+  { div: 1_000_000_000n, suffix: 'K' },
+]
+/** "20.0M" / "2.5K": one decimal, rounded DOWN, or null under 1,000. */
+function formatUsdcCompact(lamports: bigint): string | null {
+  const neg = lamports < 0n
+  const abs = neg ? -lamports : lamports
+  for (const u of COMPACT_MONEY_UNITS) {
+    if (abs >= u.div) {
+      const whole = abs / u.div
+      const tenth = (abs % u.div) / (u.div / 10n)
+      return `${neg ? '-' : ''}${whole}.${tenth}${u.suffix}`
+    }
+  }
+  return null
+}
+let fitCtx: CanvasRenderingContext2D | null = null
+function measureRun(text: string, cs: CSSStyleDeclaration, fontPx: number, trackingPx: number): number {
+  if (!fitCtx) fitCtx = document.createElement('canvas').getContext('2d')
+  if (!fitCtx) return 0
+  fitCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${fontPx}px ${cs.fontFamily}`
+  return fitCtx.measureText(text).width + trackingPx * text.length
+}
+type FitAvail = 'self' | 'row'
+/** Horizontal chrome (border + padding) of an element, layout px. */
+function hChrome(cs: CSSStyleDeclaration): number {
+  return (
+    parseFloat(cs.borderLeftWidth) +
+    parseFloat(cs.borderRightWidth) +
+    parseFloat(cs.paddingLeft) +
+    parseFloat(cs.paddingRight)
+  )
+}
+/** Content width in LAYOUT px from the computed style - never from a client
+ *  rect. The opening camera is a transform on an ancestor, and a rect taken
+ *  mid-dolly is the box scaled down: a fit computed from it shrinks a readout
+ *  that fits and never recovers, because a transform ending does not resize
+ *  anything a ResizeObserver watches (the r19 "transform-scale trap"). */
+function contentWidthPx(el: Element): number {
+  const cs = getComputedStyle(el)
+  const w = parseFloat(cs.width)
+  if (Number.isNaN(w)) return 0
+  return cs.boxSizing === 'border-box' ? w - hChrome(cs) : w
+}
+function fitAvailPx(el: HTMLElement, mode: FitAvail): number {
+  if (mode === 'self') return contentWidthPx(el)
+  const par = el.parentElement
+  if (!par) return 0
+  const pcs = getComputedStyle(par)
+  let room = contentWidthPx(par)
+  const gap = parseFloat(pcs.columnGap) || 0
+  const me = el.getBoundingClientRect()
+  for (const sib of Array.from(par.children)) {
+    if (sib === el) continue
+    const scs = getComputedStyle(sib)
+    if (scs.position === 'absolute' || scs.position === 'fixed' || scs.display === 'none') continue
+    const r = sib.getBoundingClientRect()
+    // same line as the well? (rects compare transform-invariantly)
+    if (r.width <= 0 || r.bottom <= me.top || r.top >= me.bottom) continue
+    const sw = parseFloat(scs.width)
+    room -= (Number.isNaN(sw) ? 0 : sw) + (parseFloat(scs.marginLeft) || 0) + (parseFloat(scs.marginRight) || 0) + gap
+  }
+  return room - hChrome(getComputedStyle(el))
+}
+/** The fit itself, shared by the console wells (MoneyLed) and the receipt's
+ *  hero lines (FitLine). Returns the factor to multiply the authored size by
+ *  and whether the compact form (if any) is the one to show. */
+function useFitRun(
+  ref: React.RefObject<HTMLElement | null>,
+  full: string,
+  short: string | null,
+  avail: FitAvail,
+): { fit: number; compact: boolean } {
+  const [fit, setFit] = useState(1)
+  const fitRef = useRef(1)
+  const [compact, setCompact] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let alive = true
+    const run = (): void => {
+      if (!alive) return
+      const cs = getComputedStyle(el)
+      const cur = parseFloat(cs.fontSize)
+      if (!cur) return
+      const natural = cur / fitRef.current
+      const trackingNat = ((parseFloat(cs.letterSpacing) || 0) * natural) / cur
+      const room = fitAvailPx(el, avail)
+      if (room <= 0) return
+      const wFull = measureRun(full, cs, natural, trackingNat)
+      let nextCompact = false
+      let k = 1
+      if (wFull > room) {
+        k = room / wFull
+        if (natural * k < FIT_FLOOR_PX) {
+          if (short !== null) {
+            nextCompact = true
+            const wShort = measureRun(short, cs, natural, trackingNat)
+            k = wShort > room ? Math.max(FIT_FLOOR_PX / natural, room / wShort) : 1
+          } else {
+            k = FIT_FLOOR_PX / natural
+          }
+        }
+      }
+      k = Math.min(1, Math.floor(k * 1000) / 1000)
+      if (Math.abs(k - fitRef.current) > 0.0005) {
+        fitRef.current = k
+        setFit(k)
+      }
+      setCompact((c) => (c === nextCompact ? c : nextCompact))
+    }
+    run()
+    const ro = new ResizeObserver(run)
+    ro.observe(el)
+    if (el.parentElement) ro.observe(el.parentElement)
+    // Geist Mono arrives after first paint; the fallback face measures wider.
+    void document.fonts?.ready.then(run)
+    return () => {
+      alive = false
+      ro.disconnect()
+    }
+  }, [ref, full, short, avail, fit])
+  return { fit, compact }
+}
+function MoneyLed({
+  lamports,
+  size = 15,
+  coin = false,
+  className,
+  avail = 'self',
+}: {
+  lamports: bigint
+  size?: number
+  coin?: boolean
+  className?: string
+  avail?: FitAvail
+}): React.ReactElement {
+  const ref = useRef<HTMLSpanElement | null>(null)
+  const full = formatUsdc(lamports)
+  const short = formatUsdcCompact(lamports)
+  const { fit, compact } = useFitRun(ref, full, short, avail)
+  return (
+    <span
+      ref={ref}
+      className={`vend-ledwell${coin ? ' has-coin' : ''}${className ? ` ${className}` : ''}`}
+      style={{ fontSize: `calc(${size}px * var(--vend-fit, 1))`, ['--vend-fit' as string]: String(fit) }}
+    >
+      {compact && short !== null ? short : full}
+      {coin && <span aria-hidden className="vend-coinslot" />}
+    </span>
+  )
+}
+/** R20. A one-line text block that steps its authored size down to fit its
+ *  own content box (floor FIT_FLOOR_PX, no compact form): the receipt's PAID
+ *  OUT and NET lines, which at 40px / 20px cannot hold a 20,000,000.00 payout
+ *  on the 226px card a 1024x600 fold draws. Everything else about the line
+ *  (colour, weight, tracking) is the caller's. */
+function FitLine({
+  text,
+  size,
+  className,
+  style,
+}: {
+  text: string
+  size: number
+  className?: string
+  style?: React.CSSProperties
+}): React.ReactElement {
+  const ref = useRef<HTMLDivElement | null>(null)
+  const { fit } = useFitRun(ref, text, null, 'self')
+  return (
+    <div ref={ref} className={className} style={{ ...style, fontSize: `calc(${size}px * var(--vend-fit, 1))`, ['--vend-fit' as string]: String(fit) }}>
+      {text}
+    </div>
   )
 }
 
@@ -3667,39 +3893,40 @@ function SettledPanel({
               ? 'PAID OUT'
               : 'NO RETURN'}
         </div>
-        <div
+        {/* R20: FitLine - the line fits the card (a 20,000,000.00 payout is
+            264px at 40px on a 226px card at 1024x600); size only, floor 11. */}
+        <FitLine
+          size={40}
+          text={formatUsdc(outcome.totalPayoutLamports)}
           style={{
             fontFamily: T.mono,
             fontWeight: 800,
-            fontSize: 40,
             textAlign: 'center',
             // Gold ONLY on a net win (RG-C2: a partial-loss return must not
             // wear win styling).
             color: netWin ? T.gold : T.text,
             margin: '6px 0 2px',
           }}
-        >
-          {formatUsdc(outcome.totalPayoutLamports)}
-        </div>
+        />
         {/* Symmetric net delta, now the hero line under the payout: identical
             size, weight and layout win or loss — only the sign and the
             class-keyed color differ (RG-C2). */}
-        <div
+        <FitLine
+          size={20}
+          text={`NET ${
+            netWin
+              ? `+${formatUsdc(outcome.totalPayoutLamports - outcome.totalWagerLamports)}`
+              : `−${formatUsdc(outcome.totalWagerLamports - outcome.totalPayoutLamports)}`
+          }`}
           style={{
             fontFamily: T.mono,
-            fontSize: 20,
             fontWeight: 800,
             letterSpacing: '0.04em',
             color: netWin ? T.gold : T.text,
             textAlign: 'center',
             marginTop: 2,
           }}
-        >
-          NET{' '}
-          {netWin
-            ? `+${formatUsdc(outcome.totalPayoutLamports - outcome.totalWagerLamports)}`
-            : `−${formatUsdc(outcome.totalWagerLamports - outcome.totalPayoutLamports)}`}
-        </div>
+        />
         {/* Secondary meta: the factor lives here now (F1), with the stake and
             the gold count. */}
         <div
@@ -4015,6 +4242,15 @@ export function VendingExperience(): React.ReactElement {
   // gives the other two tiers.
   const [wideFold, setWideFold] = useState(
     () => typeof window !== 'undefined' && wideFoldFor(window.innerWidth, window.innerHeight),
+  )
+  // R20 · TASK B. The TALL third plate is an OPTION Tim asked to see, behind a
+  // URL flag (?plate=tall) so the default build is unchanged without it. Read
+  // once: a flag is not a fold, it does not change on resize.
+  const plateTall = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('plate') === PLATE_TALL_FLAG,
+    [],
   )
   useEffect(() => {
     const apply = (): void => setWideFold(wideFoldFor(window.innerWidth, window.innerHeight))
@@ -4666,6 +4902,8 @@ export function VendingExperience(): React.ReactElement {
   // row is the round the player has not seen yet — hold it back with the
   // balance or LAST VENDS becomes the spoiler instead.
   const historyRows = revealPending ? state.history.slice(1) : state.history
+  // R20: the totals row's worst case for the ARMED machine (gate anchor).
+  const worstTotals = worstCaseTotals(state.balanceLamports, state.selectedTier)
   /* R7 · blocker 2. Same two alphas RevealScrim uses, same states: the rip's
      lighter veil while the cards are still turning, the receipt's deeper one
      once the verdict is on screen, and nothing at all in ready or vending. */
@@ -5002,7 +5240,7 @@ export function VendingExperience(): React.ReactElement {
             <span className="vend-cta-phrase">{`VEND ${state.packCount} PACK${state.packCount > 1 ? 'S' : ''}`}</span>
             <span className="vend-cta-sep">{' · '}</span>
           </span>
-          <Led size={16}>{formatUsdc(c.totalCostLamports)}</Led>
+          <MoneyLed size={16} lamports={c.totalCostLamports} avail="row" />
         </>
       )}
     </button>
@@ -5364,7 +5602,7 @@ export function VendingExperience(): React.ReactElement {
   return (
     <div
       ref={rootRef}
-      className={`vend-root${openingOn ? ' vend-opening' : ''}${consoleAttached ? ' vend-attached' : ''}${wideLayout ? ' vend-wide' : ''}`}
+      className={`vend-root${openingOn ? ' vend-opening' : ''}${consoleAttached ? ' vend-attached' : ''}${wideLayout ? ' vend-wide' : ''}${codePlate && plateTall ? ' vend-plate-tall' : ''}`}
       style={{
         ['--tier-led' as string]: TIER_ROOMS[tier].led,
         ['--room-scrim-near' as string]: scrimNear(TIER_ROOMS[tier].scrim),
@@ -7759,6 +7997,87 @@ export function VendingExperience(): React.ReactElement {
             line-height: 15px;
             letter-spacing: 0;
           }
+          /* ── R20 · TASK B · THE TALL PLATE (?plate=tall) ──────────────────
+             Tim: "show me option for taller plate". The third plate runs to
+             the pair's BOTTOM edge like the console does (height = the console's
+             own --vend-cab fraction, so the two bottoms cannot drift), its
+             content stays one top-anchored group, and the lower area is a
+             fifth, 1fr grid row: the LAST VENDS ledger - a recessed LED well in
+             the totals wells' exact material (dark face, --sk-line rim, the
+             r18 1px bezel), skin-constant by law (SPEC-INKHW D2). The console
+             foot's own history readout is not built in this mode, so the
+             session's vends are stated once. Two fasteners at the plate's
+             bottom corners, in the padding, mirroring the top pair. */
+          .vend-root.vend-wide.vend-plate-tall .vend-codepanel {
+            height: calc(var(--vend-cab) * ${CONSOLE_GEOM.h.toFixed(5)});
+            grid-template-rows: auto ${KEYPAD_KEY_PX}px auto auto minmax(0, 1fr);
+            padding-bottom: ${PLATE_TALL_FOOT_PAD_PX}px;
+          }
+          .vend-plate-tall .vend-codepanel > .vend-screw.is-bl { top: auto; bottom: 6px; left: 6px; }
+          .vend-plate-tall .vend-codepanel > .vend-screw.is-br { top: auto; bottom: 6px; right: 6px; }
+          .vend-plate-ledger {
+            grid-row: 5;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 2px;
+          }
+          .vend-plate-ledger-label {
+            font-family: "Geist Mono", ui-monospace, monospace;
+            font-size: calc(12px * var(--vend-ts, 1));
+            line-height: calc(15px * var(--vend-ts, 1));
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            color: var(--sk-ink);
+            text-align: center;
+          }
+          .vend-plate-ledger-well {
+            flex: 1 1 0;
+            min-height: 0;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            padding: 8px 10px 0;
+            border: 1.5px solid var(--sk-line);
+            border-radius: 7px;
+            background: linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
+            box-shadow:
+              inset 0 2px 5px rgba(0,0,0,0.8),
+              inset 0 -1px 0 rgba(255,255,255,0.05),
+              inset 0 0 0 1px var(--sk-well-rim),
+              0 1px 0 rgba(255,255,255,0.55),
+              0 0 0 1px var(--sk-cap-edge);
+          }
+          /* The cut edge: overflow hidden under the receipt's own 32px fade,
+             a bottom pad longer than the fade so a row that DOES fit is fully
+             opaque. No scrollbar - the ledger is a readout, not a scroller. */
+          .vend-plate-ledger-list {
+            flex: 1 1 0;
+            min-height: 0;
+            overflow: hidden;
+            padding-bottom: ${RECEIPT_FADE_PX + 6}px;
+            -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
+            mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
+          }
+          .vend-plate-ledger-row,
+          .vend-plate-ledger-empty {
+            display: flex;
+            flex-wrap: wrap;
+            column-gap: 10px;
+            font-family: "Geist Mono", ui-monospace, monospace;
+            font-size: calc(12px * var(--vend-ts, 1));
+            line-height: calc(15px * var(--vend-ts, 1));
+            font-weight: 700;
+            letter-spacing: 0;
+            color: ${T.dim};
+            padding: 4px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+          }
+          .vend-plate-ledger-row > .vend-nb:last-child { margin-left: auto; }
+          .vend-plate-ledger-row.is-won { color: ${T.amber}; text-shadow: 0 0 6px ${T.amberGlow}; }
+          .vend-plate-ledger-row.is-gold { color: ${T.gold}; text-shadow: 0 0 6px ${T.amberGlow}; }
+          .vend-plate-ledger-empty { border-bottom: 0; letter-spacing: 0.06em; justify-content: center; }
           /* R19c · item 3: no wide override for ▶ any more. The base
              .vend-attached .vend-arrow-next rule seats it PAIR_ARROW_GAP_PX
              off the console - the mirror of ◀ off the cabinet - and the plate
@@ -7975,15 +8294,15 @@ export function VendingExperience(): React.ReactElement {
             .vend-attached .vend-console-mark { font-size: calc(clamp(14px, var(--vend-cab) * 0.048, 21px) * var(--vend-ts)); }
             .vend-attached .vend-console-ballabel { font-size: calc(12px * var(--vend-ts)); line-height: calc(13px * var(--vend-ts)); }
             .vend-attached .vend-console-balrow { font-size: calc(12px * var(--vend-ts)); }
-            .vend-attached .vend-console-balrow .vend-ledwell { font-size: calc(15px * var(--vend-ts)) !important; }
+            .vend-attached .vend-console-balrow .vend-ledwell { font-size: calc(15px * var(--vend-ts) * var(--vend-fit, 1)) !important; }
             /* THE STEPPER LABELS take half the factor (1.15 at cab 780): at the
                full 1.3 "PACKS THIS VEND · MAX 20 AT ONCE" broke onto its
                authored second line at 1920x1080 where HEAD set it on one. */
             .vend-attached .vend-console-label { font-size: calc(12px * (1 + (var(--vend-ts) - 1) * 0.5)); line-height: calc(14px * (1 + (var(--vend-ts) - 1) * 0.5)); }
             .vend-attached .vend-console-tot > span:first-child { font-size: calc(12px * var(--vend-ts)); line-height: calc(13px * var(--vend-ts)); }
-            .vend-attached .vend-console-tot .vend-ledwell { font-size: calc(12px * var(--vend-ts)) !important; }
+            .vend-attached .vend-console-tot .vend-ledwell { font-size: calc(12px * var(--vend-ts) * var(--vend-fit, 1)) !important; }
             .vend-attached .vend-console .vend-cta { font-size: calc(clamp(11px, var(--vend-cab) * 0.0305, 16px) * var(--vend-ts)) !important; line-height: calc(${CTA_LINE_PX}px * var(--vend-ts)); }
-            .vend-attached .vend-console .vend-cta .vend-ledwell { font-size: calc(14px * var(--vend-ts)) !important; line-height: calc(${CTA_WELL_LINE_PX}px * var(--vend-ts)); }
+            .vend-attached .vend-console .vend-cta .vend-ledwell { font-size: calc(14px * var(--vend-ts) * var(--vend-fit, 1)) !important; line-height: calc(${CTA_WELL_LINE_PX}px * var(--vend-ts)); }
             .vend-attached .vend-console .vend-machine-caption { font-size: calc(12px * var(--vend-ts)); line-height: calc(14px * var(--vend-ts)); }
             .vend-attached .vend-console-legal { font-size: calc(11px * var(--vend-ts)); line-height: calc(12px * var(--vend-ts)); }
             .vend-attached .vend-codepanel-label { font-size: calc(12px * var(--vend-ts)); line-height: calc(15px * var(--vend-ts)); }
@@ -8609,7 +8928,7 @@ export function VendingExperience(): React.ReactElement {
             clip-path: inset(50%);
             white-space: nowrap;
           }
-          .vend-console .vend-cta .vend-ledwell { font-size: 14px !important; }
+          .vend-console .vend-cta .vend-ledwell { font-size: calc(14px * var(--vend-fit, 1)) !important; }
           /* The corner fasteners are at 6px and the plate's padding is 9px, so
              the top-left screw crossed the BALANCE legend ("(o)ALANCE" in the
              first frame). The label is inset off the screws; the well below it
@@ -9381,9 +9700,7 @@ export function VendingExperience(): React.ReactElement {
                     "USDC", and the unit stays ink on the enamel beside the
                     readout rather than inside the LED well. */}
                 <span className="vend-console-balrow">
-                  <Led size={15} coin>
-                    {formatUsdc(displayBalanceLamports)}
-                  </Led>
+                  <MoneyLed size={15} coin lamports={displayBalanceLamports} />
                   USDC
                 </span>
               </div>
@@ -9446,14 +9763,21 @@ export function VendingExperience(): React.ReactElement {
                 </div>
                 {packsStepper}
               </div>
-              <div className="vend-console-totals">
+              <div
+                className="vend-console-totals"
+                /* R20: the row's true worst case (balance x MAX_PACKS x the
+                   armed tier's top multiplier), published for the gate. The
+                   wells fit whatever they are given; see MoneyLed. */
+                data-worst-total={worstTotals.total}
+                data-worst-maxwin={worstTotals.maxWin}
+              >
                 <div className="vend-console-tot">
                   <span>TOTAL</span>
-                  <Led size={12}>{formatUsdc(c.totalCostLamports)}</Led>
+                  <MoneyLed size={12} lamports={c.totalCostLamports} />
                 </div>
                 <div className="vend-console-tot">
                   <span>MAX WIN</span>
-                  <Led size={12}>{formatUsdc(c.maxWinLamports)}</Led>
+                  <MoneyLed size={12} lamports={c.maxWinLamports} />
                 </div>
               </div>
               </ConsoleGroup>
@@ -9471,7 +9795,7 @@ export function VendingExperience(): React.ReactElement {
                   {cutsceneToggle}
                   {helpButton}
                 </div>
-              {historyRows.length > 0 && (
+              {historyRows.length > 0 && !(codePlate && plateTall) && (
                 <div className="vend-console-history">
                   {historyRows.slice(0, 8).map((h, i) => (
                     <div
@@ -9731,6 +10055,42 @@ export function VendingExperience(): React.ReactElement {
               )}
               {keypad}
               {codePlate && slotCodeHint}
+              {/* R20 · TASK B. On the TALL plate the lower area is a recessed
+                  LED ledger of the session's vends, newest first (the
+                  provider prepends; the un-revealed round is held back the
+                  same way the foot's readout holds it). Each row is the one
+                  literal "3 PACKS · 3.00 → 0.50 · 0.16x" as three nowrap
+                  facts with the separators in textContent and out of the
+                  paint (the r14 idiom), so a long row wraps between whole
+                  facts and never on a "·". Rows that do not fit are cut
+                  under the receipt's 32px fade, not razored. */}
+              {codePlate && plateTall && (
+                <div className="vend-plate-ledger">
+                  <span className="vend-plate-ledger-label">LAST VENDS</span>
+                  <div className="vend-plate-ledger-well">
+                    <div className="vend-plate-ledger-list">
+                      {historyRows.length === 0 ? (
+                        <span className="vend-plate-ledger-empty">NO VENDS YET</span>
+                      ) : (
+                        historyRows.map((h, i) => (
+                          <span
+                            key={i}
+                            className={`vend-plate-ledger-row${h.goldCount > 0 ? ' is-gold' : h.won ? ' is-won' : ''}`}
+                          >
+                            <span className="vend-nb">{`${h.packCount} PACK${h.packCount > 1 ? 'S' : ''}`}</span>
+                            <span className="vend-sep-vh">{' · '}</span>
+                            <span className="vend-nb">{`${formatUsdc(h.totalWagerLamports)} → ${formatUsdc(h.totalPayoutLamports)}`}</span>
+                            <span className="vend-sep-vh">{' · '}</span>
+                            <span className="vend-nb">{formatMultiplier(h.aggregateBps)}</span>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+              {codePlate && plateTall && <span aria-hidden className="vend-screw is-bl" />}
+              {codePlate && plateTall && <span aria-hidden className="vend-screw is-br" />}
             </div>
           )}
           {state.phase.kind === 'settled' &&
