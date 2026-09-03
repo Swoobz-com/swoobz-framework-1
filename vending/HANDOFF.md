@@ -1296,3 +1296,21 @@ B3 TOTAL/MAX WIN 44/56 (Δ21px). B4 pijlen 80-91px onder pair-midden (`top:44%` 
 B6 vier key-lettergroottes (11/13/13.56/16). B7 hint-regel wrapt anders per fold. C1-C10 nits (settled-gat 108px, bon 2.47px over
 de kast, bon-top mid-rij B, CLEAR-key maat, ENTER CODE-well 29px in 44px bar, 1280×720 verliest de picker = Tim-call).
 → BOUWRONDE 19 (codotty) gedispatcht: A1-A4 + B1-B6 + C1-C6 + lib-fix; A5/C10 geparkeerd op Tim.
+
+### BOUWRONDE 19 = GECOMMIT c3e5568 (2026-09-03) — DESKTOP-COMPOSITIE (audit A1-A4/B1-B6/C1-C6)
+Gebouwd door codotty (opus, 4× door API 529/500 afgebroken; afgerond door codotty op Fable — werkkopie doorgegeven).
+A1 `CAB_CSS_MAX_PX 780` (canvas supersampled dpr=min(2,max(dpr,780/520))), `.vend-wide --vend-cab = min(clamp(520,62dvh,780),…)`
+→ pair-aandeel 1440/1920/2560 = 42.3/39.8/30.8% (was —/24/13.7). A2 verticaal gecentreerd (midY Δ −2.0). A3 `NICHE_PAIR_RATIO_MIN
+.80` → nis-ratio .904 op alle wide folds. A4 `wideFoldFor(vw,vh)` → `.vend-wide`: DERDE PLAAT `CODE_PLATE_W 268` naast de console
+(ENTER CODE + CLEAR, A-D, 1-5, hint), flush top/bottom 0.00, pair+plaat als GROEP gecentreerd (Δ ≤.01), kast in de nis; smalle
+FULL-folds: platen onder de pair op volle pair-breedte. **1366×768 heeft alle 9 keys → Tim-call (h) is hiermee opgelost.**
+B1 console in 6 GROEPEN (`ConsoleGroup`, compact-tier = bare fragment → DOM bevroren): nameplate · BALANCE · tier-keys+caption ·
+SUB-PLAAT (PRICE+PACKS+TOTAL/MAX WIN, verzonken, 2 schroeven) · VEND · foot; `.vend-console-air` spacers min 6/max 28 + rand-
+spacers. B2 BALANCE op gedeelde rechterstop; B3 TOTAL/MAX WIN gelijk op wide (Δ0); B4 pijlen op machine-midlijn (≤.02); B5 één inset;
+B6 `KEY_FACE_PX 13` / tier 12. C1/C4/C5/C6. `_orch-r16-lib.mjs setPrice()` typt nu in de input (+Enter, select-fallback).
+Gates: r5 ALL PASS · tierdiff 0.00 · nopop hand-over ≤.07 desktop/0.00 portrait · r18 60/60·18/18·4/4 · A/B portrait+compact 0/320
+boxes · measure sub11 0/under44 0 op 10 folds · groups 7/7. `_orch-r5-a11y.mjs` = JSON-dump mid-opening, 13/36 <4.5 óók op HEAD
+(sampling-artefact, geen regressie; echte attestatie = r18 cap-gate). Shots `vending-run/shots-r19/`.
+ORCHESTRATOR-RESIDU → r19b (gedispatcht): console-groepen zweven als blok met 115-190px lege crème boven én onder (nameplate moet
+op de top-schroeven, foot op de bodem); derde plaat 633-788px leeg onder de hint → content-hoogte, flush top; type op 2560 leest
+te klein → FULL-type schaalt met --vend-cab tot 1.3× op 780.
