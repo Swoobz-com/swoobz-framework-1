@@ -1812,7 +1812,23 @@ function wideFoldFor(vw: number, vh: number): boolean {
 const CONSOLE_GROUP_GAP_PX = 6
 /** The most air two neighbouring groups may take before the surplus is sent to
  *  the plate's top and bottom instead. Includes the group gap itself. */
-const CONSOLE_AIR_MAX_PX = 28
+/** R19b. The plate's fixed edge air (above the nameplate, below the legal
+ *  line) on the FULL tier — the same order as the compact tier's 8px padding
+ *  plus its first gap, read as one number. Fixed, so the nameplate hangs from
+ *  the top fasteners and the foot sits on the bottom ones. */
+const CONSOLE_EDGE_AIR_PX = 20
+/** R19b. The inter-group air cap as a fraction of --vend-cab: 47px at the
+ *  native 520, 70px at the 780 ceiling. Any surplus past it splits to the
+ *  edges (safe center). */
+const CONSOLE_AIR_MAX_FRAC = 0.09
+/** R19b · TYPE SCALE. FULL-tier type grows with the cabinet: 1.0 at the native
+ *  520, TYPE_SCALE_MAX at the 780 ceiling, linear between — a WORD on a 780px
+ *  machine should not be set at the size it was drawn for a 520px one.
+ *  tan(atan2(len, len)) is the CSS idiom for dividing two lengths into a
+ *  number. Rows that cannot take the full factor without a wrap change take a
+ *  fraction of it (see the *_SHARE consts). */
+const TYPE_SCALE_MAX = 1.3
+const TYPE_SCALE_SLOPE = (TYPE_SCALE_MAX - 1) / (780 / 520 - 1)
 function ConsoleGroup({
   wrap,
   className,
@@ -7614,7 +7630,11 @@ export function VendingExperience(): React.ReactElement {
             );
             top: calc(var(--vend-cab) * ${CONSOLE_GEOM.top.toFixed(5)});
             width: ${CODE_PLATE_W}px;
-            height: calc(var(--vend-cab) * ${CONSOLE_GEOM.h.toFixed(5)});
+            /* R19b: CONTENT-height, hung from the console's top fastener line
+               — not stretched to the pair's floor (633-788px of blank cream).
+               The rows stay declared, so the plate's bottom does not move
+               between READY and a vend. */
+            height: auto;
             padding: 11px 10px 11px;
             display: grid;
             /* (correction) ONE TIGHT GROUP, TOP-ANCHORED: legend, readout,
@@ -7624,7 +7644,7 @@ export function VendingExperience(): React.ReactElement {
                centre and the hint on its floor, which left ~300px of empty
                cream between them at 1920x1080. The plate itself stays flush to
                the pair's top and bottom edges; its content does not. */
-            grid-template-rows: auto ${KEYPAD_KEY_PX}px auto ${CODE_PLATE_HINT_H}px;
+            grid-template-rows: auto ${KEYPAD_KEY_PX}px auto calc(${CODE_PLATE_HINT_H}px * var(--vend-ts));
             align-content: start;
             row-gap: 10px;
           }
@@ -7743,9 +7763,13 @@ export function VendingExperience(): React.ReactElement {
              groups at all, so it is byte-identical to r18. */
           @media (min-height: ${CONSOLE_FULL_MIN_H}px) {
             .vend-attached .vend-console {
-              justify-content: flex-start;
+              /* R19b: fixed edge air, ALL surplus between the groups up to the
+                 cab-linear cap, remainder split to the edges. safe center
+                 falls back to start when the stack overflows, so the scroll
+                 contract holds. */
+              justify-content: safe center;
               gap: 0;
-              padding: 10px 10px 10px;
+              padding: ${CONSOLE_EDGE_AIR_PX}px 10px ${CONSOLE_EDGE_AIR_PX}px;
             }
             .vend-console-group {
               flex: 0 0 auto;
@@ -7764,9 +7788,8 @@ export function VendingExperience(): React.ReactElement {
             .vend-console-air {
               flex: 1 1 0;
               min-height: ${CONSOLE_GROUP_GAP_PX}px;
-              max-height: ${CONSOLE_AIR_MAX_PX}px;
+              max-height: calc(var(--vend-cab) * ${CONSOLE_AIR_MAX_FRAC});
             }
-            .vend-console-air.is-edge { min-height: 0; max-height: none; }
             /* THE SUB-PLATE: PACK PRICE, PACKS and TOTAL / MAX WIN seated
                together in a recessed, screwed panel — the preview's own
                sub-panel — in the console's material family (ink line, seat
@@ -7853,6 +7876,52 @@ export function VendingExperience(): React.ReactElement {
              the vertical rhythm broke, and directly under its biggest control. */
           @media (min-height: ${CONSOLE_FULL_MIN_H}px) {
             .vend-console .vend-disclosure-slot-desk { margin-top: 0; }
+          }
+          /* R19b - TYPE SCALE ON THE FULL TIER. Every face below is written as
+             its r19 size x --vend-ts (1.0 at cab 520 -> 1.3 at cab 780); line
+             heights scale with them so no glyph is clipped. !important where
+             the value it replaces is !important or inline (Led's size prop). */
+          @media (min-height: ${CONSOLE_FULL_MIN_H}px) {
+            /* Defined ONCE on the root so every plate, the rail's code bar
+               and the console read the same factor - a scoped definition left
+               the non-wide fold's CLEAR key at the inherited 16px (invalid
+               calc -> unset), which wrapped the legend and grew the page 20px. */
+            .vend-root.vend-attached { --vend-ts: clamp(1, calc(1 + (tan(atan2(var(--vend-cab), ${CAB_NATIVE_MAX}px)) - 1) * ${TYPE_SCALE_SLOPE.toFixed(4)}), ${TYPE_SCALE_MAX}); }
+            .vend-attached .vend-console-key > button { font-size: calc(${TIER_KEY_FACE_PX}px * var(--vend-ts)) !important; }
+            .vend-attached .vend-console-row .vend-hwkey { font-size: calc(11px * var(--vend-ts)) !important; }
+            .vend-attached .vend-console-row > .vend-hwkey:last-child { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts)) !important; }
+            .vend-attached .vend-key,
+            .vend-attached .vend-key-clear { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts)); }
+            .vend-attached .vend-console-brand { font-size: calc(11px * var(--vend-ts)); line-height: calc(12px * var(--vend-ts)); }
+            .vend-attached .vend-console-mark { font-size: calc(clamp(14px, var(--vend-cab) * 0.048, 21px) * var(--vend-ts)); }
+            .vend-attached .vend-console-ballabel { font-size: calc(12px * var(--vend-ts)); line-height: calc(13px * var(--vend-ts)); }
+            .vend-attached .vend-console-balrow { font-size: calc(12px * var(--vend-ts)); }
+            .vend-attached .vend-console-balrow .vend-ledwell { font-size: calc(15px * var(--vend-ts)) !important; }
+            /* THE STEPPER LABELS take half the factor (1.15 at cab 780): at the
+               full 1.3 "PACKS THIS VEND · MAX 20 AT ONCE" broke onto its
+               authored second line at 1920x1080 where HEAD set it on one. */
+            .vend-attached .vend-console-label { font-size: calc(12px * (1 + (var(--vend-ts) - 1) * 0.5)); line-height: calc(14px * (1 + (var(--vend-ts) - 1) * 0.5)); }
+            .vend-attached .vend-console-tot > span:first-child { font-size: calc(12px * var(--vend-ts)); line-height: calc(13px * var(--vend-ts)); }
+            .vend-attached .vend-console-tot .vend-ledwell { font-size: calc(12px * var(--vend-ts)) !important; }
+            .vend-attached .vend-console .vend-cta { font-size: calc(clamp(11px, var(--vend-cab) * 0.0305, 16px) * var(--vend-ts)) !important; line-height: calc(${CTA_LINE_PX}px * var(--vend-ts)); }
+            .vend-attached .vend-console .vend-cta .vend-ledwell { font-size: calc(14px * var(--vend-ts)) !important; line-height: calc(${CTA_WELL_LINE_PX}px * var(--vend-ts)); }
+            .vend-attached .vend-console .vend-machine-caption { font-size: calc(12px * var(--vend-ts)); line-height: calc(14px * var(--vend-ts)); }
+            .vend-attached .vend-console-legal { font-size: calc(11px * var(--vend-ts)); line-height: calc(12px * var(--vend-ts)); }
+            .vend-attached .vend-codepanel-label { font-size: calc(12px * var(--vend-ts)); line-height: calc(15px * var(--vend-ts)); }
+            /* THE ENTER CODE ROW takes 30% of the factor (1.09 at cab 780), not
+               1.3: readout + count + CLEAR share a 244px plate and the row's
+               arithmetic (18 + 103.6s well, 24.5s count, 41.6s + 24 CLEAR,
+               16 of gaps) leaves the full factor 40px short - the census
+               caught "ENTER CODE" ellipsised at 1920 and 2560. */
+            .vend-attached .vend-codepanel { --vend-ts-row: calc(1 + (var(--vend-ts) - 1) * 0.3); }
+            .vend-attached .vend-codepanel .vend-led { font-size: calc(14px * var(--vend-ts-row)); line-height: calc(17px * var(--vend-ts-row)); }
+            .vend-attached .vend-codepanel .vend-code-count { font-size: calc(12px * var(--vend-ts-row)); }
+            .vend-attached .vend-codepanel .vend-key-clear { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts-row)); }
+            /* The two typed/picked money boxes carry their 15px inline (the
+               shared selectStyle atom) - scaled here with the wells beside them. */
+            .vend-attached .vend-console .vend-select,
+            .vend-attached .vend-console .vend-priceinput { font-size: calc(15px * var(--vend-ts)) !important; }
+            .vend-attached .vend-codepanel .vend-codehint { font-size: calc(12px * var(--vend-ts)); line-height: calc(15px * var(--vend-ts)); }
           }
           /* == END R19 ==================================================== */
           /* \u2500\u2500 R3 \u00b7 BLOCKER B1: the desktop stage is HEIGHT-DRIVEN \u2500\u2500\u2500────────
@@ -9173,7 +9242,6 @@ export function VendingExperience(): React.ReactElement {
                   words live in the top strip on those folds. */}
               {!consoleTierCompact && (
                 <>
-                  <span aria-hidden className="vend-console-air is-edge" />
                   <div className="vend-console-plate">
                     <span className="vend-console-brand">SWOOBZ ORIGINALS</span>
                     <span className="vend-console-mark">AUTOMAT</span>
@@ -9328,7 +9396,6 @@ export function VendingExperience(): React.ReactElement {
                 </div>
                 </div>
               )}
-              {!consoleTierCompact && <span aria-hidden className="vend-console-air is-edge" />}
               <span aria-hidden className="vend-doodle" />
             </aside>
           )}
