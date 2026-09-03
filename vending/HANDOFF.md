@@ -1225,3 +1225,13 @@ van de laatste edit checken vóór een gate telt (LSTALEMOD).
   ladder 10×2; `|∨|`-merk leest als glyph. Ongetest: echte iPhone safe-area (env() = 0 in desktop Chrome).
   LAWS: een must-fail control kan zelf blind zijn (perturbeer de GEMETEN nodes); draai de vorige ronde's gate-library
   ONGEWIJZIGD tegen de nieuwe build.
+
+### BOUWRONDE 17 = GECOMMIT — pre-demo polish, orchestrator-geverifieerd (hashes identiek, tsc 0, 37/37, 1024×600 3 chips VIEWED)
+(1) Lone chip: oorzaak was nooit de pad maar de kolomtelling uit een DECORATIEVE breedte (chip min-width 62 → 78px box × 3 =
+250 > 226 kolom; tekst is 33-47px) → capaciteit uit de echte tekstvloer, rijen gebalanceerd ([3] / [3,2] / [3,2,2] / [3,3,3,2,2]),
+elke rij eigen gecentreerde flex-line, pads weg; autisk's ONGEWIJZIGDE `_autisk-r15-M.mjs` 0 FAILS ×2 over 162 readings,
+marges ±0.02px; de gate ving een eigen fout (content-box +16px/chip, symmetrisch → border-box). (2) Help-legal in `.vend-help-
+foot` buiten scroller en mask, 10.5:1, string identiek. (3) Bon-fade 32px; help-thumb color-mix 55%; seed-spaties symmetrisch
+6.83/6.82 via `white-space: pre`; tray rechter-mask 6px; gelijke totals-wells GEWEIGERD op meting (−7.44px op 1024×600).
+Pre-existing (A/B tegen r16 identiek): nopop "worst jump" 18px = mid-dolly camera-sampling, hand-over 0.00.
+**EINDSTAND 2026-09-03: autisk GO op r16 + r17-polish. Presentatiebouw klaar voor Tim. Tim-calls a-o open (zie eerdere blokken).**

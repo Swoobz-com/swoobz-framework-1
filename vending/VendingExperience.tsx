@@ -1247,6 +1247,13 @@ const COIN_AIR_PX = 8
  *  the row's own `gap` and the column arithmetic that balances it, so the two
  *  can never disagree about how wide a column is. */
 const SETTLED_CHIP_GAP_PX = 8
+/** R17 - item 1. The receipt chip's DEFAULT box floor. It is decoration - a
+ *  chip is uniform because a row of equal boxes reads as a set - and it is what
+ *  a narrow receipt is allowed to give up, because the thing that must never be
+ *  given up is the chip's own text. Kept here rather than inline in PackChip so
+ *  the layout that has to reason about it and the chip that paints it read the
+ *  same number. */
+const SETTLED_CHIP_MIN_W = 62
 const CONSOLE_PLATE_CHROME_PX = 24
 const CONSOLE_MIN_INNER_W = ARROW_BTN_PX * 2 + 6
 const COMPACT_STACK_PX = 397
@@ -1319,7 +1326,10 @@ const HELP_PAD_RIGHT_PX = 14
  *  our own 8px thumb, both cut edges faded, and a bottom pad longer than the
  *  fade so the last row is whole once the reader reaches it. */
 const RECEIPT_SCROLLBAR_PX = 8
-const RECEIPT_FADE_PX = 16
+/** R17 nit (autisk r16). 16px was enough to soften a cut and not enough to
+ *  READ as one on a 35px chip row - the row under it looked dimmed rather than
+ *  continued. 32px is two chip-rows' worth of gradient. */
+const RECEIPT_FADE_PX = 32
 const RECEIPT_PAD_BOTTOM_PX = 22
 /** R16 · item 1 + 5. The gap kept between the bottom of any overlay that
  *  covers the machine (the rip cutscene, the settled receipt) and the top of
@@ -1475,6 +1485,8 @@ const CHIP_SYNC_MS = 880
  *  the help scroller, at the same weight), narrow enough that it never touches
  *  the newest chip on the narrowest rail this game draws. */
 const CHIPSTRIP_FADE_PX = 26
+/** R17 nit. The conveyor's trailing edge, where the newest chip lands. */
+const CHIPSTRIP_FADE_R_PX = 6
 /** R14 · R3. One pulse of the tier badge's LED ring when the turntable turns.
  *  Module const, identical for every machine (RG-C5), and inside the 400ms
  *  jesse asked for, so the acknowledgement lands while the eye is still moving
@@ -1794,10 +1806,16 @@ function PackChip({
   pack,
   delayMs = 0,
   hidden = false,
+  width,
 }: {
   pack: PackResult
   delayMs?: number
   hidden?: boolean
+  /** R17 - item 1. Set only by the receipt's row layout, which has measured
+   *  what this receipt column can actually hold. When it is set the decorative
+   *  min-width steps aside; the chip's own text is what the width was derived
+   *  from, so nothing inside it is ever clipped. */
+  width?: number
 }): React.ReactElement {
   const gold = !hidden && pack.cls === 'gold'
   const dud = pack.multiplierBps === 0n
@@ -1811,7 +1829,16 @@ function PackChip({
         fontSize: 13,
         lineHeight: '15px',
         padding: '3px 7px',
-        minWidth: 62,
+        // border-box when the layout hands down a width: the number it derived
+        // is an OUTER width (it was compared against the row's inner width and
+        // the gaps), and this chip's default box is content-box, so without
+        // this the padding and border are added BACK on and every row paints
+        // 16px per chip wider than the receipt column it was fitted to. Caught
+        // by the centring assertion, which read -24.02px of margin on both
+        // sides: symmetrical, and symmetrically outside the card.
+        ...(width
+          ? { width, minWidth: 0, boxSizing: 'border-box' as const }
+          : { minWidth: SETTLED_CHIP_MIN_W }),
         textAlign: 'center',
         whiteSpace: 'nowrap',
         borderRadius: 9,
@@ -2920,33 +2947,10 @@ function SettledPanel({
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
-  /* R16 - item 4 - THE CHIP GRID IS A GRID.
-     r15 balanced a WRAPPING FLEX ROW by appending invisible chip-shaped pads
-     when the last line would hold exactly one chip. The measurement was right
-     and the mechanism was not: a pad only balances the line it LANDS on, and a
-     flex line has no way to promise it lands there. Measured on the r15 build
-     at 1024x600 with three packs, the row rendered as THREE lines -
-     [2 chips][1 chip][1 pad] - i.e. the pad wrapped past the orphan it existed
-     to keep company (autisk r15, reproduced here before the fix).
-     A grid cannot make that mistake. The column count is still MEASURED (the
-     row's own inner width and the widest chip actually rendered, never a
-     guessed 78 that a font fallback or a five-figure payout would make wrong),
-     but it is DECLARED now: repeat(cols, <widest>px), centred. Every chip
-     lands in a column, a short last row leaves its columns empty instead of
-     centring one chip under a full line, and nothing invisible is left in the
-     DOM for a census, a slop gate or a screen reader to trip over.
-     Three chips in a two-column receipt is still two rows - no arrangement of
-     three items in lines of two is anything else - but the third one now sits
-     column-aligned under the first instead of floating in the middle.
-     The balancing cells come BACK on top of the grid, and this is the part
-     r15 could not have: in a declared grid a pad occupies the next CELL by
-     definition, so "the pad landed on a line of its own" is not a state the
-     layout can reach. They keep the r15 gate's promise (no last row holding a
-     single cell) with a mechanism that can keep it. */
-  /* R16 · item 5. The receipt body's own scroll state, measured exactly the
+  /* R16 - item 5. The receipt body's own scroll state, measured exactly the
      way the help panel's is: does it scroll at all (a residual under
-     HELP_OVERFLOW_ROUND_PX is rounding, not content), and is it scrolled
-     off the top (which is the only thing that makes the top edge a real cut). */
+     HELP_OVERFLOW_ROUND_PX is rounding, not content), and is it scrolled off
+     the top (which is the only thing that makes the top edge a real cut). */
   const receiptScrollRef = useRef<HTMLDivElement | null>(null)
   const [receiptScrolls, setReceiptScrolls] = useState(false)
   const [receiptScrolled, setReceiptScrolled] = useState(false)
@@ -2963,55 +2967,95 @@ function SettledPanel({
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  /* R17 - item 1 - THE RECEIPT LAYS OUT ROWS, NOT A GRID OF LEFTOVERS.
+     Three builds have now tried to stop a receipt row ending in one lonely
+     chip, and each fixed the previous one's mechanism rather than its cause:
+     r15 padded a wrapping flex row (the pad WRAPPED past the orphan it was
+     balancing), r16 declared a grid and padded the empty cell (the pad held
+     cell 2, so the orphan sat LEFT-aligned under a full row - worse than the
+     centred one it replaced). The cause was never the padding. It was the
+     COLUMN COUNT: 226px of receipt at 1024x600 against a chip pinned to a
+     78px box gives two columns, and three chips in two columns is [2,1] no
+     matter what is put in the empty cell.
+     So the width is derived from what a chip actually NEEDS, not from what it
+     prefers. A chip's text measures 33-47px; its 62px min-width is decoration,
+     and decoration is what a narrow receipt is allowed to spend. Capacity is
+     computed from the real floor (widest TEXT + the chip's own padding and
+     border), the rows are then BALANCED over that capacity rather than filled
+     greedily - 7 chips in a 3-wide receipt is [3,2,2], not [3,3,1] - and each
+     row is its own centred flex line, so a short row is centred by
+     construction and its left and right margins are equal by definition
+     rather than by a pad landing in the right cell.
+     Every input is layout, measured once per settlement: the text width does
+     not change when the box does, so the fixed point is stable and the
+     observer cannot chase its own output (the r16 trap). */
   const chipRowRef = useRef<HTMLDivElement | null>(null)
-  const [chipGrid, setChipGrid] = useState({ cols: 0, w: 0 })
+  const [chipLayout, setChipLayout] = useState<{ rows: number[]; w: number }>({ rows: [], w: 0 })
   const chipCount = outcome.packs.length
   useEffect(() => {
     const el = chipRowRef.current
     if (!el) return
     const read = (): void => {
-      const cs = getComputedStyle(el)
+      const node = chipRowRef.current
+      if (!node) return
+      const cs = getComputedStyle(node)
       const inner =
-        el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
-      let widest = 0
-      // REAL chips only: the pads take their width FROM this number, so
-      // measuring them too would be a loop measuring its own output.
-      // offsetWidth, NOT getBoundingClientRect: a chip mounts under
-      // `vendChipPop`, whose first keyframe is `scale(0.85)`, and this effect
-      // runs on exactly that frame. The painted rect read 66.3px instead of 78,
-      // which bought a phantom third column and silently disabled the balancer
-      // (learning 13, the transform-scale trap, caught by the gate rather than
-      // by the code). A transform does not move the layout box and does not
-      // notify the observer, so the layout box is the only honest number here.
-      for (const kid of Array.from(el.querySelectorAll('.vend-chip'))) {
-        widest = Math.max(widest, (kid as HTMLElement).offsetWidth)
+        node.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+      let widestText = 0
+      let chrome = 0
+      const chips = Array.from(node.querySelectorAll('.vend-chip'))
+      for (const kid of chips) {
+        const k = kid as HTMLElement
+        const ks = getComputedStyle(k)
+        chrome = Math.max(
+          chrome,
+          (parseFloat(ks.paddingLeft) || 0) +
+            (parseFloat(ks.paddingRight) || 0) +
+            (parseFloat(ks.borderLeftWidth) || 0) +
+            (parseFloat(ks.borderRightWidth) || 0),
+        )
+        // The TEXT, not the box: a Range over the box would just report the
+        // width the layout already gave it, which is how a measurement starts
+        // measuring its own output.
+        const wk = document.createTreeWalker(k, NodeFilter.SHOW_TEXT)
+        let t: Node | null
+        while ((t = wk.nextNode())) {
+          if (!t.textContent || !t.textContent.trim()) continue
+          const rg = document.createRange()
+          rg.selectNodeContents(t)
+          for (const q of Array.from(rg.getClientRects())) widestText = Math.max(widestText, q.width)
+        }
       }
-      if (inner <= 0 || widest <= 0) return
-      const cols = Math.max(
+      if (inner <= 0 || chips.length === 0 || widestText <= 0) return
+      const floorW = Math.ceil(widestText + chrome)
+      const preferredW = Math.max(floorW, SETTLED_CHIP_MIN_W + chrome)
+      const capacity = Math.max(
         1,
-        Math.min(
-          chipCount,
-          Math.floor((inner + SETTLED_CHIP_GAP_PX) / (widest + SETTLED_CHIP_GAP_PX)),
-        ),
+        Math.floor((inner + SETTLED_CHIP_GAP_PX) / (floorW + SETTLED_CHIP_GAP_PX)),
       )
-      // Guarded: this observer watches a box its own output resizes, and an
-      // unconditional setState per observation is a measure -> render ->
-      // measure loop. Declaring the columns at the WIDEST chip also makes the
-      // fixed point stable - forcing every chip to the widest one can never
-      // make a later reading wider than the reading it came from.
-      setChipGrid((prev) => (prev.cols === cols && prev.w === widest ? prev : { cols, w: widest }))
+      const rowCount = Math.max(1, Math.ceil(chipCount / capacity))
+      const base = Math.floor(chipCount / rowCount)
+      const rem = chipCount % rowCount
+      // Fuller rows FIRST, so the row that ends the receipt is the smallest one
+      // and never the odd one out.
+      const rows: number[] = []
+      for (let r = 0; r < rowCount; r++) rows.push(base + (r < rem ? 1 : 0))
+      const cols = rows[0] ?? 1
+      const w = Math.max(
+        1,
+        Math.min(preferredW, Math.floor((inner - SETTLED_CHIP_GAP_PX * (cols - 1)) / cols)),
+      )
+      setChipLayout((prev) =>
+        prev.w === w && prev.rows.length === rows.length && prev.rows.every((v, i) => v === rows[i])
+          ? prev
+          : { rows, w },
+      )
     }
     read()
     const ro = new ResizeObserver(read)
     ro.observe(el)
     return () => ro.disconnect()
   }, [chipCount])
-  // How many empty cells the last row has. aria-hidden, textless, zero-height:
-  // nothing reaches the census, the slop gate or a screen reader.
-  const chipPad =
-    chipGrid.cols > 1 && chipCount > chipGrid.cols && chipCount % chipGrid.cols !== 0
-      ? chipGrid.cols - (chipCount % chipGrid.cols)
-      : 0
   // A NET WIN is payout >= stake — never "payout > 0" (RG-C2: a partial return
   // is a loss and must not wear win styling).
   const netWin = outcome.totalPayoutLamports >= outcome.totalWagerLamports
@@ -3288,26 +3332,43 @@ function SettledPanel({
           ref={chipRowRef}
           className="vend-chiprow"
           style={{
-            // The first frame lays out naturally (wrapping flex): that is the
-            // frame the column measurement is TAKEN from, because a chip
-            // inside a declared column reports its cell's width, not its own.
-            ...(chipGrid.cols > 0
-              ? {
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${chipGrid.cols}, ${chipGrid.w}px)`,
-                }
-              : { display: 'flex', flexWrap: 'wrap' }),
+            display: 'flex',
             gap: SETTLED_CHIP_GAP_PX,
-            justifyContent: 'center',
             margin: '14px 0',
+            // The first frame lays the chips out naturally, wrapping and
+            // centred: that is the frame the TEXT measurement is taken from,
+            // and it is also a correct (if unbalanced) rendering, so nothing
+            // is ever laid out wrong even for the one frame before the
+            // observer answers.
+            ...(chipLayout.rows.length > 0
+              ? { flexDirection: 'column' as const, alignItems: 'center' }
+              : { flexWrap: 'wrap' as const, justifyContent: 'center' }),
           }}
         >
-          {outcome.packs.map((p) => (
-            <PackChip key={p.packIndex} pack={p} />
-          ))}
-          {Array.from({ length: chipPad }, (_, i) => (
-            <span key={`pad${i}`} aria-hidden className="vend-chip-pad" />
-          ))}
+          {chipLayout.rows.length > 0
+            ? (() => {
+                let i = 0
+                return chipLayout.rows.map((k, r) => {
+                  const slice = outcome.packs.slice(i, i + k)
+                  i += k
+                  return (
+                    <div
+                      key={r}
+                      className="vend-chipline"
+                      style={{
+                        display: 'flex',
+                        gap: SETTLED_CHIP_GAP_PX,
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {slice.map((p) => (
+                        <PackChip key={p.packIndex} pack={p} width={chipLayout.w} />
+                      ))}
+                    </div>
+                  )
+                })
+              })()
+            : outcome.packs.map((p) => <PackChip key={p.packIndex} pack={p} />)}
         </div>
         <details ref={verifyRef} style={{ marginTop: 12 }}>
           <summary
@@ -5200,7 +5261,13 @@ export function VendingExperience(): React.ReactElement {
         .vend-help-scroll::-webkit-scrollbar { width: ${HELP_SCROLLBAR_PX}px; }
         .vend-help-scroll::-webkit-scrollbar-track { background: transparent; }
         .vend-help-scroll::-webkit-scrollbar-thumb {
+          /* R17 nit. Solid --sk-line is the same ink the card's own borders are
+             drawn in, so the thumb read as a structural element of the panel
+             rather than as a position indicator on it. Same token, 55% of it.
+             The solid value stays as the first declaration for engines with no
+             color-mix. */
           background: var(--sk-line);
+          background: color-mix(in srgb, var(--sk-line) 55%, transparent);
           border-radius: ${HELP_SCROLLBAR_PX / 2}px;
         }
         /* The arrow buttons. A stepper glyph belongs to an OS chrome, not to
@@ -5219,6 +5286,20 @@ export function VendingExperience(): React.ReactElement {
         /* The header the ✕ hangs on: chrome above the scroller, on the card's
            own plate, with the same 18px the card's top padding gives it. */
         .vend-help-head { padding-bottom: 6px; }
+        /* The footer the safer-gambling line hangs on: the card's own plate,
+           above the scroller's mask, never scrolled. Ink-soft on cream is the
+           pair every other secondary line on this panel already uses. */
+        .vend-help-foot {
+          flex: 0 0 auto;
+          padding-top: 8px;
+          margin-top: 2px;
+          border-top: 1px solid var(--sk-line);
+          font-family: ${T.mono};
+          font-size: 12px;
+          line-height: 16px;
+          text-align: center;
+          color: var(--sk-ink-soft);
+        }
         /* ── R16 · item 5 · THE RECEIPT BODY IS A SCROLLER WE OWN ──────────
            At 1024x600 with twenty packs the receipt is 180px taller than the
            card that holds it, and until now it answered that with the
@@ -5499,10 +5580,8 @@ export function VendingExperience(): React.ReactElement {
           100% { opacity: 1; transform: translateY(0) scale(1); }
         }
         .vend-chip { opacity: 0; animation: vendChipPop 320ms cubic-bezier(0.22, 1.2, 0.36, 1) forwards; }
-        /* R16 - item 4. The balancing cell. It has no width of its own any
-           more: the grid column is the width, which is exactly the thing the
-           r15 flex version had to guess and got wrong. */
-        .vend-chip-pad { height: 0; visibility: hidden; }
+        /* R17 - item 1. The balancing cell is gone with the leftover it was
+           balancing: the rows are planned, so there is no leftover. */
         @media (prefers-reduced-motion: reduce) {
           .vend-chip { animation: none; opacity: 1; }
         }
@@ -7515,8 +7594,13 @@ export function VendingExperience(): React.ReactElement {
           gap: 8px;
           min-width: 0;
           overflow: hidden;
-          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 ${CHIPSTRIP_FADE_PX}px);
-          mask-image: linear-gradient(90deg, transparent 0, #000 ${CHIPSTRIP_FADE_PX}px);
+          /* R17 nit. The right edge is where the NEWEST chip lands, so it is a
+             hard edge by design - but the band's own rounded corner cut up to
+             1.5px off it. A 6px fade is short enough that the chip that just
+             arrived is still read as whole and long enough that its border does
+             not end on a corner radius. */
+          -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 ${CHIPSTRIP_FADE_PX}px, #000 calc(100% - ${CHIPSTRIP_FADE_R_PX}px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 ${CHIPSTRIP_FADE_PX}px, #000 calc(100% - ${CHIPSTRIP_FADE_R_PX}px), transparent 100%);
         }
         .vend-railstatus {
           flex: 0 0 100%;
@@ -7561,7 +7645,15 @@ export function VendingExperience(): React.ReactElement {
         /* The one lever F2 needs everywhere: a label group that owns its own
            separator and can never be broken across it. */
         .vend-nb { white-space: nowrap; }
-        .vend-seedline > .vend-nb:first-child { flex: 0 0 auto; }
+        /* R17 nit. The authored strings carry their own spaces around the
+           separator ("SEED COMMITTED · " and " · REVEALED ON THE RECEIPT"), but
+           a space at the START or END of a flex item collapses to nothing - so
+           the line painted "SEED COMMITTED ·1aee…" on the left and had no air
+           on the right either. white-space:pre preserves exactly the spaces in
+           the string (nothing is added, textContent is untouched) and keeps the
+           run unbreakable, which is what .vend-nb was for. */
+        .vend-seedline > .vend-nb:first-child { flex: 0 0 auto; white-space: pre; }
+        .vend-seedline > .vend-seedtail { white-space: pre; }
         .vend-seedhash {
           white-space: nowrap;
           /* The hash gives way FIRST and gives way HARD. Flex distributes
@@ -8716,11 +8808,19 @@ export function VendingExperience(): React.ReactElement {
                   receipt reveals the seed and re-checks every pack on your own screen (the
                   "ROUND VERIFIED" line).
                 </div>
-                <div style={{ fontFamily: T.mono, fontSize: 12, color: 'var(--sk-ink-soft)', textAlign: 'center' }}>
-                  PLAY SAFE · SET LIMITS BEFORE YOU PLAY
-                </div>
               </div>
               </div>
+              {/* R17 - item 2. THE LEGAL LINE IS CHROME, NOT CONTENT.
+                  It was the last child INSIDE the scroller, so at scrollTop 0
+                  it sat either under the 18px bottom fade (1366x760: 2.3px of
+                  it above the scroller's own floor, washed) or 140-249px below
+                  the cut edge entirely (1024x600, 360x740) - a safer-gambling
+                  line that a reader has to go looking for. It is a footer of
+                  the CARD now: a flex sibling under the scroller, outside the
+                  mask, pinned at every scroll position by construction, the
+                  same move r10 made for the close key and for the same reason.
+                  String unchanged, character for character. */}
+              <div className="vend-help-foot">PLAY SAFE · SET LIMITS BEFORE YOU PLAY</div>
             </Card>
           </div>
         </div>
