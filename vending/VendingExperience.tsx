@@ -1752,14 +1752,41 @@ const CHROME_WIDE_PX = 16 + 20 + RAIL_WIDE_H + 10 + 6
 /** The third plate: 5 column keys at the touch floor, their gaps, and the
  *  plate's own padding + ink line. */
 const CODE_PLATE_W = SLOT_COLUMNS * KEYPAD_KEY_PX + (SLOT_COLUMNS - 1) * KEYPAD_GAP_PX + 24
-/** ...and the seam between the console's right edge and that plate. The same
- *  air the pair's own seam reads at, doubled: this is a joint between two
- *  bolted parts, not the seam INSIDE one chassis. */
-const CODE_PLATE_GAP = 16
-/** The third plate's hint row. Three lines of the 12px/15px instruction at the
- *  plate's inner width, declared rather than measured so the keypad above it
- *  keeps its place when the hint unmounts at the start of a vend. */
-const CODE_PLATE_HINT_H = 48
+/** ...and the seam between the console's right edge and that plate. R19c
+ *  (autisk blocker 3): the seam HOLDS the right turntable arrow. The arrows
+ *  rotate the MACHINE, so both sit at PAIR_ARROW_GAP_PX from the pair's own
+ *  painted edges (◀ off the cabinet body, ▶ off the console) - r19b put ▶ past
+ *  the plate, 292px from the console it turns while ◀ sat 8px from the
+ *  cabinet. The plate stands beyond the arrow with the old 16px joint. */
+const CODE_PLATE_ARROW_AIR_PX = 16
+const CODE_PLATE_GAP = PAIR_ARROW_GAP_PX + ARROW_BTN_PX + CODE_PLATE_ARROW_AIR_PX
+/** R19c · item 6 · THE PAIR IS CENTRED, NOT THE STAGE BOX. What the stage
+ *  mounts under the canvas on a wide fold: the 10px gap and the status rail. */
+const STAGE_BELOW_CANVAS_PX = 10 + RAIL_WIDE_H
+/** The cabinet BODY's centre sits 12/760 of the canvas above the canvas'
+ *  centre (body 18..718 in a 760 canvas), i.e. 24/520 x --vend-cab has to be
+ *  added to a top margin that is centred as a whole. Plus the root's 16/20
+ *  padding asymmetry (4px, halved by the centring). */
+const STAGE_CENTRE_MARGIN_FRAC = 24 / 520
+const STAGE_CENTRE_MARGIN_PX = STAGE_BELOW_CANVAS_PX + 4
+/** ORCHESTRATOR-CALL LCENTRECOST (r19c): the margin is NEVER paid for out of
+ *  the cabinet. It is clamped to the fold's height SLACK (what is left of
+ *  100dvh after CHROME_WIDE_PX and the canvas), so a height-bound fold keeps
+ *  its r19b cabinet and its r19b ~50px-high pair, and a capped fold (2560:
+ *  cab 780, 192px of slack) gets the pair centred for free. */
+/** R19c · item 1 · THE RECEIPT SCALES WITH THE CABINET. r17's card on the
+ *  native 520 cabinet: 437 wide (body 436), 307 tall, top 281.5px under the
+ *  canvas top, 125px above the plateau. Those proportions are the reference;
+ *  the card is that design scaled by --vend-cs (= cab/520, floored at 1 so no
+ *  fold paints glyphs under their authored size), centred on the cabinet BODY
+ *  and seated 1-2% inside its painted edges (autisk C2: the r17 card hung 2.5px
+ *  over the cabinet). Painted width in UNSCALED px: 0.98 x 436 (border-box). */
+const SETTLED_CARD_BOTTOM_FRAC = 588.5 / 520
+const SETTLED_CARD_BODY_SHARE = 0.98
+const SETTLED_CARD_W_PX = Math.round(SETTLED_CARD_BODY_SHARE * 436)
+/* (R19c: the plate's hint row is no longer declared - the hint is mounted in
+   every phase on the plate, so the row is content-sized; CODE_PLATE_HINT_H is
+   gone with it.) */
 /** R19 · B5. How far inside its own plate a control is seated, on every plate
  *  on the machine. It was 11px in the status band (10 of padding + a 1px
  *  border) and 12px on the code panel (10 + a 2px ink line), so two plates
@@ -3539,6 +3566,7 @@ function SettledPanel({
       <RevealScrim dim={REVEAL_DIM_SETTLED} />
       <div
         ref={overlayRef}
+        className="vend-settled-pos"
         style={{
           position: 'absolute',
           top: 0,
@@ -3566,6 +3594,7 @@ function SettledPanel({
       >
       <Card
         dark
+        className="vend-receipt"
         style={{
           width: 'min(430px, 92%)',
           // Capped by what is ON SCREEN, and shifted onto the visible band.
@@ -5122,7 +5151,7 @@ export function VendingExperience(): React.ReactElement {
       role="status"
       aria-label="Slot codes entered"
     >
-      {codeTokens.length > 0 ? codeTokens.join(' · ') : 'ENTER CODE'}
+      {codeTokens.length > 0 ? codeTokens.join(' · ') : phaseKind === 'ready' ? 'ENTER CODE' : '· · ·'}
     </span>
   )
   const codeCount = (
@@ -5135,7 +5164,7 @@ export function VendingExperience(): React.ReactElement {
       type="button"
       className="vend-key vend-key-clear"
       onClick={clearPicks}
-      disabled={selectedSlots.length === 0 && pendingRow === null}
+      disabled={phaseKind !== 'ready' || (selectedSlots.length === 0 && pendingRow === null)}
       aria-label="Clear slot codes"
     >
       CLEAR
@@ -5150,7 +5179,17 @@ export function VendingExperience(): React.ReactElement {
      never the derivation, which is derivePackRoll(seed, packIndex). */
   const slotCodeHint = (
     <span className="vend-codehint">
-      pick where your packs come from · your odds are the same either way
+      {codePlate ? (
+        /* R19c · item 4: authored halves on the plate (see the .vend-wide
+           .vend-codehint rule). textContent is the identical literal. */
+        <>
+          <span className="vend-nb">pick where your packs come from</span>
+          <span className="vend-sep-vh">{' · '}</span>
+          <span className="vend-nb">your odds are the same either way</span>
+        </>
+      ) : (
+        'pick where your packs come from · your odds are the same either way'
+      )}
     </span>
   )
   // R6 · finding 5. How many COLUMN keys fit on the panel's one line, WHOLE.
@@ -7569,6 +7608,30 @@ export function VendingExperience(): React.ReactElement {
               calc((100dvh - ${CHROME_WIDE_PX}px) * ${CAB_ASPECT.toFixed(6)}),
               calc((100vw - ${WIDE_SIDE_CHROME}px) / ${PAIR_W_RATIO.toFixed(6)})
             );
+            /* R19c · item 1: the receipt's scale, cab/520 floored at 1. */
+            --vend-cs: max(1, tan(atan2(var(--vend-cab), ${CAB_NATIVE_MAX}px)));
+          }
+          /* R19c · item 6 · CENTRE THE PAIR, NOT THE STAGE BOX. The shell
+             centres the stage's MARGIN box; the stage carries the status rail
+             under the canvas, so the pair sat 45-53px above the viewport's
+             midline on every wide fold (autisk). A top margin equal to what
+             hangs under the canvas (+ the body's 12/760 offset inside the
+             canvas, + the root's 16/20 pad asymmetry) makes the margin box
+             symmetric about the body.
+             ORCHESTRATOR-CALL LCENTRECOST: the full margin would cost cabinet
+             on height-bound folds (665 -> 598 at 1920) and Tim's complaint is
+             EMPTY SPACE, so the margin is clamped to the fold's height slack
+             (100dvh - CHROME_WIDE_PX - canvas height) and can never shrink
+             --vend-cab: 1920/1440/1366x768 keep r19b's cabinet and their
+             ~50px-high pair; 2560 (cab capped at 780, 192px of slack) centres. */
+          .vend-wide .vend-stage {
+            margin-top: max(
+              0px,
+              min(
+                calc(${STAGE_CENTRE_MARGIN_PX}px + var(--vend-cab) * ${STAGE_CENTRE_MARGIN_FRAC.toFixed(6)}),
+                calc(100dvh - ${CHROME_WIDE_PX}px - var(--vend-cab) * ${(760 / 520).toFixed(6)})
+              )
+            );
           }
           /* A2 - THE COMPOSITION IS CENTRED, NOT HUNG FROM THE TOP.
              align-items:flex-start on the shell plus a 16px root padding is
@@ -7590,13 +7653,15 @@ export function VendingExperience(): React.ReactElement {
              system .vend-console positions itself in (cabinet-canvas fractions
              of --vend-cab), so the arrows track the machine body's midline
              exactly, at every size, with nothing to re-measure.
-             !important because the value it replaces is inline. */
-          @media (min-height: ${CONSOLE_FULL_MIN_H}px) {
-            .vend-attached .vend-arrow {
-              top: calc(
-                var(--vend-cab) * ${(CONSOLE_GEOM.top + CONSOLE_GEOM.h / 2).toFixed(6)} - ${ARROW_BTN_PX / 2}px
-              ) !important;
-            }
+             !important because the value it replaces is inline.
+             R19c · item 7 (orchestrator lifted the compact freeze for exactly
+             these two boxes): the rule is no longer gated on the FULL tier -
+             the compact folds had the same +22/+22/+25px error (1280x720,
+             1366x760, 1024x600) from the same inline 44%. */
+          .vend-attached .vend-arrow {
+            top: calc(
+              var(--vend-cab) * ${(CONSOLE_GEOM.top + CONSOLE_GEOM.h / 2).toFixed(6)} - ${ARROW_BTN_PX / 2}px
+            ) !important;
           }
           /* A4 - THE GROUP IS WHAT IS CENTRED. The stage's right margin has
              always been the pair-centring device (a centred flex item with a
@@ -7644,7 +7709,11 @@ export function VendingExperience(): React.ReactElement {
                centre and the hint on its floor, which left ~300px of empty
                cream between them at 1920x1080. The plate itself stays flush to
                the pair's top and bottom edges; its content does not. */
-            grid-template-rows: auto ${KEYPAD_KEY_PX}px auto calc(${CODE_PLATE_HINT_H}px * var(--vend-ts));
+            /* R19c · item 2: the readout row and the hint are MOUNTED in every
+               phase on the plate (idle readout, dead keys), so the rows are
+               content-sized - no declared height for a row that could be
+               empty (autisk: 64px hole + 79px dead cream in SETTLED). */
+            grid-template-rows: auto ${KEYPAD_KEY_PX}px auto auto;
             align-content: start;
             row-gap: 10px;
           }
@@ -7654,7 +7723,9 @@ export function VendingExperience(): React.ReactElement {
             flex-direction: column;
             align-items: center;
             text-align: center;
-            line-height: 15px;
+            /* R19c · item 4: the line box scales with the face it holds
+               (15.6px type in a 15px box at 2560 - autisk). */
+            line-height: calc(15px * var(--vend-ts, 1));
           }
           .vend-wide .vend-codepanel > .vend-codebar { grid-row: 2; }
           /* The keypad sits on the plate's optical centre and the two rows are
@@ -7674,16 +7745,24 @@ export function VendingExperience(): React.ReactElement {
             grid-row: 4;
             align-self: start;
             margin: 0;
+            /* R19c · item 4: two AUTHORED nowrap halves (the .vend-nb idiom,
+               separator in textContent, out of the paint) instead of a free
+               wrap that landed "·" alone on a third line at 1366x768. The
+               longer half is 33 glyphs; at 12px Geist Mono that is 237.6px of
+               the plate's 244 - so the hint keeps its 12px and drops its
+               0.02em tracking here (245.5px with it). It is the machine's soft
+               instruction, not a legend; the census floor is 11. */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-size: 12px;
+            line-height: 15px;
+            letter-spacing: 0;
           }
-          /* ...and the arrow goes OUTSIDE the group, past the plate, so the
-             turntable control and the third panel cannot collide. */
-          .vend-wide .vend-arrow-next {
-            left: calc(
-              (100% - var(--vend-cab)) / 2 +
-              var(--vend-cab) * ${(CONSOLE_LEFT + CONSOLE_GEOM.w).toFixed(5)} +
-              ${CODE_PLATE_GAP + CODE_PLATE_W + PAIR_ARROW_GAP_PX}px
-            ) !important;
-          }
+          /* R19c · item 3: no wide override for ▶ any more. The base
+             .vend-attached .vend-arrow-next rule seats it PAIR_ARROW_GAP_PX
+             off the console - the mirror of ◀ off the cabinet - and the plate
+             stands beyond it (CODE_PLATE_GAP holds the arrow + its air). */
           /* C1 - AN EMPTY BAND DOES NOT KEEP A 100px BOX. With the readout and
              the hint hosted by the plate, the rail under the pair is a status
              band and nothing else, so its reserve is one chip row. Constant
@@ -7916,12 +7995,58 @@ export function VendingExperience(): React.ReactElement {
             .vend-attached .vend-codepanel { --vend-ts-row: calc(1 + (var(--vend-ts) - 1) * 0.3); }
             .vend-attached .vend-codepanel .vend-led { font-size: calc(14px * var(--vend-ts-row)); line-height: calc(17px * var(--vend-ts-row)); }
             .vend-attached .vend-codepanel .vend-code-count { font-size: calc(12px * var(--vend-ts-row)); }
-            .vend-attached .vend-codepanel .vend-key-clear { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts-row)); }
+            /* R19c · item 5: CLEAR is a KEY FACE and takes the full factor
+               like A-D / 1-5 beside it (autisk: 14.17 beside 16.9 in identical
+               caps). Its side padding gives back what the face gains so the
+               ENTER CODE well keeps its width (12 -> 8; the cap stays >= 44). */
+            .vend-attached .vend-codepanel .vend-key-clear { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts)); padding: 0 8px; }
+            /* R19c · item 5: the stepper - / + are the same 44px cap as the
+               key faces and were pinned at 13px beside 16.9px digits. */
+            .vend-attached .vend-console-block .vend-stepper-row > button { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts)) !important; }
             /* The two typed/picked money boxes carry their 15px inline (the
                shared selectStyle atom) - scaled here with the wells beside them. */
             .vend-attached .vend-console .vend-select,
             .vend-attached .vend-console .vend-priceinput { font-size: calc(15px * var(--vend-ts)) !important; }
             .vend-attached .vend-codepanel .vend-codehint { font-size: calc(12px * var(--vend-ts)); line-height: calc(15px * var(--vend-ts)); }
+            /* R19c · item 4: on the PLATE the hint is two authored nowrap
+               halves at 12px (see the .vend-wide .vend-codehint rule) - the
+               scaled size cannot hold the 33-glyph half in 244px. */
+            .vend-attached.vend-wide .vend-codepanel .vend-codehint { font-size: 12px; line-height: 15px; }
+          }
+          /* R19c · item 1 · THE RECEIPT IS THE CABINET'S CARD. Positioner =
+             the cabinet BODY exactly (it used to stop at the console's left
+             edge minus 10, i.e. the seam's width past the body: 8.66px of
+             off-centre at 1920). Card top on r17's line (281.5/520 of the
+             canvas under its top), the card itself r17's design scaled by
+             --vend-cs about its top-centre: width, type, chips, COLLECT and
+             the card->plateau air all keep r17's proportion to the cabinet.
+             transform, not zoom: the chip balancer mixes clientWidth with
+             Range rects, which zoom would put in two coordinate spaces. */
+          .vend-root.vend-wide .vend-settled-pos {
+            box-sizing: border-box;
+            /* Seated from the BOTTOM: the card's floor sits r17's 125/520 of
+               the cabinet above the plateau on EVERY wide fold, and the card
+               grows upward from there. (Top-seated, a fold whose cabinet is
+               under the native 520 - 1366x768 at 391 - put the unscalable
+               307px card 1px INTO the plateau.) The positioner ends
+               max(panel-h, legal-h) above the stage's floor; what is left of
+               the below-canvas band plus the canvas' own foot is the padding. */
+            align-items: flex-end !important;
+            padding-bottom: calc(
+              ${STAGE_BELOW_CANVAS_PX}px - max(var(--vend-panel-h, 0px), var(--vend-legal-h, 0px)) +
+              var(--vend-cab) * ${(760 / 520 - SETTLED_CARD_BOTTOM_FRAC).toFixed(6)}
+            );
+            right: calc((100% - var(--vend-cab)) / 2 + var(--vend-cab) * ${(1 - CONSOLE_GEOM.bodyRight).toFixed(6)}) !important;
+          }
+          .vend-root.vend-wide .vend-settled-pos > .vend-receipt {
+            /* border-box, so the width IS the painted card and the max-height
+               IS the box that has to fit: content-box let a 20-pack card at
+               1366x768 stand its 23px of padding + rim 7px above the cabinet. */
+            box-sizing: border-box;
+            width: min(${SETTLED_CARD_W_PX}px, calc(var(--vend-cab) * ${(SETTLED_CARD_BODY_SHARE * MACHINE_BODY.width).toFixed(6)})) !important;
+            max-height: calc(100% - 16px) !important;
+            transform: scale(var(--vend-cs, 1)) !important;
+            transform-origin: bottom center;
           }
           /* == END R19 ==================================================== */
           /* \u2500\u2500 R3 \u00b7 BLOCKER B1: the desktop stage is HEIGHT-DRIVEN \u2500\u2500\u2500────────
@@ -9591,7 +9716,13 @@ export function VendingExperience(): React.ReactElement {
                   two plates stacked under the machine. The grid below gives
                   each of them a declared row, so the keypad does not move when
                   the readout unmounts at the start of a vend. */}
-              {codePlate && phaseKind === 'ready' && (
+              {/* R19c · item 2. On the plate the row and the hint stay
+                  MOUNTED through a vend and the receipt: the readout goes idle
+                  ("· · ·" - no dash: the brand slop gate flags em/en dashes; picks clear at vend start), CLEAR goes dead with the
+                  keys, and the plate keeps one content height in every phase
+                  instead of a 64px hole where the row was. Under the pair
+                  (non-wide) the band keeps its READY-only rule. */}
+              {codePlate && (
                 <div className="vend-codebar">
                   {codeReadout}
                   {codeCount}
@@ -9599,7 +9730,7 @@ export function VendingExperience(): React.ReactElement {
                 </div>
               )}
               {keypad}
-              {codePlate && phaseKind === 'ready' && slotCodeHint}
+              {codePlate && slotCodeHint}
             </div>
           )}
           {state.phase.kind === 'settled' &&
