@@ -1738,21 +1738,30 @@ const KEYPAD_SEP_PX = 10
       which sizes every COMPACT fold, and the compact tier must stay pixel-
       identical to r18. Two layouts, two chromes, one cap that only one of them
       feeds.
-   3. CODE_PLATE_W / CODE_PLATE_GAP — the third plate. Its width is arithmetic,
-      not taste: the widest keypad row is the five COLUMN keys at the 44px touch
-      floor with their gaps (5*44 + 4*6 = 244) plus the plate's own chrome
-      (2 x 10 of padding + 2 x 2 of ink line). Nine keys in TWO rows is what
-      makes a 268px column hold the whole keypad, which is what lets a 1366x768
-      laptop have all five columns painted for the first time (Tim call h).
+   3. (R21) THE SLOT-CODE GROUP. r19-r20 stood the keypad beside the console
+      as a THIRD PLATE (CODE_PLATE_W / CODE_PLATE_GAP). Tim, 2026-09-03: "ik
+      vind de extra plate niet heel mooi, graag in betting dashboard
+      toevoegen." The plate is gone. On a fold whose console can hold it, the
+      legend + ENTER CODE row + A-D / 1-5 rows + hint are a recessed SUB-PLATE
+      inside the console itself (between the money sub-plate and VEND); on
+      every other FULL fold the r19 narrow-FULL fallback stands: the band under
+      the pair, spanning the pair's full painted width. See
+      KEYPAD_CONSOLE_MIN_CAB for the threshold and how it was measured.
 
-   WHEN THE THIRD PLATE IS BUILT. The condition Tim's brief states is "the
-   pair's right gutter is >= the plate width + margins", and written against the
-   scale expression that is exactly: the WIDTH term of --vend-cab, evaluated
-   with the plate reserved, must not be the binding term. If it binds, taking
-   the plate would SHRINK the machine to pay for it, which is the opposite of
-   this round. Both sides are pure functions of (vw, vh) — never of the measured
-   cabinet — so there is no feedback loop between "how big is the pair" and
-   "does the pair have room for a plate". */
+   WHEN THE GROUP GOES INTO THE CONSOLE. Two conditions, both pure functions
+   of (vw, vh) — never of the measured cabinet, so there is no feedback loop
+   between "how big is the pair" and "does the console have room":
+     · WIDTH: the 1-5 row (5 x 44 + 4 x 6 = 244px) plus the sub-plate's own
+       inset and the console's side padding must fit the console's width,
+       which is --vend-cab x CONSOLE_GEOM.w;
+     · HEIGHT: the whole console stack (seven groups now) must fit the
+       console's height, --vend-cab x CONSOLE_GEOM.h, with no scroll in ANY
+       phase — measured, because type scales with --vend-ts and the foot's
+       history grows after a vend.
+   Both are monotone in --vend-cab, so ONE threshold on the cabinet size the
+   WIDE expression would produce decides it: below it the fold is not wide,
+   the band stays under the pair and --vend-cab is the base (CHROME_FULL_PX)
+   expression. */
 const CAB_CSS_MAX = 780
 /** The middle term of the cap: the pair may take 62% of the fold's height
  *  before the hard 780 stops it. Below 520 the cap floors at the native size,
@@ -1760,22 +1769,49 @@ const CAB_CSS_MAX = 780
 const CAB_FOLD_VH = 62
 /** The status rail's reserve on the WIDE layout. The rail is a status band
  *  there and nothing else — the ENTER CODE row and its hint have moved into
- *  the third plate — so the 100px box it held for them (autisk C1: an empty
+ *  the console's SLOT CODE group (R21; r19-r20: the third plate) — so the
+ *  100px box it held for them (autisk C1: an empty
  *  band keeping a 100px box) collapses to one chip row. Constant across every
  *  phase, because the cabinet's size is derived from it. */
 const RAIL_WIDE_H = 56
 const CHROME_WIDE_PX = 16 + 20 + RAIL_WIDE_H + 10 + 6
-/** The third plate: 5 column keys at the touch floor, their gaps, and the
- *  plate's own padding + ink line. */
-const CODE_PLATE_W = SLOT_COLUMNS * KEYPAD_KEY_PX + (SLOT_COLUMNS - 1) * KEYPAD_GAP_PX + 24
-/** ...and the seam between the console's right edge and that plate. R19c
- *  (autisk blocker 3): the seam HOLDS the right turntable arrow. The arrows
- *  rotate the MACHINE, so both sit at PAIR_ARROW_GAP_PX from the pair's own
- *  painted edges (◀ off the cabinet body, ▶ off the console) - r19b put ▶ past
- *  the plate, 292px from the console it turns while ◀ sat 8px from the
- *  cabinet. The plate stands beyond the arrow with the old 16px joint. */
-const CODE_PLATE_ARROW_AIR_PX = 16
-const CODE_PLATE_GAP = PAIR_ARROW_GAP_PX + ARROW_BTN_PX + CODE_PLATE_ARROW_AIR_PX
+/** R21 · THE SLOT-CODE GROUP'S WIDTH FLOOR, as arithmetic. The widest row
+ *  is the five COLUMN keys at the 44px touch floor with their gaps (244), and
+ *  it sits inside the console sub-plate's side padding + ink line
+ *  (SUBPLATE_SIDE_PAD_PX + SUBPLATE_BORDER_PX a side) inside the console's
+ *  own side padding (CONSOLE_SIDE_PAD_PX a side). The console's width is
+ *  --vend-cab x CONSOLE_GEOM.w, so the floor is a cabinet size. */
+const SLOTCODE_ROW_PX = SLOT_COLUMNS * KEYPAD_KEY_PX + (SLOT_COLUMNS - 1) * KEYPAD_GAP_PX
+const SUBPLATE_SIDE_PAD_PX = 8
+const SUBPLATE_BORDER_PX = 1.5
+const CONSOLE_SIDE_PAD_PX = 10
+const SLOTCODE_MIN_CONSOLE_PX =
+  SLOTCODE_ROW_PX + 2 * (SUBPLATE_SIDE_PAD_PX + SUBPLATE_BORDER_PX) + 2 * CONSOLE_SIDE_PAD_PX
+const SLOTCODE_MIN_CAB_BY_WIDTH = SLOTCODE_MIN_CONSOLE_PX / CONSOLE_GEOM.w
+/** ...and its HEIGHT floor, MEASURED (r21 probe _codotty-r21-threshold.mjs:
+ *  a 2400px-wide viewport, never width-bound, stepped in height with the group
+ *  forced into the console; per height the console's scrollHeight vs
+ *  clientHeight AND the foot's deficit - the foot is flex 0 1 auto and yields
+ *  BEFORE the console scrolls, which clips the compliance line). READY fits
+ *  from cab 654.8 (2400x1065: deficit 0, slack 2.5) and not at 651.4
+ *  (2400x1060: deficit 1.4). 1920x1080 = cab 665 sits 10px above this floor
+ *  with 13px of air slack. Re-measure if a console row is added or a
+ *  type-scale share changes. */
+const SLOTCODE_MIN_CAB_BY_HEIGHT = 655
+/** THE THRESHOLD: the smallest --vend-cab (as the WIDE expression would
+ *  compute it) at which the slot-code group lives in the console. */
+const KEYPAD_CONSOLE_MIN_CAB = Math.max(SLOTCODE_MIN_CAB_BY_WIDTH, SLOTCODE_MIN_CAB_BY_HEIGHT)
+/** R21 · LAST VENDS IN THE FOOT, on a group-in-console fold. The history block
+ *  is "shown only where a full row actually fits, and hidden everywhere else
+ *  rather than clipped" (see .vend-console-history); with the slot-code group
+ *  in the console the slack that used to hold a row is spent. Same probe: one
+ *  whole row + its gap is 40px (measured 2560x1440 SETTLED), and the READY
+ *  air slack reaches 40 between cab 685.6 (36.4) and 692.4 (44.1). Below this
+ *  floor the block is NOT BUILT on a wide fold (not display:none - its money
+ *  strings would still reach the census), so 1920x1080 (cab 665) has no LAST
+ *  VENDS on the console; 1920x1200 and 2560x1440 keep it. The receipt states
+ *  the round either way. TIM-CALL: LAST VENDS' home on the 1080p desktop. */
+const HIST_IN_FOOT_MIN_CAB = 690
 /** R19c · item 6 · THE PAIR IS CENTRED, NOT THE STAGE BOX. What the stage
  *  mounts under the canvas on a wide fold: the 10px gap and the status rail. */
 const STAGE_BELOW_CANVAS_PX = 10 + RAIL_WIDE_H
@@ -1809,11 +1845,6 @@ const SETTLED_CARD_W_PX = Math.round(SETTLED_CARD_BODY_SHARE * 436)
  *  stacked under the same pair disagreed about their own left edge by a pixel.
  *  One number; each plate subtracts its own border from it. */
 const PLATE_INSET_PX = 12
-/** R20 · TASK B. The URL flag that builds the TALL third plate (?plate=tall)
- *  and the plate's bottom padding in that mode: the fastener pair (6px in,
- *  9px across) sits in it, the ledger well stops above it. */
-const PLATE_TALL_FLAG = 'tall'
-const PLATE_TALL_FOOT_PAD_PX = 21
 /** R19 · B6. ONE size for every KEY FACE on the machine — the keypad's A-D
  *  and 1-5, CLEAR, the help key's "?" and the stepper keys. It was four sizes
  *  (14 / 12 / 16 / 11) on caps that are all the same 44px atom, which is the
@@ -1829,20 +1860,29 @@ const KEY_FACE_PX = 13
  *  2.2px to spare, and it is the one face on the machine that is allowed to
  *  differ because it is the one face that is a WORD in a cap sized by three. */
 const TIER_KEY_FACE_PX = 12
-/** How much of the viewport width the wide arrangement spends on things that
- *  are not the pair: the two turntable arrows and their walls (PAIR_CHROME_W)
- *  plus the third plate and its seam. */
-const WIDE_SIDE_CHROME = PAIR_CHROME_W + CODE_PLATE_GAP + CODE_PLATE_W
-/** THE PREDICATE. True when the third plate can be built WITHOUT costing the
- *  pair a pixel — i.e. when the width term of the wide scale expression is not
- *  the binding one. Pure (vw, vh); see the block note above. */
-function wideFoldFor(vw: number, vh: number): boolean {
-  if (vh < CONSOLE_FULL_MIN_H) return false
-  const heightBound = Math.min(
+/** The cabinet size the WIDE scale expression (.vend-root.vend-wide
+ *  --vend-cab) produces for a fold: the r19 A1 clamp, the height term with
+ *  the wide chrome, the width term with the pair's own side chrome (R21: no
+ *  plate reserved any more). Same arithmetic as the CSS, in JS. */
+function wideCabFor(vw: number, vh: number): number {
+  return Math.min(
     Math.min(CAB_CSS_MAX, Math.max(CAB_NATIVE_MAX, (vh * CAB_FOLD_VH) / 100)),
     (vh - CHROME_WIDE_PX) * CAB_ASPECT,
+    (vw - PAIR_CHROME_W) / PAIR_W_RATIO,
   )
-  return (vw - WIDE_SIDE_CHROME) / PAIR_W_RATIO >= heightBound
+}
+/** THE PREDICATE (R21). True when the console the wide expression would draw
+ *  is big enough to hold the slot-code group — width AND height, see
+ *  KEYPAD_CONSOLE_MIN_CAB. Pure (vw, vh); see the block note above. On a
+ *  false fold the layout is the FULL band layout: keypad under the pair. */
+function wideFoldFor(vw: number, vh: number): boolean {
+  if (vh < CONSOLE_FULL_MIN_H) return false
+  return wideCabFor(vw, vh) >= KEYPAD_CONSOLE_MIN_CAB
+}
+/** R21. Whether the foot has room for one whole LAST VENDS row on a
+ *  group-in-console fold. Pure (vw, vh), same expression. */
+function histFoldFor(vw: number, vh: number): boolean {
+  return wideFoldFor(vw, vh) && wideCabFor(vw, vh) >= HIST_IN_FOOT_MIN_CAB
 }
 /* ── R19 · B1 (orchestrator correction) · THE CONSOLE IS SIX GROUPS ─────────
    The first r19 pass spent the FULL tier's surplus with space-between across
@@ -4243,17 +4283,14 @@ export function VendingExperience(): React.ReactElement {
   const [wideFold, setWideFold] = useState(
     () => typeof window !== 'undefined' && wideFoldFor(window.innerWidth, window.innerHeight),
   )
-  // R20 · TASK B. The TALL third plate is an OPTION Tim asked to see, behind a
-  // URL flag (?plate=tall) so the default build is unchanged without it. Read
-  // once: a flag is not a fold, it does not change on resize.
-  const plateTall = useMemo(
-    () =>
-      typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).get('plate') === PLATE_TALL_FLAG,
-    [],
+  const [histFold, setHistFold] = useState(
+    () => typeof window !== 'undefined' && histFoldFor(window.innerWidth, window.innerHeight),
   )
   useEffect(() => {
-    const apply = (): void => setWideFold(wideFoldFor(window.innerWidth, window.innerHeight))
+    const apply = (): void => {
+      setWideFold(wideFoldFor(window.innerWidth, window.innerHeight))
+      setHistFold(histFoldFor(window.innerWidth, window.innerHeight))
+    }
     apply()
     window.addEventListener('resize', apply)
     window.addEventListener('orientationchange', apply)
@@ -4355,14 +4392,18 @@ export function VendingExperience(): React.ReactElement {
   // rotate gate, i.e. a fold too short to draw the pair at the 44px floor at
   // all; below it there is no game surface to attach anything to.
   const consoleAttached = !isPortrait && !rotateGate
-  /** R19 · A4. THE THIRD PANEL is built when the fold is wide enough to hold
-   *  it without shrinking the pair (wideFold) AND the feature it hosts is
-   *  offered at all. On every other landscape fold the two plates stay UNDER
-   *  the pair — but spanning its FULL painted width instead of sitting 80px
-   *  inboard of each edge, which is what gives a 1366x768 laptop all five
-   *  column keys there too. */
+  /** R21. THE SLOT-CODE GROUP goes INTO THE CONSOLE when the fold's console
+   *  can hold it (wideFold: width and height, see KEYPAD_CONSOLE_MIN_CAB) AND
+   *  the feature is offered at all. On every other landscape fold the two
+   *  plates stay UNDER the pair, spanning its FULL painted width (the r19
+   *  narrow-FULL fallback). r19-r20 built a third plate here; Tim: "ik vind
+   *  de extra plate niet heel mooi, graag in betting dashboard toevoegen". */
   const wideLayout = consoleAttached && wideFold
-  const codePlate = wideLayout && slotPickOffered
+  const codeInConsole = wideLayout && slotPickOffered
+  /** R21. The foot's LAST VENDS block is built on a non-wide fold as before
+   *  (its own min-height media rule decides the paint) and on a wide fold only
+   *  where one whole row fits beside the slot-code group (HIST_IN_FOOT_MIN_CAB). */
+  const historyInFoot = !codeInConsole || histFold
   // The console's INNER width, derived from the measured cabinet canvas width
   // and the same two consts the CSS uses (plate padding 2 x 10 + border 2 x 2).
   // Below CONSOLE_COMPACT_W the steppers take their two-row form. Measured, so
@@ -4983,7 +5024,7 @@ export function VendingExperience(): React.ReactElement {
     // phone: the CHROME follows the content, the height reserve does not (the
     // cabinet is sized from it, so collapsing the box would resize the machine
     // the instant a vend starts).
-    (phaseKind === 'ready' && slotPickOffered && !codePlate) ||
+    (phaseKind === 'ready' && slotPickOffered && !codeInConsole) ||
     phaseKind === 'vending' ||
     // R14 · F6: on the compact tier the band also carries the compliance line
     // in READY and SETTLED, so it has a backplate in those phases too — the
@@ -5417,7 +5458,7 @@ export function VendingExperience(): React.ReactElement {
      never the derivation, which is derivePackRoll(seed, packIndex). */
   const slotCodeHint = (
     <span className="vend-codehint">
-      {codePlate ? (
+      {codeInConsole ? (
         /* R19c · item 4: authored halves on the plate (see the .vend-wide
            .vend-codehint rule). textContent is the identical literal. */
         <>
@@ -5439,13 +5480,14 @@ export function VendingExperience(): React.ReactElement {
   // touch floor with 6px gaps:  KEY*4 + GAP*3 + SEP + N*KEY + (N-1)*GAP.
   // Nothing else about the keypad changes: same keys, same size, same order,
   // and every slot stays reachable on the glass and on the physical keyboard.
-  // R19 · A4. On the THIRD PLATE the keypad is two declared rows (A-D over
-  // 1-5), so the one-line fit arithmetic below — which exists to stop a key
-  // being sliced by the plate edge on a NARROW panel — does not apply and must
-  // not be consulted: the plate's width is DERIVED from the widest of those two
-  // rows (CODE_PLATE_W), so all nine keys fit by construction.
+  // R19 · A4 / R21. In the CONSOLE GROUP the keypad is two declared rows (A-D
+  // over 1-5), so the one-line fit arithmetic below — which exists to stop a
+  // key being sliced by the plate edge on a NARROW panel — does not apply and
+  // must not be consulted: the fold is only wide when the console holds the
+  // 1-5 row whole (SLOTCODE_MIN_CAB_BY_WIDTH), so all nine keys fit by
+  // construction.
   const keypadColumns =
-    codePlate
+    codeInConsole
       ? SLOT_COLUMNS
       : codePanelInnerW <= 0
       ? SLOT_COLUMNS
@@ -5602,7 +5644,7 @@ export function VendingExperience(): React.ReactElement {
   return (
     <div
       ref={rootRef}
-      className={`vend-root${openingOn ? ' vend-opening' : ''}${consoleAttached ? ' vend-attached' : ''}${wideLayout ? ' vend-wide' : ''}${codePlate && plateTall ? ' vend-plate-tall' : ''}`}
+      className={`vend-root${openingOn ? ' vend-opening' : ''}${consoleAttached ? ' vend-attached' : ''}${wideLayout ? ' vend-wide' : ''}`}
       style={{
         ['--tier-led' as string]: TIER_ROOMS[tier].led,
         ['--room-scrim-near' as string]: scrimNear(TIER_ROOMS[tier].scrim),
@@ -5655,7 +5697,7 @@ export function VendingExperience(): React.ReactElement {
         // the overlays to stop above and the reserve goes to 0. The overlays
         // get the whole machine back on exactly the folds that have the room.
         ['--vend-panel-h' as string]:
-          !isPortrait && slotPickOffered && !codePlate && codePanelH > 0
+          !isPortrait && slotPickOffered && !codeInConsole && codePanelH > 0
             ? `${codePanelH + 8}px`
             : '0px',
         // R16 · items 1 + 5. MEASURED height of the compliance line inside the
@@ -7836,15 +7878,15 @@ export function VendingExperience(): React.ReactElement {
                  CHROME_FULL_PX is untouched - it also derives CAB_TIER_CAP,
                  which sizes every COMPACT fold, and compact stays pixel-
                  identical to r18 by construction rather than by promise;
-               - the width term reserves the third plate and its seam, which is
-                 also exactly the condition wideFoldFor() tests: if this term
-                 binds, the plate would be paid for out of the machine, so the
-                 fold does not get a plate at all. */
+               - (R21) the width term is the pair's own side chrome again:
+                 there is no third plate to reserve. wideFoldFor() evaluates
+                 this same expression in JS (wideCabFor) and compares it to
+                 KEYPAD_CONSOLE_MIN_CAB. */
           .vend-root.vend-wide {
             --vend-cab: min(
               clamp(${CAB_NATIVE_MAX}px, ${CAB_FOLD_VH}dvh, ${CAB_CSS_MAX}px),
               calc((100dvh - ${CHROME_WIDE_PX}px) * ${CAB_ASPECT.toFixed(6)}),
-              calc((100vw - ${WIDE_SIDE_CHROME}px) / ${PAIR_W_RATIO.toFixed(6)})
+              calc((100vw - ${PAIR_CHROME_W}px) / ${PAIR_W_RATIO.toFixed(6)})
             );
             /* R19c · item 1: the receipt's scale, cab/520 floored at 1. */
             --vend-cs: max(1, tan(atan2(var(--vend-cab), ${CAB_NATIVE_MAX}px)));
@@ -7901,187 +7943,59 @@ export function VendingExperience(): React.ReactElement {
               var(--vend-cab) * ${(CONSOLE_GEOM.top + CONSOLE_GEOM.h / 2).toFixed(6)} - ${ARROW_BTN_PX / 2}px
             ) !important;
           }
-          /* A4 - THE GROUP IS WHAT IS CENTRED. The stage's right margin has
-             always been the pair-centring device (a centred flex item with a
-             right margin shifts left by half of it). On a wide fold the object
-             on screen is pair + seam + plate, so the reserve grows by exactly
-             the plate and its seam and the CABINET stops being dead-centre
-             alone - which is the composition option-2 draws. */
-          .vend-wide .vend-stage {
-            margin-right: calc(
-              var(--vend-cab) * ${(CONSOLE_SEAM + CONSOLE_GEOM.w).toFixed(5)} + ${CODE_PLATE_GAP + CODE_PLATE_W}px
-            );
-          }
-          /* A4 - THE THIRD PANEL ITSELF. An absolutely placed plate in the
-             stage's own coordinate space - the same space the console uses, so
-             the two cannot drift - flush to the pair's top and bottom edges
-             and in the console's chassis material (CARD_FACE_BG, --sk-line,
-             the lip, the seat and its two fasteners are all inherited from the
-             base .vend-codepanel rule; only the GEOMETRY changes here).
-             The rows are DECLARED, not discovered: legend, readout, keypad,
-             hint. The readout and hint only mount in READY (the same phase rule
-             the band under the pair always had), and a declared row means the
-             keypad does not jump when they leave at the start of a vend. */
-          .vend-root.vend-wide .vend-codepanel {
-            position: absolute;
-            z-index: 7;
-            box-sizing: border-box;
-            margin-top: 0;
-            left: calc(
-              (100% - var(--vend-cab)) / 2 +
-              var(--vend-cab) * ${(CONSOLE_LEFT + CONSOLE_GEOM.w).toFixed(5)} + ${CODE_PLATE_GAP}px
-            );
-            top: calc(var(--vend-cab) * ${CONSOLE_GEOM.top.toFixed(5)});
-            width: ${CODE_PLATE_W}px;
-            /* R19b: CONTENT-height, hung from the console's top fastener line
-               — not stretched to the pair's floor (633-788px of blank cream).
-               The rows stay declared, so the plate's bottom does not move
-               between READY and a vend. */
-            height: auto;
-            padding: 11px 10px 11px;
-            display: grid;
-            /* (correction) ONE TIGHT GROUP, TOP-ANCHORED: legend, readout,
-               keypad, hint — rows still DECLARED so the keypad holds its place
-               when the readout and hint unmount at the start of a vend, but no
-               1fr row: the first pass parked the keypad on the plate's optical
-               centre and the hint on its floor, which left ~300px of empty
-               cream between them at 1920x1080. The plate itself stays flush to
-               the pair's top and bottom edges; its content does not. */
-            /* R19c · item 2: the readout row and the hint are MOUNTED in every
-               phase on the plate (idle readout, dead keys), so the rows are
-               content-sized - no declared height for a row that could be
-               empty (autisk: 64px hole + 79px dead cream in SETTLED). */
-            grid-template-rows: auto ${KEYPAD_KEY_PX}px auto auto;
-            align-content: start;
-            row-gap: 10px;
-          }
-          .vend-wide .vend-codepanel > .vend-codepanel-label {
-            grid-row: 1;
+          /* R21: the stage keeps the BASE margin-right (console + seam) on a
+             wide fold - the pair alone is the object on screen and it is what
+             is centred. r19's extra reserve for the third plate is gone with
+             the plate. */
+          /* ── R21 · THE SLOT-CODE GROUP IS CONSOLE HARDWARE ────────────────
+             Tim on the r19-r20 third plate: "ik vind de extra plate niet heel
+             mooi, graag in betting dashboard toevoegen". On a fold whose
+             console can hold it (wideFoldFor: --vend-cab >=
+             KEYPAD_CONSOLE_MIN_CAB) the legend, the ENTER CODE row, the two
+             authored key rows and the hint are ONE recessed sub-plate in the
+             console - the .vend-console-subplate material, fasteners and seat
+             the PRICE / PACKS / TOTALS group wears - seated between that group
+             and VEND. The rows are the r19 plate's: shelves A-D over columns
+             1-5 (the separator that is 10px of air on a one-line keypad is a
+             full-width break here), every key its own 44px cap, no stretch.
+             The readout well takes the row's full 44px (the FULL-tier
+             .vend-codebar .vend-led rule below stretches it to CLEAR). */
+          .vend-console-slotcode > .vend-codepanel-label {
             display: flex;
             flex-direction: column;
             align-items: center;
             text-align: center;
-            /* R19c · item 4: the line box scales with the face it holds
-               (15.6px type in a 15px box at 2560 - autisk). */
             line-height: calc(15px * var(--vend-ts, 1));
           }
-          .vend-wide .vend-codepanel > .vend-codebar { grid-row: 2; }
-          /* The keypad sits on the plate's optical centre and the two rows are
-             AUTHORED: the separator that used to be 10px of air between D and 1
-             becomes a full-width break, so shelves are one row and columns are
-             the other. Every key keeps its own 44px box (no stretch), so the
-             two rows read as one keypad rather than as two different controls. */
-          .vend-wide .vend-codepanel > .vend-keypad {
-            grid-row: 3;
-            align-self: start;
-            justify-content: center;
-          }
-          .vend-wide .vend-keypad .vend-keypad-gap { flex: 0 0 100%; height: 0; }
-          .vend-wide .vend-keypad .vend-key-row,
-          .vend-wide .vend-keypad .vend-key-col { flex: 0 0 ${KEYPAD_KEY_PX}px; }
-          .vend-wide .vend-codepanel > .vend-codehint {
-            grid-row: 4;
-            align-self: start;
+          .vend-console-slotcode > .vend-codebar { min-height: ${KEYPAD_KEY_PX}px; }
+          /* The group's rhythm is the keypad's own 6px row gap (the money
+             sub-plate keeps its 8: three labelled instruments). The row BREAK
+             carries the gap itself (row-gap 0, break = KEYPAD_GAP_PX tall):
+             as a wrapped 0px item it took a row-gap on both sides and the two
+             rows measured 100px, not 44 + 6 + 44. */
+          .vend-console-slotcode.vend-console-subplate { gap: ${KEYPAD_GAP_PX}px; }
+          .vend-console-slotcode > .vend-keypad { justify-content: center; row-gap: 0; }
+          .vend-console-slotcode .vend-keypad-gap { flex: 0 0 100%; height: ${KEYPAD_GAP_PX}px; }
+          .vend-console-slotcode .vend-key-row,
+          .vend-console-slotcode .vend-key-col { flex: 0 0 ${KEYPAD_KEY_PX}px; }
+          /* The hint: two authored nowrap halves stacked (the longer half is
+             33 glyphs = 237.6px at 12px Geist Mono; the group's inner width is
+             ~306px at 1920x1080), tracking 0, the soft-ink register. It is the
+             machine's soft instruction, not a legend; the census floor is 11. */
+          .vend-console-slotcode > .vend-codehint {
             margin: 0;
-            /* R19c · item 4: two AUTHORED nowrap halves (the .vend-nb idiom,
-               separator in textContent, out of the paint) instead of a free
-               wrap that landed "·" alone on a third line at 1366x768. The
-               longer half is 33 glyphs; at 12px Geist Mono that is 237.6px of
-               the plate's 244 - so the hint keeps its 12px and drops its
-               0.02em tracking here (245.5px with it). It is the machine's soft
-               instruction, not a legend; the census floor is 11. */
             display: flex;
             flex-direction: column;
             align-items: center;
             font-size: 12px;
             line-height: 15px;
             letter-spacing: 0;
+            color: var(--sk-ink-soft);
           }
-          /* ── R20 · TASK B · THE TALL PLATE (?plate=tall) ──────────────────
-             Tim: "show me option for taller plate". The third plate runs to
-             the pair's BOTTOM edge like the console does (height = the console's
-             own --vend-cab fraction, so the two bottoms cannot drift), its
-             content stays one top-anchored group, and the lower area is a
-             fifth, 1fr grid row: the LAST VENDS ledger - a recessed LED well in
-             the totals wells' exact material (dark face, --sk-line rim, the
-             r18 1px bezel), skin-constant by law (SPEC-INKHW D2). The console
-             foot's own history readout is not built in this mode, so the
-             session's vends are stated once. Two fasteners at the plate's
-             bottom corners, in the padding, mirroring the top pair. */
-          .vend-root.vend-wide.vend-plate-tall .vend-codepanel {
-            height: calc(var(--vend-cab) * ${CONSOLE_GEOM.h.toFixed(5)});
-            grid-template-rows: auto ${KEYPAD_KEY_PX}px auto auto minmax(0, 1fr);
-            padding-bottom: ${PLATE_TALL_FOOT_PAD_PX}px;
-          }
-          .vend-plate-tall .vend-codepanel > .vend-screw.is-bl { top: auto; bottom: 6px; left: 6px; }
-          .vend-plate-tall .vend-codepanel > .vend-screw.is-br { top: auto; bottom: 6px; right: 6px; }
-          .vend-plate-ledger {
-            grid-row: 5;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            margin-top: 2px;
-          }
-          .vend-plate-ledger-label {
-            font-family: "Geist Mono", ui-monospace, monospace;
-            font-size: calc(12px * var(--vend-ts, 1));
-            line-height: calc(15px * var(--vend-ts, 1));
-            font-weight: 600;
-            letter-spacing: 0.12em;
-            color: var(--sk-ink);
-            text-align: center;
-          }
-          .vend-plate-ledger-well {
-            flex: 1 1 0;
-            min-height: 0;
-            box-sizing: border-box;
-            display: flex;
-            flex-direction: column;
-            padding: 8px 10px 0;
-            border: 1.5px solid var(--sk-line);
-            border-radius: 7px;
-            background: linear-gradient(180deg, #090b0e 0%, ${T.well} 100%);
-            box-shadow:
-              inset 0 2px 5px rgba(0,0,0,0.8),
-              inset 0 -1px 0 rgba(255,255,255,0.05),
-              inset 0 0 0 1px var(--sk-well-rim),
-              0 1px 0 rgba(255,255,255,0.55),
-              0 0 0 1px var(--sk-cap-edge);
-          }
-          /* The cut edge: overflow hidden under the receipt's own 32px fade,
-             a bottom pad longer than the fade so a row that DOES fit is fully
-             opaque. No scrollbar - the ledger is a readout, not a scroller. */
-          .vend-plate-ledger-list {
-            flex: 1 1 0;
-            min-height: 0;
-            overflow: hidden;
-            padding-bottom: ${RECEIPT_FADE_PX + 6}px;
-            -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
-            mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - ${RECEIPT_FADE_PX}px), rgba(0,0,0,0) 100%);
-          }
-          .vend-plate-ledger-row,
-          .vend-plate-ledger-empty {
-            display: flex;
-            flex-wrap: wrap;
-            column-gap: 10px;
-            font-family: "Geist Mono", ui-monospace, monospace;
-            font-size: calc(12px * var(--vend-ts, 1));
-            line-height: calc(15px * var(--vend-ts, 1));
-            font-weight: 700;
-            letter-spacing: 0;
-            color: ${T.dim};
-            padding: 4px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.06);
-          }
-          .vend-plate-ledger-row > .vend-nb:last-child { margin-left: auto; }
-          .vend-plate-ledger-row.is-won { color: ${T.amber}; text-shadow: 0 0 6px ${T.amberGlow}; }
-          .vend-plate-ledger-row.is-gold { color: ${T.gold}; text-shadow: 0 0 6px ${T.amberGlow}; }
-          .vend-plate-ledger-empty { border-bottom: 0; letter-spacing: 0.06em; justify-content: center; }
-          /* R19c · item 3: no wide override for ▶ any more. The base
+          /* R19c · item 3 / R21: no wide override for ▶. The base
              .vend-attached .vend-arrow-next rule seats it PAIR_ARROW_GAP_PX
-             off the console - the mirror of ◀ off the cabinet - and the plate
-             stands beyond it (CODE_PLATE_GAP holds the arrow + its air). */
+             off the console - the mirror of ◀ off the cabinet - and nothing
+             stands beyond it any more. */
           /* C1 - AN EMPTY BAND DOES NOT KEEP A 100px BOX. With the readout and
              the hint hosted by the plate, the rail under the pair is a status
              band and nothing else, so its reserve is one chip row. Constant
@@ -8167,7 +8081,7 @@ export function VendingExperience(): React.ReactElement {
                  contract holds. */
               justify-content: safe center;
               gap: 0;
-              padding: ${CONSOLE_EDGE_AIR_PX}px 10px ${CONSOLE_EDGE_AIR_PX}px;
+              padding: ${CONSOLE_EDGE_AIR_PX}px ${CONSOLE_SIDE_PAD_PX}px ${CONSOLE_EDGE_AIR_PX}px;
             }
             .vend-console-group {
               flex: 0 0 auto;
@@ -8200,12 +8114,12 @@ export function VendingExperience(): React.ReactElement {
             .vend-console-subplate {
               position: relative;
               box-sizing: border-box;
-              padding: 13px 8px 8px;
+              padding: 13px ${SUBPLATE_SIDE_PAD_PX}px 8px;
               /* 8, not the 6 of the other groups: three labelled instruments
                  in one recess need a hair more air or a label reads as the
                  caption of the well ABOVE it. */
               gap: 8px;
-              border: 1.5px solid var(--sk-line);
+              border: ${SUBPLATE_BORDER_PX}px solid var(--sk-line);
               border-radius: 9px;
               background: linear-gradient(180deg, var(--sk-lo) 0%, var(--sk-face) 100%);
               box-shadow:
@@ -8224,12 +8138,16 @@ export function VendingExperience(): React.ReactElement {
             }
             .vend-console.is-compact .vend-console-subplate > .vend-screw { display: none; }
           }
-          /* The NON-WIDE FULL folds (1024x768, 940x800: a 126-140px console
-             with no third plate) keep the r7/r8 short-fold trims — the grouped
-             rhythm above is written for a plate that has surplus to spend, and
-             these have none: with 6px groups the 1024x768 stack ran 25px into
-             a scrollbar. Same thresholds as the trims they restate. */
-          @media (min-height: ${CONSOLE_FULL_MIN_H}px) and (max-height: 880px) {
+          /* The NON-WIDE FULL folds keep the r7/r8 short-fold trims — the
+             grouped rhythm above is written for a console that has surplus to
+             spend, and these have none: with 6px groups the 1024x768 stack ran
+             25px into a scrollbar. R21: keyed on the layout, not on a height.
+             The r19 trim stopped at 880px because every non-wide fold then was
+             that short; with the third plate gone 1440x900 (cab 444.7, console
+             598.7) is non-wide too and its foot measured 15.5px compressed under
+             the 20px edge air + 6px groups — the compliance line was the thing
+             giving way. The 800px block below keeps its own tighter trim. */
+          @media (min-height: ${CONSOLE_FULL_MIN_H}px) {
             .vend-attached:not(.vend-wide) .vend-console { padding: 8px 8px 8px; }
             .vend-attached:not(.vend-wide) .vend-console-group { gap: 3px; }
             .vend-attached:not(.vend-wide) .vend-console-air { min-height: 3px; }
@@ -8311,14 +8229,18 @@ export function VendingExperience(): React.ReactElement {
                arithmetic (18 + 103.6s well, 24.5s count, 41.6s + 24 CLEAR,
                16 of gaps) leaves the full factor 40px short - the census
                caught "ENTER CODE" ellipsised at 1920 and 2560. */
-            .vend-attached .vend-codepanel { --vend-ts-row: calc(1 + (var(--vend-ts) - 1) * 0.3); }
-            .vend-attached .vend-codepanel .vend-led { font-size: calc(14px * var(--vend-ts-row)); line-height: calc(17px * var(--vend-ts-row)); }
-            .vend-attached .vend-codepanel .vend-code-count { font-size: calc(12px * var(--vend-ts-row)); }
+            .vend-attached .vend-codepanel,
+            .vend-attached .vend-console-slotcode { --vend-ts-row: calc(1 + (var(--vend-ts) - 1) * 0.3); }
+            .vend-attached .vend-codepanel .vend-led,
+            .vend-attached .vend-console-slotcode .vend-led { font-size: calc(14px * var(--vend-ts-row)); line-height: calc(17px * var(--vend-ts-row)); }
+            .vend-attached .vend-codepanel .vend-code-count,
+            .vend-attached .vend-console-slotcode .vend-code-count { font-size: calc(12px * var(--vend-ts-row)); }
             /* R19c · item 5: CLEAR is a KEY FACE and takes the full factor
                like A-D / 1-5 beside it (autisk: 14.17 beside 16.9 in identical
                caps). Its side padding gives back what the face gains so the
                ENTER CODE well keeps its width (12 -> 8; the cap stays >= 44). */
-            .vend-attached .vend-codepanel .vend-key-clear { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts)); padding: 0 8px; }
+            .vend-attached .vend-codepanel .vend-key-clear,
+            .vend-attached .vend-console-slotcode .vend-key-clear { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts)); padding: 0 8px; }
             /* R19c · item 5: the stepper - / + are the same 44px cap as the
                key faces and were pinned at 13px beside 16.9px digits. */
             .vend-attached .vend-console-block .vend-stepper-row > button { font-size: calc(${KEY_FACE_PX}px * var(--vend-ts)) !important; }
@@ -8327,10 +8249,11 @@ export function VendingExperience(): React.ReactElement {
             .vend-attached .vend-console .vend-select,
             .vend-attached .vend-console .vend-priceinput { font-size: calc(15px * var(--vend-ts)) !important; }
             .vend-attached .vend-codepanel .vend-codehint { font-size: calc(12px * var(--vend-ts)); line-height: calc(15px * var(--vend-ts)); }
-            /* R19c · item 4: on the PLATE the hint is two authored nowrap
-               halves at 12px (see the .vend-wide .vend-codehint rule) - the
-               scaled size cannot hold the 33-glyph half in 244px. */
-            .vend-attached.vend-wide .vend-codepanel .vend-codehint { font-size: 12px; line-height: 15px; }
+            /* R19c · item 4 / R21: in the console GROUP the hint is two
+               authored nowrap halves at 12px (see the .vend-console-slotcode
+               .vend-codehint rule) - the scaled size cannot hold the 33-glyph
+               half beside the console's inner width on every wide fold. */
+            .vend-attached .vend-console-slotcode .vend-codehint { font-size: 12px; line-height: 15px; }
           }
           /* R19c · item 1 · THE RECEIPT IS THE CABINET'S CARD. Positioner =
              the cabinet BODY exactly (it used to stop at the console's left
@@ -9782,6 +9705,40 @@ export function VendingExperience(): React.ReactElement {
               </div>
               </ConsoleGroup>
               {!consoleTierCompact && <span aria-hidden className="vend-console-air" />}
+              {/* R21 · THE SLOT-CODE GROUP. Tim: "ik vind de extra plate niet
+                  heel mooi, graag in betting dashboard toevoegen." The r19-r20
+                  third plate's content - legend, ENTER CODE row, the two
+                  authored key rows, the hint - is a second recessed sub-plate
+                  in the console, in the money sub-plate's material and seated
+                  between it and VEND: pick a slot, then vend. Same atoms and
+                  the same strings as the band under the pair; one arrangement
+                  per fold, never two copies mounted at once. Mounted in EVERY
+                  phase (idle readout, dead keys) so the console keeps one
+                  stack through a vend and the receipt. */}
+              {codeInConsole && (
+                <>
+                  <ConsoleGroup wrap className="vend-console-subplate vend-console-slotcode">
+                    <span aria-hidden className="vend-screw is-tl" />
+                    <span aria-hidden className="vend-screw is-tr" />
+                    {/* Two authored nowrap halves (the r14 .vend-sep-vh idiom):
+                        textContent is the identical 40-character literal, the
+                        joining separator is in the text and out of the paint. */}
+                    <span className="vend-codepanel-label">
+                      <span className="vend-nb">SLOT CODE · OPTIONAL</span>
+                      <span className="vend-sep-vh">{' · '}</span>
+                      <span className="vend-nb">SHELF THEN COLUMN</span>
+                    </span>
+                    <div className="vend-codebar">
+                      {codeReadout}
+                      {codeCount}
+                      {clearKey}
+                    </div>
+                    {keypad}
+                    {slotCodeHint}
+                  </ConsoleGroup>
+                  <span aria-hidden className="vend-console-air" />
+                </>
+              )}
               <ConsoleGroup wrap={!consoleTierCompact}>
               {vendCta}
               <div className="vend-disclosure-slot vend-disclosure-slot-desk">
@@ -9795,7 +9752,7 @@ export function VendingExperience(): React.ReactElement {
                   {cutsceneToggle}
                   {helpButton}
                 </div>
-              {historyRows.length > 0 && !(codePlate && plateTall) && (
+              {historyRows.length > 0 && historyInFoot && (
                 <div className="vend-console-history">
                   {historyRows.slice(0, 8).map((h, i) => (
                     <div
@@ -9932,7 +9889,7 @@ export function VendingExperience(): React.ReactElement {
                 EMPTY ENTER CODE band was holding 100px of the vertical budget
                 the cabinet needed). Same atoms, same strings, one arrangement
                 per fold — never two copies mounted at once. */}
-            {phaseKind === 'ready' && slotPickOffered && !codePlate && (
+            {phaseKind === 'ready' && slotPickOffered && !codeInConsole && (
               <>
                 <div className="vend-codebar">
                   {codeReadout}
@@ -10010,87 +9967,18 @@ export function VendingExperience(): React.ReactElement {
               constant and nothing shifts when a vend starts. Portrait has no
               keypad: nine 44px keys do not fit its chrome budget, and there
               the glass cells ARE the keypad. */}
-          {!isPortrait && slotPickOffered && (
-            <div className={`vend-codepanel${codePlate ? ' is-plate' : ''}`} ref={codePanelRef}>
+          {!isPortrait && slotPickOffered && !codeInConsole && (
+            <div className="vend-codepanel" ref={codePanelRef}>
               {/* R15 · F4. The plate's own fasteners, the same aria-hidden
                   rivet the console and every Card carry. */}
               <span aria-hidden className="vend-screw is-tl" />
               <span aria-hidden className="vend-screw is-tr" />
-              {/* R19 (correction). On the third plate the legend is two
-                  authored nowrap halves — the plate is keypad-wide (268px) and
-                  the 40-character legend cannot be one line there, and an
-                  unauthored wrap landed a line END on a separator. textContent
-                  is the identical literal; the joining separator is in the
-                  text and out of the paint (the r14 .vend-sep-vh idiom). Under
-                  the pair the plate is pair-wide and the string stays one run. */}
-              <span className="vend-codepanel-label">
-                {codePlate ? (
-                  <>
-                    <span className="vend-nb">SLOT CODE · OPTIONAL</span>
-                    <span className="vend-sep-vh">{' · '}</span>
-                    <span className="vend-nb">SHELF THEN COLUMN</span>
-                  </>
-                ) : (
-                  'SLOT CODE · OPTIONAL · SHELF THEN COLUMN'
-                )}
-              </span>
-              {/* R19 · A4. THE THIRD PANEL. On a wide fold the readout and the
-                  hint come UP here off the band under the pair, so the whole
-                  slot-code feature is one object beside the console rather than
-                  two plates stacked under the machine. The grid below gives
-                  each of them a declared row, so the keypad does not move when
-                  the readout unmounts at the start of a vend. */}
-              {/* R19c · item 2. On the plate the row and the hint stay
-                  MOUNTED through a vend and the receipt: the readout goes idle
-                  ("· · ·" - no dash: the brand slop gate flags em/en dashes; picks clear at vend start), CLEAR goes dead with the
-                  keys, and the plate keeps one content height in every phase
-                  instead of a 64px hole where the row was. Under the pair
-                  (non-wide) the band keeps its READY-only rule. */}
-              {codePlate && (
-                <div className="vend-codebar">
-                  {codeReadout}
-                  {codeCount}
-                  {clearKey}
-                </div>
-              )}
+              {/* Under the pair the plate is pair-wide and the legend is one
+                  run. (R21: on a fold whose console holds the group, this
+                  panel is not mounted at all - the group in the console
+                  carries the same strings.) */}
+              <span className="vend-codepanel-label">SLOT CODE · OPTIONAL · SHELF THEN COLUMN</span>
               {keypad}
-              {codePlate && slotCodeHint}
-              {/* R20 · TASK B. On the TALL plate the lower area is a recessed
-                  LED ledger of the session's vends, newest first (the
-                  provider prepends; the un-revealed round is held back the
-                  same way the foot's readout holds it). Each row is the one
-                  literal "3 PACKS · 3.00 → 0.50 · 0.16x" as three nowrap
-                  facts with the separators in textContent and out of the
-                  paint (the r14 idiom), so a long row wraps between whole
-                  facts and never on a "·". Rows that do not fit are cut
-                  under the receipt's 32px fade, not razored. */}
-              {codePlate && plateTall && (
-                <div className="vend-plate-ledger">
-                  <span className="vend-plate-ledger-label">LAST VENDS</span>
-                  <div className="vend-plate-ledger-well">
-                    <div className="vend-plate-ledger-list">
-                      {historyRows.length === 0 ? (
-                        <span className="vend-plate-ledger-empty">NO VENDS YET</span>
-                      ) : (
-                        historyRows.map((h, i) => (
-                          <span
-                            key={i}
-                            className={`vend-plate-ledger-row${h.goldCount > 0 ? ' is-gold' : h.won ? ' is-won' : ''}`}
-                          >
-                            <span className="vend-nb">{`${h.packCount} PACK${h.packCount > 1 ? 'S' : ''}`}</span>
-                            <span className="vend-sep-vh">{' · '}</span>
-                            <span className="vend-nb">{`${formatUsdc(h.totalWagerLamports)} → ${formatUsdc(h.totalPayoutLamports)}`}</span>
-                            <span className="vend-sep-vh">{' · '}</span>
-                            <span className="vend-nb">{formatMultiplier(h.aggregateBps)}</span>
-                          </span>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-              {codePlate && plateTall && <span aria-hidden className="vend-screw is-bl" />}
-              {codePlate && plateTall && <span aria-hidden className="vend-screw is-br" />}
             </div>
           )}
           {state.phase.kind === 'settled' &&
