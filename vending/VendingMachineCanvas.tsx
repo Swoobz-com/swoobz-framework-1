@@ -29,6 +29,13 @@ import type { PackResult } from './vendingProvider'
 // ── Logical geometry (module consts) ────────────────────────────────────────
 const W = 520
 const H = 760
+/** R19 · A1. The largest CSS width the layout will ever give this canvas,
+ *  expressed against its own logical width — i.e. the floor under the backing
+ *  store's scale. Mirrors CAB_CSS_MAX / CAB_NATIVE_MAX in VendingExperience;
+ *  a drift makes the machine soft, never wrong, and the r19 crispness probe
+ *  measures it on painted pixels. */
+const CAB_CSS_MAX_PX = 780
+const CAB_RENDER_SS_FLOOR = CAB_CSS_MAX_PX / W
 /** Machine body. */
 const BODY = { x: 42, y: 18, w: 436, h: 700, r: 20 } as const
 /** Neon header strip. */
@@ -787,7 +794,21 @@ export function VendingMachineCanvas({
     if (!canvas) return
     const g = canvas.getContext('2d')
     if (!g) return
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    /* ── R19 · A1 · THE BACKING STORE IS SUPERSAMPLED, NOT UPSCALED ────────
+       The cabinet is drawn at W x H = 520 x 760 logical px, and until r19 its
+       CSS box was capped at exactly that, so `dpr` alone was the whole story.
+       r19 lets --vend-cab reach CAB_CSS_MAX (780px, 1.5x native) on a desktop
+       fold, and on a dpr-1 screen that would have stretched a 520px bitmap
+       across 780 CSS px — a blurry machine is not a bigger machine.
+       So the render scale takes the CSS ceiling as a FLOOR: a constant, not a
+       measurement, because it is derived from the layout's own hard cap rather
+       than from this element's current width. That matters twice — there is no
+       ResizeObserver round-trip (the whole tier bake would re-run on every
+       resize frame), and there is no size at which the store is smaller than
+       the box. min(2, ...) keeps the old memory bound: 520 x 2 = 1040 device px
+       across at most 780 CSS px is 1.33 device px per CSS px at the cap, and
+       the full 2x at native. */
+    const dpr = Math.min(2, Math.max(window.devicePixelRatio || 1, CAB_RENDER_SS_FLOOR))
     canvas.width = W * dpr
     canvas.height = H * dpr
     // Cabinet skins: baked per TIER (deterministic), composited as ONE
@@ -1500,12 +1521,21 @@ export function VendingMachineCanvas({
   ) : null
 
   return (
-    <div style={{ position: 'relative', width: '100%', maxWidth: W, margin: '0 auto' }}>
+    /* R19 · A1. The cap on the PAINTED box is CAB_CSS_MAX_PX, not the canvas'
+       own logical W: --vend-cab is allowed to reach 780 on a desktop fold and
+       a 520px ceiling here would have left the cabinet at native size inside a
+       780px turntable box — the machine would stop growing while the console
+       bolted to it kept going, and the room's alcove (which is sized off the
+       TURNTABLE rect) would frame a machine that is not there. The backing
+       store is supersampled to match, so the extra 260px are drawn, not
+       stretched. Every hit cell in `overlay` is percent-positioned against this
+       same wrapper, so the touch grid scales with it for free. */
+    <div style={{ position: 'relative', width: '100%', maxWidth: CAB_CSS_MAX_PX, margin: '0 auto' }}>
       <canvas
         ref={canvasRef}
         role="img"
         aria-label="AUTOMAT vending machine dispensing multiplier packs"
-        style={{ width: '100%', maxWidth: W, height: 'auto', display: 'block' }}
+        style={{ width: '100%', maxWidth: CAB_CSS_MAX_PX, height: 'auto', display: 'block' }}
       />
       {overlay}
     </div>
