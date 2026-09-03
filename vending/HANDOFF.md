@@ -1324,3 +1324,15 @@ root-scoped op FULL: key-faces/wells/CTA/nameplate/caption ×1.0; stepper-labels
 backtick in CSS-comment. Shots `vending-run/shots-r19b/`. **DESKTOP = KLAAR VOOR TIMS BLIK op 5283** (`npm run dev` in vending-run).
 OPEN: derde plaat is klein t.o.v. de preview (daar mural erboven — art-call themotty/artotty); Tim-call (p) typ-cap 10.00; Tim-calls a-o
 staan nog; 1280×720 verliest de picker (C10).
+
+### AUTISK RE-MEASURE r19b (2026-09-03, r17 worktree als baseline op dezelfde probe) — NO-GO, r19c gedispatcht
+CLOSED: A1 pair 42.3/39.8/30.8/36.3% (1440/1920/2560/1366×768) · A3 nis .904 · A4 plaat flush 0.00, groep ≤.03 · A5 9/9 keys · B1
+top-air=bottom-air ≤.01 · B2 · B3 wells 150/150 · B4 ≤.02 op wide · B5 · C bon binnen de kast · ENTER CODE-well = de bar. Frozen tiers
+393×852 + 1366×760 identiek aan r17 op 18 metrics (incl. pre-existing CLEAR×hint 60×3 overlap — r17-fout).
+BLOCKERS → r19c: (1) SETTLED-bon schaalde niet mee (462×307 vast; 245.8px leeg glas onder, card→plateau 124.95→239.99, 8.66px uit
+het kast-midden); (2) ▶-pijl verweesd (◀ 8px van de kast, ▶ 292px; machine-cx 142px links van viewport-cx); (3) lege donkere kolom
+268×758 ONDER de derde plaat op 2560 (plaat = sticker) → **TIM-CALL (q): wat bezit de rechterkolom — mural boven de plaat zoals in
+option-2?** FOUTEN → r19c: settled derde plaat houdt READY-hoogte (64px gat); font-size schaalt, line-height niet (.vend-nb, AUTOMAT-
+mark); stepper −/+ en CLEAR zonder ts-share (13 vs 16.9px in gelijke caps); hint 3 regels + orphan "·" op 1366×768; pair zelf 45-53px
+te hoog (codotty mat het content-blok); 1280×720 pijlen +21.97 (non-wide, onaangeraakt). ¹ Cap 520→780 = freeze-punt verplaatst
+naar vh ≥1258, aandeel daalt nog steeds met de monitor. Evidence `vending-run/shots-audit-desktop-r19b/`.
