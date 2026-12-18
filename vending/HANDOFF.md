@@ -1,4 +1,6 @@
-# HANDOFF — AUTOMAT (originals/vending) · for the next Fable 5 session
+# HANDOFF — AUTOMAT (originals/vending) · for the next `opus`-tier orchestration session
+
+Current model routing comes only from `~/.claude/agents/AGENTS.md` §1. The launcher maps aliases per native/fleet mode; do not auto-substitute a concrete model ID.
 
 **⚡ START HERE (2026-09-03 avond, Fable 5.1 orchestrator-sessie r18→r21 + CMO-zip) — lees dít blok, dan de LAATSTE blokken helemaal
 onderaan (BOUWRONDE 18 → DESKTOP-AUDIT → 19 → 19b → AUTISK RE-MEASURE → 19c → 20 → 21 → STATIC HOSTING ZIP). Het oudere ⚡-blok
